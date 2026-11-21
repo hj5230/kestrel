@@ -44,7 +44,7 @@ export function sessionDetail(id: string): SessionDetail {
     streaming: r?.streaming ?? null,
     phase: r?.phase ?? null,
     runningTools: r?.runningTools ?? {},
-    queued: r?.queued.map(({ id, text, mode, files }) => ({ id, text, mode, files })) ?? [],
+    queued: r?.queued.snapshot() ?? [],
   };
 }
 

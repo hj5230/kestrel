@@ -13,16 +13,23 @@ import { logger } from "../log";
 
 const log = logger("agent");
 
-export async function run(runner: SessionRunner, fn: () => Promise<void>): Promise<void> {
+function syncStoppedTranscript(runner: SessionRunner, startSeq: number) {
+  appendStopMarker(runner.id, startSeq);
+  runner.agent.state.messages = store.loadMessages(runner.id).map((s) => s.message as any);
+  store.updateSession(runner.id, { status: "idle", lastError: null });
+  runner.emitSession();
+}
+
+async function run(runner: SessionRunner, fn: () => Promise<void>): Promise<void> {
   runner.stopRequested = false;
   const t0 = Date.now();
   const startSeq = store.loadMessages(runner.id).length;
-  await shellEnvReady();
-  if (runner.stopRequested) {
-    appendStopMarker(runner.id, startSeq);
-    return;
-  }
   try {
+    await shellEnvReady();
+    if (runner.stopRequested) {
+      syncStoppedTranscript(runner, startSeq);
+      return;
+    }
     setup.prepare(runner);
   } catch (e: any) {
     log.warn("run could not start", { sessionId: runner.id, error: e });
@@ -38,11 +45,12 @@ export async function run(runner: SessionRunner, fn: () => Promise<void>): Promi
   log.info("run started", { sessionId: runner.id, kind: info.kind, provider: info.providerId, model: info.modelId, thinking: info.thinking, permissionMode: info.permissionMode, messages: startSeq });
   let ok = true;
   try {
-    await fn();
+    if (!runner.stopRequested) await fn();
     const last = runner.agent.state.messages[runner.agent.state.messages.length - 1] as any;
     if (
       last?.role === "assistant" &&
       last.stopReason === "error" &&
+      !runner.stopRequested &&
       !runner.overflowRetried &&
       isContextOverflow(last, runner.agent.state.model.contextWindow)
     ) {
@@ -51,7 +59,7 @@ export async function run(runner: SessionRunner, fn: () => Promise<void>): Promi
       runner.dropTrailingFailure();
       emit({ type: "notice", sessionId: runner.rootId, level: "info", text: st("overflowRetry") });
       await context.compact(runner, { auto: true, full: false });
-      await runner.agent.continue();
+      if (!runner.stopRequested) await runner.agent.continue();
     }
     const final = runner.agent.state.messages[runner.agent.state.messages.length - 1] as any;
     if (final?.role === "assistant" && final.stopReason === "error") {
@@ -67,9 +75,7 @@ export async function run(runner: SessionRunner, fn: () => Promise<void>): Promi
     store.updateSession(runner.id, { status: "error", lastError: e?.message ?? String(e) });
   } finally {
     if (runner.stopRequested) {
-      appendStopMarker(runner.id, startSeq);
-      runner.agent.state.messages = store.loadMessages(runner.id).map((s) => s.message as any);
-      store.updateSession(runner.id, { status: "idle", lastError: null });
+      syncStoppedTranscript(runner, startSeq);
       ok = true;
     }
     log.info("run finished", { sessionId: runner.id, ok, stopped: runner.stopRequested, ms: Date.now() - t0, queuedLeft: runner.queued.length });
@@ -77,10 +83,6 @@ export async function run(runner: SessionRunner, fn: () => Promise<void>): Promi
     runner.streaming = null;
     runner.setPhase(null);
     runner.runningTools = {};
-    if (runner.queued.length && !runner.agent.hasQueuedMessages()) {
-      runner.queued = [];
-      runner.emitQueue();
-    }
     runner.emitSession();
     const s = store.getSession(runner.id);
     if (s?.kind === "main") {
@@ -92,7 +94,11 @@ export async function run(runner: SessionRunner, fn: () => Promise<void>): Promi
 
 export function start(runner: SessionRunner, fn: () => Promise<void>): Promise<void> {
   const p = run(runner, fn).finally(() => {
-    if (runner.runPromise === p) runner.runPromise = null;
+    if (runner.runPromise === p) {
+      runner.runPromise = null;
+      // No active turn remains to consume unacknowledged entries, including a failed startup.
+      runner.queued.pause();
+    }
   });
   runner.runPromise = p;
   return p;

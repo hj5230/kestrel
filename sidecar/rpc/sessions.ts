@@ -91,7 +91,7 @@ export const sessionHandlers: Record<string, Handler> = {
   },
   "chat.abort": ({ sessionId }) => {
     const runner = peekRunner(sessionId);
-    if (runner?.busy || runner?.runPromise) runner.abort();
+    if (runner?.busy) runner.abort();
     else cancelRecoveredQuestions(sessionId);
     return true;
   },
@@ -112,6 +112,11 @@ export const sessionHandlers: Record<string, Handler> = {
     assertNoRecoveredQuestions(sessionId);
     await getRunner(sessionId).manualCompact(instructions);
     return true;
+  },
+  "chat.sendQueued": ({ sessionId, id }) => {
+    assertNotMerging(sessionId);
+    assertNoRecoveredQuestions(sessionId);
+    return getRunner(sessionId).sendQueued(id);
   },
   "chat.cancelQueued": ({ sessionId, id }) => {
     peekRunner(sessionId)?.cancelQueued(id);

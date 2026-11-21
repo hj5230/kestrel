@@ -86,6 +86,8 @@ export interface QueuedMessage {
   text: string;
   mode: "steer" | "followUp";
   files?: FileAttachment[];
+  /** Not scheduled for delivery. Send explicitly or cancel it. */
+  paused?: boolean;
 }
 
 /** Durable background summarization and delivery into another session. */

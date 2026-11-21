@@ -24,7 +24,7 @@ export function listMergeJobs(): MergeJob[] {
 function busy(id: string) {
   const r = peekRunner(id);
   const s = store.getSession(id);
-  return !!(r?.busy || r?.runPromise || r?.queued.length || s?.status === "running" || s?.status === "waiting");
+  return !!(r?.busy || r?.queued.hasRunnable || s?.status === "running" || s?.status === "waiting");
 }
 
 export function assertNotMerging(id: string) {

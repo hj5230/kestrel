@@ -42,6 +42,8 @@ export function onEvent(runner: SessionRunner, e: any) {
       break;
     case "message_end": {
       const msg = e.message as ChatMessage;
+      // Stop can clear the SDK queues, but not a batch it has already taken out.
+      if (msg.role === "user" && runner.queued.isPaused(e.message)) break;
       if (msg.role === "assistant") {
         if (runner.streamTimer) clearTimeout(runner.streamTimer);
         runner.streamTimer = null;
@@ -70,11 +72,7 @@ export function onEvent(runner: SessionRunner, e: any) {
         runner.emitSession();
         maybeTitle(runner, s);
       } else if (msg.role === "user") {
-        const qi = runner.queued.findIndex((q) => q.ts === msg.timestamp);
-        if (qi >= 0) {
-          runner.queued.splice(qi, 1);
-          runner.emitQueue();
-        }
+        runner.queued.acknowledge(e.message);
       }
       break;
     }

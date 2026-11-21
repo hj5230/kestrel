@@ -2,13 +2,12 @@
 // in the sibling modules it calls into.
 import { Agent, type AgentMessage } from "@mariozechner/pi-agent-core";
 import { type ImageContent, type Message } from "@mariozechner/pi-ai";
-import type { AssistantMsg, ChatMessage, ContextBreakdown, FileAttachment, QueuedMessage, SessionDetail, SessionInfo, RunPhase } from "../../shared/protocol";
+import type { AssistantMsg, ChatMessage, ContextBreakdown, FileAttachment, SessionDetail, SessionInfo, RunPhase } from "../../shared/protocol";
 import * as store from "../db";
 import { emit } from "../hub";
 import { createVercelStreamFn } from "../llm/vercel-stream";
 import { st } from "../i18n";
 import { languageModel, toPiModel } from "../providers";
-import { newId } from "../sessions";
 import { expandSlashCommand } from "../skills";
 import { killSessionShells } from "../tools/bash";
 import { MemoryContext } from "../memory-context";
@@ -20,6 +19,7 @@ import * as turn from "./turn";
 import { approvals, pendingQuestions } from "./pending";
 import { fileAttachmentMarkdown } from "./text";
 import { logger } from "../log";
+import { MessageQueue } from "./queue";
 
 const log = logger("agent");
 
@@ -32,7 +32,7 @@ export class SessionRunner {
   readonly rootId: string;
   readFiles = new Map<string, number>();
   memoryContext = new MemoryContext();
-  queued: (QueuedMessage & { ts: number; msg: AgentMessage })[] = [];
+  readonly queued: MessageQueue;
   streaming: AssistantMsg | null = null;
   phase: RunPhase | null = null;
   runningTools: SessionDetail["runningTools"] = {};
@@ -68,7 +68,7 @@ export class SessionRunner {
       streamFn: createVercelStreamFn((m) => ({ model: languageModel(m.provider, m.id), kind: store.getProvider(m.provider)?.kind })),
       convertToLlm: (msgs) =>
         msgs.filter((m: any) => m.role === "user" || m.role === "toolResult" || (m.role === "assistant" && m.content?.length)) as Message[],
-      transformContext: (msgs, signal) => context.transformContext(this, msgs, signal),
+      transformContext: (msgs, signal) => context.transformContext(this, msgs.filter((msg) => !this.queued.isPaused(msg)), signal),
       beforeToolCall: (ctx, signal) => gate.beforeToolCall(this, ctx, signal),
       afterToolCall: async (ctx) => {
         const d = ctx.result?.details as any;
@@ -80,6 +80,7 @@ export class SessionRunner {
       toolExecution: "parallel",
       sessionId: info.id,
     });
+    this.queued = new MessageQueue(this.agent, () => this.emitQueue());
     this.agent.subscribe((e) => events.onEvent(this, e));
   }
 
@@ -90,7 +91,7 @@ export class SessionRunner {
   }
 
   get busy() {
-    return this.agent.state.isStreaming || this.compacting;
+    return !!this.runPromise || this.agent.state.isStreaming || this.compacting;
   }
 
   emitSession() {
@@ -105,7 +106,7 @@ export class SessionRunner {
   }
 
   emitQueue() {
-    emit({ type: "queue", sessionId: this.id, queued: this.queued.map(({ id, text, mode, files }) => ({ id, text, mode, files })) });
+    emit({ type: "queue", sessionId: this.id, queued: this.queued.snapshot() });
   }
 
   loadCompaction() {
@@ -139,30 +140,31 @@ export class SessionRunner {
     if (expanded) msg.display = text;
     log.info("message sent", { sessionId: this.id, busy: this.busy, mode, chars: text.length, images: images.length, files: files.length, slash: !!expanded });
     if (this.busy) {
-      const qmode = mode === "followUp" ? "followUp" : "steer";
-      if (qmode === "followUp" || this.compacting) this.agent.followUp(msg);
-      else this.agent.steer(msg);
-      this.queued.push({ id: newId("q_"), text, mode: qmode, files, ts: msg.timestamp, msg });
-      this.emitQueue();
+      const qmode = mode === "followUp" || this.compacting ? "followUp" : "steer";
+      // Manual compaction has no SDK turn to consume queued messages.
+      const paused = (this.stopRequested || !this.runPromise && !this.agent.state.isStreaming) ? true : undefined;
+      this.queued.add({ text, mode: qmode, files, paused, msg });
       return;
     }
     turn.start(this, () => this.agent.prompt(msg)).catch((e) => log.debug("run rejected", { sessionId: this.id, error: e }));
   }
 
   async sendAndWait(text: string): Promise<void> {
+    if (this.busy) throw new Error(st("sessionBusy"));
     await turn.start(this, () => this.agent.prompt(text)).catch((e) => log.debug("run rejected", { sessionId: this.id, error: e }));
   }
 
-  cancelQueued(id: string) {
-    const q = this.queued.find((x) => x.id === id);
-    if (!q) return;
-    this.queued = this.queued.filter((x) => x.id !== id);
-    this.agent.clearAllQueues();
-    for (const k of this.queued) {
-      if (k.mode === "followUp") this.agent.followUp(k.msg);
-      else this.agent.steer(k.msg);
-    }
+  sendQueued(id: string): boolean {
+    if (this.busy) throw new Error(st("sessionBusy"));
+    const msg = this.queued.claim(id);
+    if (!msg) return false;
+    turn.start(this, () => this.agent.prompt(msg)).catch((e) => log.debug("run rejected", { sessionId: this.id, error: e }));
     this.emitQueue();
+    return true;
+  }
+
+  cancelQueued(id: string) {
+    this.queued.cancel(id);
   }
 
   abort() {
@@ -170,9 +172,7 @@ export class SessionRunner {
     this.stopRequested = true;
     for (const a of approvals.values()) if (a.owner === this) a.resolve({ decision: "deny", reason: "aborted" });
     for (const q of pendingQuestions.values()) if (q.owner === this) q.resolve(null);
-    this.agent.clearAllQueues();
-    this.queued = [];
-    this.emitQueue();
+    this.queued.pause();
     this.agent.abort();
     killSessionShells(this.id);
   }

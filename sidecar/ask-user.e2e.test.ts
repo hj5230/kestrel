@@ -138,6 +138,44 @@ describe("ask_user, end to end", () => {
     expect(store.loadMessages(info.id)).toHaveLength(count);
   }, 60000);
 
+  test("stop retains pending deliveries until explicitly sent or canceled", async () => {
+    const info = createSession({ cwd: project, providerId: "mock", modelId: "agent", permissionMode: "auto" });
+    const runner = getRunner(info.id);
+    let release!: (q: QuestionRequest) => void;
+    const opened = new Promise<QuestionRequest>((resolve) => { release = resolve; });
+    const off = subscribe((e) => {
+      if (e.type === "question_request" && e.request.sessionId === info.id) release(e.request);
+    });
+    try {
+      const first = runner.sendAndWait("go");
+      await opened;
+      await runner.send("discard", [], [], "steer");
+      const file = { name: "sample.txt", mimeType: "text/plain", size: 4, path: "/fixtures/sample.txt" };
+      await runner.send("second", [], [file], "followUp");
+      const active = sessionDetail(info.id).queued;
+      expect(active.map(q => q.mode)).toEqual(["steer", "followUp"]);
+      runner.abort();
+      await first;
+      const paused = sessionDetail(info.id).queued;
+      expect(paused).toEqual(active.map(q => ({ ...q, paused: true })));
+      expect(runner.agent.hasQueuedMessages()).toBe(false);
+      runner.cancelQueued(paused[0].id);
+      expect(runner.agent.hasQueuedMessages()).toBe(false);
+      expect(store.loadMessages(info.id).filter(s => s.message.role === "user")).toHaveLength(1);
+      expect(runner.sendQueued(paused[1].id)).toBe(true);
+      await runner.runPromise;
+      expect(runner.sendQueued(paused[1].id)).toBe(false);
+      expect(sessionDetail(info.id).queued).toEqual([]);
+      const users = store.loadMessages(info.id).map(s => s.message).filter(m => m.role === "user");
+      expect(users).toHaveLength(2);
+      expect(users[1].files).toEqual([file]);
+      expect(JSON.stringify(users[1].content).match(/\[Attached file\]/g)).toHaveLength(1);
+    } finally {
+      off();
+      if (runner.busy) runner.abort();
+    }
+  }, 15000);
+
   test("the main agent is offered the tool", () => {
     expect(toolSchemas[0].map((t: any) => t.function.name)).toContain("ask_user");
   });
