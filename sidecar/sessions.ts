@@ -1,3 +1,4 @@
+// Session creation, forking, and Markdown export.
 import fs from "node:fs";
 import path from "node:path";
 import type { ChatMessage, SessionInfo } from "../shared/protocol";
@@ -63,14 +64,18 @@ export function createSession(input: Partial<SessionInfo> = {}): SessionInfo {
 export function forkSession(sourceId: string, uptoSeq: number, dataDir?: string): SessionInfo {
   const src = store.getSession(sourceId);
   if (!src) throw new Error(st("sessionNotFound"));
+  const title = src.title.trim() ? src.title : st("sessionFallback");
+  // Reserve suffixes from archived siblings and from before a parent rename too.
+  const used = new Set(store.listForkTitles(sourceId).map((s) => s.match(/ \(fork ([1-9]\d*)\)$/)?.[1]));
+  let number = 1;
+  while (used.has(String(number))) number++;
   const info = createSession({
     cwd: src.cwd,
     providerId: src.providerId,
     modelId: src.modelId,
     thinking: src.thinking,
     permissionMode: src.permissionMode,
-    // Untitled until the first message sent in the fork names it; it is listed under its source meanwhile.
-    title: "",
+    title: st("forkTitle", { title, number }),
     forkOf: sourceId,
     forkSeq: uptoSeq,
   });

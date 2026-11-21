@@ -48,10 +48,10 @@ function session(...messages: ChatMessage[]) {
   return s;
 }
 
-test("a fork is untitled, points at its source, and merges back only what happened after the fork", async () => {
+test("a fork points at its source and merges back only what happened after the fork", async () => {
   const main = session(user("shared question"), reply("shared answer"));
   const fork = forkSession(main.id, 1);
-  expect(fork.title).toBe("");
+  expect(fork.title).toBe("Main (fork 1)");
   expect(fork.forkOf).toBe(main.id);
   expect(fork.forkSeq).toBe(1);
   store.appendMessage(fork.id, user("try the branch idea"));
@@ -72,6 +72,45 @@ test("a fork is untitled, points at its source, and merges back only what happen
   expect(source.archived).toBe(true);
   expect(source.mergedInto).toBe(main.id);
   expect(store.getSession(fork.id)).not.toBeNull();
+});
+
+test("fork titles are assigned at creation with numbering scoped to direct siblings", () => {
+  const main = session();
+  const first = forkSession(main.id, 0);
+  const second = forkSession(main.id, 0);
+  const nested = forkSession(first.id, 0);
+  const separate = forkSession(session().id, 0);
+
+  expect(store.getSession(first.id)?.title).toBe("Main (fork 1)");
+  expect(second.title).toBe("Main (fork 2)");
+  expect(nested.title).toBe("Main (fork 1) (fork 1)");
+  expect(separate.title).toBe("Main (fork 1)");
+});
+
+test("an untitled parent gets a fallback without renaming existing branches", () => {
+  const main = createSession({ cwd: project });
+  const legacy = createSession({ cwd: project, forkOf: main.id });
+  const first = forkSession(main.id, 0);
+  expect(first.title).toBe("Session (fork 1)");
+  expect(store.getSession(main.id)?.title).toBe("");
+
+  store.updateSession(first.id, { archived: true });
+  store.updateSession(main.id, { title: "Renamed" });
+  const second = forkSession(main.id, 0);
+
+  expect(second.title).toBe("Renamed (fork 2)");
+  expect(store.getSession(first.id)?.title).toBe("Session (fork 1)");
+  expect(store.getSession(legacy.id)?.title).toBe("");
+});
+
+test("a manually renamed sibling can occupy a higher number", () => {
+  const main = session();
+  const first = forkSession(main.id, 0);
+  store.updateSession(first.id, { title: "Main (fork 2)" });
+
+  expect(forkSession(main.id, 0).title).toBe("Main (fork 1)");
+  expect(forkSession(main.id, 0).title).toBe("Main (fork 3)");
+  expect(store.getSession(first.id)?.title).toBe("Main (fork 2)");
 });
 
 test("a session merged anywhere else is summarized whole", async () => {

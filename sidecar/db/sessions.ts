@@ -42,6 +42,11 @@ export function listSessions(opts: { archived?: boolean; kind?: string } = {}): 
     .map(rowToSession);
 }
 
+export function listForkTitles(sourceId: string): string[] {
+  return db.query<{ title: string }, [string]>("SELECT title FROM sessions WHERE fork_of = ?")
+    .all(sourceId).map((row) => row.title);
+}
+
 export function getSession(id: string): SessionInfo | null {
   const r = db.query(`${SESSION_SELECT} WHERE s.id = ?`).get(id);
   return r ? rowToSession(r) : null;
