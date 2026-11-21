@@ -1,6 +1,7 @@
 // Everything under the transcript: approvals waiting for the user, queued messages, the edit banner and the composer.
-import { PencilIcon, XIcon } from "lucide-react"
+import { ArrowDownIcon, PencilIcon, XIcon } from "lucide-react"
 import type { PermissionMode, ThinkingLevel } from "@shared/protocol"
+import { Button } from "@/components/ui/button"
 import { rpc, type StagedFile } from "@/lib/api"
 import { shortPath } from "@/lib/format"
 import { appInfo, draftKeyForHost, type DetailState } from "@/lib/store"
@@ -25,6 +26,7 @@ export function ChatDock({
   onCancelEdit,
   onSend,
   actions,
+  onJumpToLatest,
 }: {
   d: DetailState
   vision: boolean
@@ -33,11 +35,17 @@ export function ChatDock({
   onCancelEdit: () => void
   onSend: (text: string, images: Attachment[], files: StagedFile[]) => Promise<boolean | void>
   actions: SessionActions
+  onJumpToLatest?: () => void
 }) {
   const s = d.session
   const running = s.status === "running" || s.status === "waiting"
   return (
-    <div data-keyboard-dock className="mx-auto w-full max-w-3xl shrink-0 px-3 pb-[max(0px,calc(var(--safe-bottom)-1.25rem))] md:px-6">
+    <div data-keyboard-dock className="relative mx-auto w-full max-w-3xl shrink-0 px-3 pb-[max(0px,calc(var(--safe-bottom)-1.25rem))] md:px-6">
+      {onJumpToLatest && (
+        <Button type="button" variant="secondary" size="icon" aria-label={t("chat.jumpToLatest")} onClick={onJumpToLatest} className="absolute bottom-full left-1/2 z-10 mb-6 -translate-x-1/2 rounded-full border-border text-muted-foreground shadow-sm hover:text-foreground">
+          <ArrowDownIcon />
+        </Button>
+      )}
       <div className="flex flex-col gap-2">
         <MergeStatus sessionId={s.id} />
         {d.approvals.map((a) => (

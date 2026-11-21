@@ -1,9 +1,7 @@
 // One conversation: header, transcript (kept at the bottom while the agent writes) and the dock under it. The parts are in session/; this holds what is open and sends messages.
 import { useEffect, useMemo, useState } from "preact/hooks"
-import { ArrowDownIcon } from "lucide-react"
 import { toast } from "sonner"
 import type { SessionInfo } from "@shared/protocol"
-import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { ConfirmDeleteDialog, MergeDialog, RenameDialog } from "@/components/session-dialogs"
 import { rpc, stageAttachments, type StagedFile } from "@/lib/api"
@@ -102,12 +100,7 @@ export function ChatView({ sessionId }: { sessionId: string }) {
               <ForkList s={s} onMerge={(fork) => setMerging({ source: fork, target: s })} />
             </div>
           </div>
-          {detached && (
-            <Button variant="outline" size="icon-sm" aria-label={t("chat.jumpToLatest")} onClick={jump} className="absolute bottom-40 left-1/2 z-10 -translate-x-1/2 rounded-full shadow-md">
-              <ArrowDownIcon />
-            </Button>
-          )}
-          <ChatDock d={d} vision={model ? model.vision : true} history={history} editing={editing} onCancelEdit={() => setEditing(null)} onSend={send} actions={actions} />
+          <ChatDock d={d} vision={model ? model.vision : true} history={history} editing={editing} onCancelEdit={() => setEditing(null)} onSend={send} actions={actions} onJumpToLatest={detached ? jump : undefined} />
         </div>
       </div>
       <SubagentSheet id={subagent} onClose={() => setSubagent(null)} />

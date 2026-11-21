@@ -1,3 +1,4 @@
+// Follow new output until the user scrolls away from the bottom.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks"
 
 const BOTTOM_SLACK = 8
@@ -6,7 +7,6 @@ export function useStickToBottom(deps: unknown[]) {
   const [node, setNode] = useState<HTMLDivElement | null>(null)
   const stick = useRef(true)
   const expectedTop = useRef<number | null>(null)
-  const jumping = useRef(false)
   const [detached, setDetached] = useState(false)
 
   const setStick = (v: boolean) => {
@@ -28,10 +28,6 @@ export function useStickToBottom(deps: unknown[]) {
       if (expectedTop.current !== null && Math.abs(top - expectedTop.current) < 2) return
       expectedTop.current = null
       const distance = el.scrollHeight - top - el.clientHeight
-      if (jumping.current) {
-        if (distance <= BOTTOM_SLACK) jumping.current = false
-        return
-      }
       if (distance <= BOTTOM_SLACK) {
         if (!stick.current) setStick(true)
       } else if (stick.current) {
@@ -39,10 +35,7 @@ export function useStickToBottom(deps: unknown[]) {
       }
     }
     const onWheel = (e: WheelEvent) => {
-      if (e.deltaY < 0) {
-        jumping.current = false
-        if (stick.current) setStick(false)
-      }
+      if (e.deltaY < 0 && el.scrollTop > 0 && stick.current) setStick(false)
     }
     el.addEventListener("scroll", onScroll, { passive: true })
     el.addEventListener("wheel", onWheel, { passive: true })
@@ -52,17 +45,12 @@ export function useStickToBottom(deps: unknown[]) {
     }
   }, [node])
 
+  // Returning to follow mode must scroll even if no new message arrived.
   useLayoutEffect(() => {
     if (stick.current) scrollToEnd(node)
-  }, [node, ...deps])
+  }, [node, detached, ...deps])
 
-  const jump = useCallback(() => {
-    setStick(true)
-    if (!node) return
-    expectedTop.current = null
-    jumping.current = true
-    node.scrollTo({ top: node.scrollHeight, behavior: "smooth" })
-  }, [node])
+  const jump = useCallback(() => setStick(true), [])
 
   const follow = useCallback(() => {
     setStick(true)
