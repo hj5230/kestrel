@@ -274,7 +274,7 @@ export const zhCN: Record<MessageKey, string> = {
   "msg.fork": "从这里分叉新会话",
   "msg.thinking": "思考中",
   "msg.thoughts": "思考过程",
-  "msg.stopped": "— 已停止 —",
+  "msg.stopped": "已停止",
   "meta.details": "回复详情",
   "meta.thisReply": "本条回复",
   "meta.wholeTurn": "整轮",

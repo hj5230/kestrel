@@ -272,7 +272,7 @@ export const en = {
   "msg.fork": "Fork a new session from here",
   "msg.thinking": "Thinking",
   "msg.thoughts": "Thoughts",
-  "msg.stopped": "— stopped —",
+  "msg.stopped": "Stopped",
   "meta.details": "Reply details",
   "meta.thisReply": "This reply",
   "meta.wholeTurn": "Whole turn",

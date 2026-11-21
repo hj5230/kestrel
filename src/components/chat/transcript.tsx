@@ -1,3 +1,4 @@
+// Render transcript rows, keeping status distinct from assistant output and controls.
 import { useMemo } from "preact/hooks"
 import type { AskDetails, AssistantMsg, ToolResultMsg, TranscriptView } from "@shared/protocol"
 import { KestrelMark } from "@/components/kestrel-mark"
@@ -15,6 +16,7 @@ import { useRowWindow } from "./use-row-window"
 
 function spacing(row: Row, prev: Row | undefined) {
   if (!prev) return ""
+  if (row.k === "aborted" && prev.k === "user") return "mt-2"
   if (row.k === "user" || prev.k === "user" || row.k === "compaction" || prev.k === "compaction") return "mt-6"
   if (row.k === "meta") return "mt-1"
   if (row.k === "ask" || prev.k === "ask") return "mt-3"
@@ -62,18 +64,29 @@ export function Transcript({
   const standalonePhase = lastRow?.k !== "group" && !(lastRow?.k === "text" && lastRow.streaming) ? phase : undefined
 
   const plans = useMemo(() => placePlans(rows), [rows])
-  const win = useRowWindow(rows.length)
+  const visibleRows = useMemo(() => rows.filter((row) => {
+    if (row.k === "plan") return plans.history.has(row.key)
+    if (row.k === "group" && view === "answer") return row === lastRow && (running || !!inlinePhase)
+    return true
+  }), [rows, plans, view, lastRow, running, inlinePhase])
+  const win = useRowWindow(visibleRows.length)
   const rendered: preact.JSX.Element[] = []
-  rows.forEach((row, i) => {
+  visibleRows.forEach((row, i) => {
     if (i < win.start) return
-    const cls = spacing(row, rows[i - 1])
+    const cls = spacing(row, visibleRows[i - 1])
     let el: preact.JSX.Element | null = null
     switch (row.k) {
       case "user":
         el = row.stored.message.role === "user" && row.stored.message.merge ? (
           <MergeNote merge={row.stored.message.merge} />
         ) : (
-          <UserMessage stored={row.stored} canEdit={!readOnly && !running} onEdit={(seq, text) => onEdit?.(seq, text)} onFork={(seq) => onFork?.(seq)} />
+          <UserMessage
+            stored={row.stored}
+            compactActions={visibleRows[i + 1]?.k === "aborted"}
+            canEdit={!readOnly && !running}
+            onEdit={(seq, text) => onEdit?.(seq, text)}
+            onFork={(seq) => onFork?.(seq)}
+          />
         )
         break
       case "compaction":
@@ -113,13 +126,12 @@ export function Transcript({
         break
       }
       case "aborted":
-        el = <div className="flex items-center gap-1.5 py-1 text-xs text-muted-foreground"><SquareIcon className="size-2.5 fill-current opacity-60" />{t("msg.stopped")}</div>
+        el = <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><SquareIcon aria-hidden="true" className="size-2.5 shrink-0 fill-current opacity-60" />{t("msg.stopped")}</div>
         break
       case "group": {
         const groupActive = row === lastRow && running
         const rowPhase = row === lastRow ? inlinePhase : undefined
         if (view === "answer") {
-          if (!groupActive && !rowPhase) return
           el = <ProcessGroup steps={row.steps} rt={rt} waiting={waiting} phase={rowPhase} expandable={false} />
         } else if (view === "compact" || rowPhase) {
           el = <ProcessGroup steps={row.steps} rt={rt} waiting={groupActive && waiting} phase={rowPhase} expandable onOpenSubagent={onOpenSubagent} />

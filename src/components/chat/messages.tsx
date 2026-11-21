@@ -103,11 +103,13 @@ function Foldable({ children }: { children: ComponentChildren }) {
 
 export function UserMessage({
   stored,
+  compactActions,
   canEdit,
   onEdit,
   onFork,
 }: {
   stored: StoredMessage
+  compactActions?: boolean
   canEdit: boolean
   onEdit: (seq: number, text: string) => void
   onFork: (seq: number) => void
@@ -120,7 +122,7 @@ export function UserMessage({
   // A finger has no hover: on touch screens the actions stay folded away until the bubble is tapped.
   const [shown, setShown] = useState(false)
   return (
-    <div className="group/user flex flex-col items-end gap-1">
+    <div className={cn("group/user flex flex-col items-end gap-1", compactActions && "relative")}>
       {images.length > 0 && (
         <div className="flex flex-wrap justify-end gap-2">
           {images.map((img, i) => {
@@ -157,7 +159,12 @@ export function UserMessage({
       )}
       <div
         data-msg-actions
-        className={cn("-mr-1.5 flex items-center gap-0.5 text-muted-foreground opacity-0 transition-opacity group-hover/user:opacity-100 pointer-coarse:opacity-100", "pointer-coarse:-mr-[9px]", !shown && "pointer-coarse:hidden")}
+        className={cn(
+          "-mr-1.5 flex items-center gap-0.5 text-muted-foreground opacity-0 transition-opacity group-hover/user:opacity-100 pointer-coarse:opacity-100",
+          "pointer-coarse:-mr-[9px]", !shown && "pointer-coarse:hidden",
+          // An empty stop doesn't reserve space for the prompt's hover actions.
+          compactActions && "pointer-fine:pointer-events-none pointer-fine:absolute pointer-fine:top-full pointer-fine:right-0 pointer-fine:z-10 pointer-fine:pt-1 pointer-fine:group-hover/user:pointer-events-auto pointer-fine:focus-within:pointer-events-auto pointer-fine:focus-within:opacity-100",
+        )}
       >
         <span className="mr-1 text-[11px]">{clockTime(m.timestamp)}</span>
         <CopyButton text={text} />

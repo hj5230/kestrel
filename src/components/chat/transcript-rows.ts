@@ -52,6 +52,7 @@ export const freshTurn = (): TurnStats => ({ calls: 0, tools: 0, input: 0, outpu
 
 export function assistantItems(msg: AssistantMsg, keyBase: string, streaming: boolean, seq = -1, turn: TurnStats = freshTurn()): Item[] {
   const out: Item[] = []
+  let lastText = -1
   const lastIdx = msg.content.length - 1
   msg.content.forEach((c, i) => {
     const key = `${keyBase}:${i}`
@@ -59,7 +60,10 @@ export function assistantItems(msg: AssistantMsg, keyBase: string, streaming: bo
     if (c.type === "thinking") {
       if (c.thinking.trim()) out.push({ k: "thinking", key, block: c, streaming: live })
     } else if (c.type === "text") {
-      if (c.text.trim()) out.push({ k: "text", key, text: c.text, streaming: live })
+      if (c.text.trim()) {
+        lastText = out.length
+        out.push({ k: "text", key, text: c.text, streaming: live })
+      }
     } else if (c.type === "toolCall") {
       if (c.name === "ask_user") out.push({ k: "ask", key: c.id || key, block: c })
       else if (c.name === "todo_write") out.push({ k: "plan", key: c.id || key, block: c })
@@ -67,10 +71,13 @@ export function assistantItems(msg: AssistantMsg, keyBase: string, streaming: bo
     }
   })
   if (streaming) return out
-  if (msg.stopReason === "aborted") out.push({ k: "aborted", key: `${keyBase}:aborted` })
-  if (msg.stopReason !== "toolUse" && msg.content.some((c) => c.type === "text" && c.text.trim())) {
-    out.push({ k: "meta", key: `${keyBase}:meta`, meta: { msg, seq, turn: { ...turn } } })
+  if (msg.stopReason !== "toolUse" && lastText !== -1) {
+    const meta: Item = { k: "meta", key: `${keyBase}:meta`, meta: { msg, seq, turn: { ...turn } } }
+    // Keep the partial reply's actions with its text, not in a separate row after the stop.
+    if (msg.stopReason === "aborted") out.splice(lastText + 1, 0, meta)
+    else out.push(meta)
   }
+  if (msg.stopReason === "aborted") out.push({ k: "aborted", key: `${keyBase}:aborted` })
   return out
 }
 
@@ -80,12 +87,16 @@ export function buildItems(d: DetailState): Item[] {
   for (const c of d.compactions) byCut.set(c.cutSeq, [...(byCut.get(c.cutSeq) ?? []), c])
   let maxSeq = -1
   let turn = freshTurn()
+  let stopIndex = -1
   for (const s of d.messages) {
     maxSeq = s.seq
     for (const c of byCut.get(s.seq) ?? []) items.push({ k: "compaction", key: `c${c.id}`, c })
     const m = s.message
     if (m.role === "user") {
-      if (!m.merge) turn = freshTurn()
+      if (!m.merge) {
+        turn = freshTurn()
+        stopIndex = -1
+      }
       items.push({ k: "user", key: `u${s.seq}`, stored: s })
     } else if (m.role === "assistant") {
       const u = m.usage
@@ -98,7 +109,13 @@ export function buildItems(d: DetailState): Item[] {
         cacheWrite: turn.cacheWrite + u.cacheWrite,
         cost: turn.cost + u.cost.total,
       }
-      items.push(...assistantItems(m, `a${s.seq}`, false, s.seq, turn))
+      const reply = assistantItems(m, `a${s.seq}`, false, s.seq, turn)
+      if (m.stopReason === "aborted") {
+        // Retain all partial content if history contains both a partial abort and a stop marker.
+        if (stopIndex !== -1) items.splice(stopIndex, 1)
+        stopIndex = items.length + reply.length - 1
+      }
+      items.push(...reply)
     }
   }
   for (const c of d.compactions) if (c.cutSeq > maxSeq) items.push({ k: "compaction", key: `c${c.id}`, c })
