@@ -61,7 +61,7 @@ export function Panel({
 /** Scrolling a list is how people dismiss the keyboard on iOS; the search field keeps focus otherwise. */
 export const blurOnScroll = () => {
   const el = document.activeElement
-  if (el instanceof HTMLElement && el.matches("input, textarea")) el.blur()
+  if (el instanceof HTMLElement && el.matches("input, textarea, [contenteditable]")) el.blur()
 }
 
 export function permissionModes(): { value: PermissionMode; label: string; desc: string }[] {

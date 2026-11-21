@@ -11,11 +11,11 @@ import { cn } from "@/lib/utils"
 import { AddMenu } from "./composer/add-menu"
 import { AttachmentStrip } from "./composer/attachment-strip"
 import { CompletionMenu, useCompletions, type MenuItem } from "./composer/completions"
-import { Editor } from "./composer/editor"
+import { Editor, replaceText } from "./composer/editor"
 import { handleComposerKey } from "./composer/keys"
 import { SendButtons } from "./composer/send-buttons"
 import { useAttachments, type Attachment } from "./composer/use-attachments"
-import { useAutosize } from "./composer/use-autosize"
+import type { EditorView } from "@codemirror/view"
 import { useDraft } from "./composer/use-draft"
 
 export type { Attachment } from "./composer/use-attachments"
@@ -51,42 +51,44 @@ export function Composer(props: ComposerProps) {
   const [caret, setCaret] = useState(0)
   const [historyIndex, setHistoryIndex] = useState(-1)
   const [dragging, setDragging] = useState(false)
-  const ta = useRef<HTMLTextAreaElement>(null)
-  const mirror = useRef<HTMLDivElement>(null)
+  const editor = useRef<EditorView | null>(null)
   const sendKey = settings.value?.sendKey ?? "enter"
   const menu = useCompletions(cwd, text, caret)
-  useAutosize(ta, mirror, text)
 
-  const placeCaret = (pos: number) =>
-    requestAnimationFrame(() => {
-      ta.current?.focus()
-      ta.current?.setSelectionRange(pos, pos)
-      setCaret(pos)
-    })
+  const placeCaret = (pos: number, value: string, undoable = false) => {
+    const view = editor.current
+    if (!view) return
+    replaceText(view, value, pos, undoable)
+    view.focus()
+    setCaret(pos)
+  }
 
   useEffect(() => {
     if (!props.initial) return
     setText(props.initial.text)
-    placeCaret(props.initial.text.length)
+    placeCaret(props.initial.text.length, props.initial.text)
   }, [props.initial?.nonce])
 
   // On touch devices focusing pops the keyboard over the conversation; let the user tap in.
   useEffect(() => {
-    if (props.autoFocus && !isTouch) ta.current?.focus()
+    if (props.autoFocus && !isTouch) editor.current?.focus()
   }, [props.autoFocus])
 
   const pick = (item: MenuItem) => {
     const next = menu.apply(item)
     setText(next.text)
-    placeCaret(next.caret)
+    placeCaret(next.caret, next.text, true)
   }
 
+  const submitting = useRef(false)
   const submit = async () => {
-    const value = text.trim()
-    if ((!value && !att.images.length && !att.files.length) || disabled) return
+    const current = editor.current?.state.doc.toString() ?? text
+    const value = current.trim()
+    if ((!value && !att.images.length && !att.files.length) || disabled || submitting.current || att.converting > 0) return
     const builtin = /^\/(\S+)\s*([\s\S]*)$/.exec(value)
     if (builtin && onBuiltin?.(builtin[1], builtin[2])) return clear()
-    const previous = text
+    submitting.current = true
+    const previous = current
     const taken = att.take()
     clear()
     setHistoryIndex(-1)
@@ -100,38 +102,17 @@ export function Composer(props: ComposerProps) {
     } catch (e: any) {
       toast.error(e?.message ?? String(e))
       restore()
+    } finally {
+      submitting.current = false
     }
   }
 
-  const onKeyDown = (e: KeyboardEvent) =>
-    handleComposerKey(e, {
+  const onKeyDown = (e: KeyboardEvent, view: EditorView) =>
+    handleComposerKey(e, view, {
       menu: { open: menu.open, items: menu.items, index: menu.index, setIndex: menu.setIndex, pick, dismiss: menu.dismiss },
-      running,
-      onAbort,
-      history,
-      historyIndex,
-      setHistoryIndex,
-      text,
-      setText,
-      sendKey,
-      submit,
-      selection: [ta.current?.selectionStart ?? 0, ta.current?.selectionEnd ?? 0],
-      apply: (edit) => {
-        const el = ta.current
-        if (!el) return
-        // Through the textarea's own editing, so ⌘Z undoes it and onInput syncs the state.
-        el.setSelectionRange(edit.from, edit.to)
-        const native = edit.insert ? document.execCommand("insertText", false, edit.insert) : edit.from === edit.to || document.execCommand("delete")
-        if (!native) {
-          const next = el.value.slice(0, edit.from) + edit.insert + el.value.slice(edit.to)
-          setText(next)
-          persist(next)
-          return placeCaret(edit.sel[0])
-        }
-        // Same tick, so the next keystroke already lands where the edit put the caret.
-        el.setSelectionRange(...edit.sel)
-        setCaret(edit.sel[0])
-      },
+      running, onAbort, history, historyIndex, setHistoryIndex,
+      setText: (value) => { setText(value); replaceText(view, value, 0) },
+      sendKey, touch: isTouch, submit,
     })
 
   const canSend = (text.trim().length > 0 || att.images.length > 0 || att.files.length > 0) && !disabled && att.converting === 0
@@ -162,12 +143,12 @@ export function Composer(props: ComposerProps) {
         <AttachmentStrip images={att.images} files={att.files} converting={att.converting} onRemoveImage={att.removeImage} onRemoveFile={att.removeFile} />
         <div className="flex items-end gap-1.5">
           <Editor
-            ta={ta}
-            mirror={mirror}
+            editor={editor}
             text={text}
             placeholder={props.placeholder}
             onText={(value, pos) => {
               setText(value)
+              setHistoryIndex(-1)
               setCaret(pos)
               menu.reset()
             }}

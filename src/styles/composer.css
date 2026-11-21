@@ -1,0 +1,34 @@
+/* A single CM6 layout: no textarea overlay, fake bold or geometry synchronization. Theme rules paint semantic
+   decorations; syntax removal and selection are CM6 state, never CSS width hacks. */
+.composer-editor .cm-editor { background: transparent; color: var(--foreground); font-size: 0.94rem; }
+.composer-editor .cm-editor.cm-focused { outline: none; }
+.composer-editor .cm-scroller { max-height: 320px; overflow: auto; font-family: var(--font-sans); line-height: 1.65; overscroll-behavior: contain; }
+.composer-editor .cm-content { padding: 12px 0; min-height: 48px; caret-color: var(--foreground); overflow-wrap: anywhere; }
+.composer-editor .cm-line { padding: 0 16px; }
+.composer-editor .cm-cursor, .composer-editor .cm-dropCursor { border-left-color: var(--foreground); }
+.composer-editor .cm-selectionBackground, .composer-editor .cm-editor.cm-focused .cm-selectionBackground { background: color-mix(in oklch, var(--primary) 25%, transparent); }
+.composer-editor .cm-placeholder { color: var(--muted-foreground); opacity: 0.7; }
+.composer-editor .cm-md-marker { color: var(--muted-foreground); font-weight: 400; font-style: normal; }
+.composer-editor .cm-md-strong { font-weight: 700; }
+.composer-editor .cm-md-em { font-style: italic; }
+.composer-editor .cm-md-del { text-decoration: line-through; color: var(--muted-foreground); }
+.composer-editor .cm-md-link { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.composer-editor .cm-md-h1 { font-size: 1.4em; font-weight: 700; }
+.composer-editor .cm-md-h2 { font-size: 1.25em; font-weight: 650; }
+.composer-editor .cm-md-h3 { font-size: 1.12em; font-weight: 650; }
+.composer-editor .cm-md-h4, .composer-editor .cm-md-h5, .composer-editor .cm-md-h6 { font-weight: 650; }
+.composer-editor .cm-md-code { font-family: var(--font-mono); background: var(--muted); border-radius: 3px; }
+.composer-editor .cm-md-quote { box-shadow: inset 3px 0 var(--border); color: var(--muted-foreground); }
+.composer-editor .cm-md-code-line { background: var(--code-bg); font-family: var(--font-mono); margin: 0 8px; padding: 0 8px; border-inline: 1px solid var(--border); }
+.composer-editor .cm-md-code-first { border-top: 1px solid var(--border); border-radius: 8px 8px 0 0; padding-top: 6px; }
+.composer-editor .cm-md-code-last { border-bottom: 1px solid var(--border); border-radius: 0 0 8px 8px; padding-bottom: 6px; }
+.composer-editor .cm-md-code-first.cm-md-code-last { border-radius: 8px; }
+.composer-editor .cm-md-bullet { color: var(--muted-foreground); }
+.composer-editor .cm-md-task { font-family: var(--font-sans); }
+.composer-editor .cm-md-task-checked { color: var(--success); }
+.composer-editor .cm-md-rule { color: var(--muted-foreground); }
+.composer-editor .cm-md-table { font-family: var(--font-mono); background: var(--muted); }
+@media (pointer: coarse) {
+    .composer-editor .cm-editor { font-size: 16px; }
+    .composer-editor .cm-content { padding-block: 16px; min-height: 58px; }
+}

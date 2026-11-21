@@ -6,13 +6,8 @@ import { rpc } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { t, type MessageKey } from "@/lib/i18n"
 
-export interface MenuItem {
-  key: string
-  label: string
-  detail?: string
-  kind: "builtin" | "prompt" | "skill" | "file"
-  insert: string
-}
+import type { MenuItem } from "./completion-types"
+export type { MenuItem } from "./completion-types"
 
 const KIND_ICON = { builtin: TerminalSquareIcon, prompt: ZapIcon, skill: SparklesIcon, file: FileIcon }
 
@@ -24,7 +19,9 @@ export function useCompletions(cwd: string, text: string, caret: number) {
   const [dismissed, setDismissed] = useState<string | null>(null)
 
   useEffect(() => {
-    rpc<SlashCommandInfo[]>("commands.list", { cwd }).then(setCommands).catch(() => {})
+    let active = true
+    rpc<SlashCommandInfo[]>("commands.list", { cwd }).then((items) => { if (active) setCommands(items) }).catch(() => {})
+    return () => { active = false }
   }, [cwd])
 
   const before = text.slice(0, caret)
@@ -34,10 +31,12 @@ export function useCompletions(cwd: string, text: string, caret: number) {
 
   useEffect(() => {
     if (mentionQuery === null) return
+    let active = true
+    setFiles([])
     const timer = setTimeout(() => {
-      rpc<string[]>("fs.complete", { cwd, query: mentionQuery, limit: 12 }).then(setFiles).catch(() => setFiles([]))
+      rpc<string[]>("fs.complete", { cwd, query: mentionQuery, limit: 12 }).then((items) => { if (active) setFiles(items) }).catch(() => { if (active) setFiles([]) })
     }, 80)
-    return () => clearTimeout(timer)
+    return () => { active = false; clearTimeout(timer) }
   }, [mentionQuery, cwd])
 
   const items: MenuItem[] = useMemo(() => {
@@ -98,10 +97,8 @@ export function CompletionMenu({
           <button
             key={item.key}
             type="button"
-            onMouseDown={(e) => {
-              e.preventDefault()
-              onPick(item)
-            }}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => onPick(item)}
             onMouseEnter={() => onHover(i)}
             className={cn("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm pointer-coarse:min-h-11", i === index && "bg-accent text-accent-foreground")}
           >

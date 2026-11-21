@@ -1,58 +1,68 @@
 # The composer
 
-How the message input is built, and the rules that keep it from breaking. Read this before changing
-anything under `src/components/chat/composer/`.
+The input is a CodeMirror 6 Markdown editor with Obsidian-like source reveal. There is one document and one layout:
+no transparent textarea, highlighted mirror, geometry synchronization or `execCommand` edits.
 
-## Layers
+## Ownership
 
-| Layer | File | Owns |
-| --- | --- | --- |
-| Input | `editor.tsx` | A native `<textarea>`: caret, selection, IME, dictation, autocorrect, undo, paste. Its text is transparent. |
-| Copy | `source.ts` | The highlighted copy drawn under the textarea. It only paints. |
-| Keys | `keys.ts` | What each key does, decided in one ordered list. |
-| Edits | `edits.ts` | The edits the composer makes itself (newline, indent), as pure functions. |
-| Height | `use-autosize.ts` | The box grows with its text up to 320px, then scrolls. |
-| State | `composer.tsx`, `use-draft.ts`, `completions.tsx`, `use-attachments.ts` | Text, drafts, the `/` and `@` menu, attachments, sending. |
+| Part | Owns |
+| --- | --- |
+| CM6 (`state`, `view`, `commands`) | Text, selection, DOM mapping, composition, clipboard, history and layout |
+| Official `lang-markdown` / Lezer GFM | Parsing, list/task/quote continuation, markup backspace |
+| Official `language-data` | Lazy loading of fenced code languages |
+| `editor.tsx` | One view per mount, explicit external replacements, Preact callbacks, paste attachments |
+| `keys.ts` | Completion menu, history recall, send/stop and Return policy |
+| `commands.ts` | Official newline commands plus closing a newly opened code fence |
+| `preview-rules.ts` | Declarative inline/heading styles and reveal scope |
+| `live-preview.ts`, `preview-widgets.ts` | Selection/focus-aware source hiding, code frames and inert list/task widgets |
+| `src/styles/composer.css` | Actual typography and colors; no fake bold or zero-width CSS syntax hiding |
+| `composer.tsx`, existing hooks | Sending, drafts, attachments and the `/` / `@` menu |
 
-The textarea stays native on purpose: the phone's keyboard, IME composition and dictation work without
-any code of ours. A contenteditable editor would have to rebuild all of that.
+## Source reveal
 
-## Copy rules
+- Strong/emphasis/strike/code/link source is visible when a selection touches the span, endpoints included.
+- Heading and quote source is visible on the active line. List/task source becomes an inert bullet/checkbox when inactive.
+- A complete standalone fenced block hides its entire fence rows when inactive. Code remains editable text, not a
+  rendered widget. Selecting any part of the block reveals its fences. Empty, unclosed and container-nested fences
+  stay source so there is always an editable entry point.
+- Blur collapses syntax even if the stored caret is inside it. Any selection crossing syntax reveals it.
+- Hidden ranges are `Decoration.replace` plus `atomicRanges`. Source is never deleted; copy and send read CM6's document.
+- Composition maps existing decorations and postpones structural rebuilds until the browser finishes composition.
+- Images and HTML stay source: drafts do not load arbitrary remote images or execute HTML. Tables retain editable GFM
+  source in a monospaced style; this is not Obsidian's entire document-editing UI.
 
-The copy must lay out exactly like the textarea, or the caret drifts away from the text.
+To add a simple style, add a Lezer node rule and a CSS class. Structural behavior belongs in the preview extension,
+not DOM mutation or a second Markdown parser. Official CM6 APIs remain responsible for layout and cursor mapping.
 
-- Same box. `BOX` in `editor.tsx` is shared by both: padding, font size (16px on touch, so iOS doesn't
-  zoom), line height, wrapping and a stable scrollbar gutter.
-- One block per source line, `<div class="md-line">`. An empty line holds a `<br>`. A code block's lines,
-  fences included, are wrapped in one `.md-codeblock` with no vertical box model.
-- Only paint. Colors, backgrounds, `-webkit-text-stroke` for bold, `text-decoration`, inset shadows. Never
-  font weight, size, style, letter spacing, margins, padding or borders that take space.
-- Decorations that span a line (a code block's frame, a quote's bar) bleed sideways with a negative margin
-  and equal padding, so they widen without moving the text.
-- The copy's text is the source. `source.test.ts` checks this line for line for every case.
+## Input and state
 
-## Keys
+The view is mounted once and destroyed on unmount. Current callbacks are read from a ref, not captured at creation.
+Typing updates Preact's draft; the matching render does **not** rewrite the document. External edits use the smallest
+replacement range and preserve/move selection explicitly. Completion acceptance is undoable; loading a draft isn't.
 
-In order, the first that applies wins:
+The scroller grows naturally to 320px, then scrolls. Touch text is 16px. Font metrics, bold, italics, code fonts and
+heading sizes may change because there is no second layout to match. No autosize observer is needed.
 
-1. Composition (IME) keystrokes are never taken.
-2. The completion menu, while open: ↑ ↓ Return Tab Esc.
-3. Esc stops a running turn.
-4. ↑ at the very start of an empty or recalled input walks back through sent messages; ↓ forward.
-5. Tab / Shift+Tab indent or outdent list items and code lines. Anywhere else Tab moves focus.
-6. Return.
-   - ⌘/Ctrl+Return always sends (desktop).
-   - It makes a newline on a touch keyboard, with Shift, when the send key is ⌘Return, and inside a
-     code block. Otherwise it sends.
-   - A newline continues a list (numbers count up, tasks start open) or a quote, ends them on an empty
-     item, keeps a code line's indent, and opens a block with its closing fence after ```` ``` ````.
+Keys, in priority order:
 
-Edits go through `document.execCommand("insertText")`, so ⌘Z undoes them as one step.
+1. Composition keystrokes bypass every keymap without preventing the native event.
+2. Open completion menu: arrows, Return, Tab and Escape.
+3. Escape stops a running turn.
+4. Unmodified arrows at the appropriate history boundary recall earlier messages; Shift+Arrow still selects.
+5. Tab / Shift+Tab use official CM6 indentation in lists/code; in prose they move focus.
+6. Mod+Return sends. Return otherwise makes a newline on touch, with Shift, with the Mod+Return preference, or in code;
+   desktop plain Return sends. Software-keyboard newlines continue Markdown too.
 
-## Verifying
+Newline commands, paste, undo and selection always operate on source offsets. Do not derive offsets from rendered text.
 
-- `npm test` runs `source.test.ts` and `edits.test.ts`.
-- In the browser, compare each character's position in the copy with a clone of the textarea, on the
-  desktop window and on the phone frame (`/?device`), for headings, emphasis, inline and fenced code
-  (closed, unclosed, tilde, nested fences), lists, tasks, quotes, tables, rules, links, escapes, CJK,
-  emoji and long wrapping lines. Everything should line up within a pixel and the heights should match.
+## Verification
+
+`npm test` includes state tests in `markdown.test.ts` and shortcut tests in `keys.test.ts`: source fidelity for core
+Markdown cases, reveal/blur/selection, fenced blocks, composition mapping, newline, undo, sending and IME guards.
+
+Browser verification covers desktop and 375pt touch/phone-frame layouts: source/DOM offset round trips, character/caret
+coordinates, reveal and collapse, actual typography, copy/paste source, undo, long-content scrolling and no overflow.
+Test slash/file completions and a failed submit restoring the draft when changing integration code.
+
+A Chromium phone frame is **not** proof of iOS IME, dictation, autocorrect, magnifier or touch-selection behavior.
+Native iOS builds must compile; those keyboard behaviors need real-device validation. Do not claim zero bugs.

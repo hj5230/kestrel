@@ -1,16 +1,11 @@
-// What each key does in the input, decided in one place and in this order:
-// 1. composition (IME) keystrokes are never taken;
-// 2. the completion menu, while open, takes ↑ ↓ Return Tab Esc;
-// 3. Esc stops a running turn;
-// 4. ↑ at the very start of an empty (or recalled) input walks back through earlier messages, ↓ forward;
-// 5. Tab and Shift+Tab indent list items and code lines; elsewhere Tab moves focus as usual;
-// 6. Return either sends or makes a newline. ⌘/Ctrl+Return always sends. A newline is what Return means
-//    on a touch keyboard, with Shift (or without, when the send key is ⌘Return), and inside a code block.
-//    A newline continues a list or quote, keeps a code line's indent and opens a block after a fence.
-// The edits themselves are in edits.ts; `apply` makes them through the textarea so undo keeps working.
-import { isTouch } from "@/lib/platform"
-import type { MenuItem } from "./completions"
-import { inCode, indent, newline, type Edit } from "./edits"
+// App shortcuts run before CM6's standard keymaps. Returning false delegates normal editing, navigation and
+// undo to CM6. IME events must never send a message or accept a completion.
+import type { EditorView } from "@codemirror/view"
+import { indentLess, indentMore } from "@codemirror/commands"
+import { syntaxTree } from "@codemirror/language"
+import type { MenuItem } from "./completion-types"
+import { inCode } from "./markdown"
+import { newline } from "./commands"
 
 export interface KeyContext {
   menu: { open: boolean; items: MenuItem[]; index: number; setIndex: (f: (i: number) => number) => void; pick: (item: MenuItem) => void; dismiss: () => void }
@@ -19,39 +14,36 @@ export interface KeyContext {
   history: string[]
   historyIndex: number
   setHistoryIndex: (i: number) => void
-  text: string
   setText: (text: string) => void
   sendKey: "enter" | "mod-enter"
+  touch: boolean
   submit: () => void
-  /** The textarea's selection. */
-  selection: [number, number]
-  apply: (e: Edit) => void
 }
 
-export function handleComposerKey(e: KeyboardEvent, c: KeyContext) {
-  if (e.isComposing || e.keyCode === 229) return
-  const take = (fn: () => void) => {
-    e.preventDefault()
-    fn()
-  }
-  const [start, end] = c.selection
+export function handleComposerKey(e: KeyboardEvent, view: EditorView, c: KeyContext): boolean {
+  // The capture listener bypasses CM6 keymaps for native composition events without cancelling them.
+  if (e.isComposing || e.keyCode === 229 || view.composing) return false
+  const take = (fn: () => unknown) => { e.preventDefault(); fn(); return true }
+  const { state } = view
+  const { from, to } = state.selection.main
+  const text = state.doc.toString()
   const { menu } = c
-  if (menu.open) {
+  if (menu.open && menu.items.length) {
     const n = menu.items.length
     if (e.key === "ArrowDown") return take(() => menu.setIndex((i) => (i + 1) % n))
     if (e.key === "ArrowUp") return take(() => menu.setIndex((i) => (i - 1 + n) % n))
-    if (e.key === "Enter" || e.key === "Tab") return take(() => menu.pick(menu.items[menu.index]))
+    if (e.key === "Enter" || e.key === "Tab") return take(() => menu.pick(menu.items[Math.min(menu.index, n - 1)]))
     if (e.key === "Escape") return take(menu.dismiss)
   }
   if (e.key === "Escape" && c.running && c.onAbort) return take(c.onAbort)
-  if (e.key === "ArrowUp" && c.history.length && (c.text === "" || c.historyIndex >= 0) && start === 0 && end === 0) {
+  if (e.key === "ArrowUp" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && c.history.length && (text === "" || c.historyIndex >= 0) && from === 0 && to === 0) {
     return take(() => {
       const next = Math.min(c.historyIndex + 1, c.history.length - 1)
       c.setHistoryIndex(next)
       c.setText(c.history[c.history.length - 1 - next])
     })
   }
-  if (e.key === "ArrowDown" && c.historyIndex >= 0) {
+  if (e.key === "ArrowDown" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && c.historyIndex >= 0) {
     return take(() => {
       const next = c.historyIndex - 1
       c.setHistoryIndex(next)
@@ -59,15 +51,13 @@ export function handleComposerKey(e: KeyboardEvent, c: KeyContext) {
     })
   }
   if (e.key === "Tab" && !e.metaKey && !e.ctrlKey && !e.altKey) {
-    const edit = indent(c.text, start, end, e.shiftKey)
-    if (edit) return take(() => c.apply(edit))
-    return
+    let node = syntaxTree(state).resolveInner(from, 1)
+    while (node.parent && !["ListItem", "FencedCode", "CodeBlock"].includes(node.name)) node = node.parent
+    if (!["ListItem", "FencedCode", "CodeBlock"].includes(node.name)) return false
+    return (e.shiftKey ? indentLess : indentMore)(view) ? take(() => {}) : false
   }
-  if (e.key !== "Enter" || e.altKey) return
-  const mod = e.metaKey || e.ctrlKey
-  if (mod && !isTouch) return take(c.submit)
-  const wantsNewline = isTouch || e.shiftKey || c.sendKey === "mod-enter" || inCode(c.text, start)
-  if (!wantsNewline) return take(c.submit)
-  const edit = newline(c.text, start, end)
-  if (edit) take(() => c.apply(edit))
+  if (e.key !== "Enter" || e.altKey) return false
+  if (e.metaKey || e.ctrlKey) return take(c.submit)
+  if (c.touch || e.shiftKey || c.sendKey === "mod-enter" || inCode(state)) return take(() => newline(view))
+  return take(c.submit)
 }
