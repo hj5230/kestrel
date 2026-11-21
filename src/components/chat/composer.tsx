@@ -15,6 +15,7 @@ import { Editor, replaceText } from "./composer/editor"
 import { handleComposerKey } from "./composer/keys"
 import { SendButtons } from "./composer/send-buttons"
 import { useAttachments, type Attachment } from "./composer/use-attachments"
+import type { EditInput } from "./composer/edit-input"
 import type { EditorView } from "@codemirror/view"
 import { useDraft } from "./composer/use-draft"
 
@@ -24,7 +25,7 @@ export interface ComposerProps {
   cwd: string
   running?: boolean
   disabled?: boolean
-  onSubmit: (text: string, images: Attachment[], files: StagedFile[]) => Promise<boolean | void> | boolean | void
+  onSubmit: (text: string, images: Attachment[], files: StagedFile[], mode?: "followUp") => Promise<boolean | void> | boolean | void
   onAbort?: () => void
   onBuiltin?: (name: string, args: string) => boolean
   /** Where this task runs. Omitted once a session has messages, since the folder is fixed by then. */
@@ -38,7 +39,7 @@ export interface ComposerProps {
   placeholder?: string
   autoFocus?: boolean
   footer?: ComponentChildren
-  initial?: { text: string; nonce: number } | null
+  initial?: EditInput | null
   menuBelow?: boolean
   /** The selected model reads images. Off: pictures can't be attached, and pasted or dropped ones are refused. */
   vision?: boolean
@@ -65,6 +66,7 @@ export function Composer(props: ComposerProps) {
 
   useEffect(() => {
     if (!props.initial) return
+    att.restore({ images: props.initial.images, files: props.initial.files })
     setText(props.initial.text)
     placeCaret(props.initial.text.length, props.initial.text)
   }, [props.initial?.nonce])
@@ -81,7 +83,7 @@ export function Composer(props: ComposerProps) {
   }
 
   const submitting = useRef(false)
-  const submit = async () => {
+  const submit = async (mode?: "followUp") => {
     const current = editor.current?.state.doc.toString() ?? text
     const value = current.trim()
     if ((!value && !att.images.length && !att.files.length) || disabled || submitting.current || att.converting > 0) return
@@ -98,7 +100,7 @@ export function Composer(props: ComposerProps) {
       att.restore(taken)
     }
     try {
-      if ((await onSubmit(value, taken.images, taken.files)) === false) restore()
+      if ((await onSubmit(value, taken.images, taken.files, mode)) === false) restore()
     } catch (e: any) {
       toast.error(e?.message ?? String(e))
       restore()
@@ -156,7 +158,7 @@ export function Composer(props: ComposerProps) {
             onKeyDown={onKeyDown}
             onPasteImages={att.addImages}
           />
-          <SendButtons running={running} canSend={canSend} preparing={att.converting > 0} sendKey={sendKey} onSend={submit} onStop={onAbort} />
+          <SendButtons running={running} canSend={canSend} preparing={att.converting > 0} sendKey={sendKey} onSend={() => submit()} onFollowUp={running ? () => submit("followUp") : undefined} onStop={onAbort} />
         </div>
       </div>
       <div data-slot="composer-toolbar" className="flex min-w-0 items-center gap-0.5 px-1">

@@ -6,17 +6,15 @@ import { rpc, type StagedFile } from "@/lib/api"
 import { shortPath } from "@/lib/format"
 import { appInfo, draftKeyForHost, type DetailState } from "@/lib/store"
 import { t } from "@/lib/i18n"
+import { toast } from "sonner"
+import type { EditInput } from "../composer/edit-input"
 import { ApprovalCard } from "../approval-card"
 import { Composer, type Attachment } from "../composer"
 import { ModelControl, PermissionPicker } from "../pickers"
 import type { SessionActions } from "./actions"
 import { MergeStatus } from "./merge-status"
 
-export interface Editing {
-  seq: number
-  text: string
-  nonce: number
-}
+export type Editing = EditInput
 
 export function ChatDock({
   d,
@@ -33,12 +31,38 @@ export function ChatDock({
   history: string[]
   editing: Editing | null
   onCancelEdit: () => void
-  onSend: (text: string, images: Attachment[], files: StagedFile[]) => Promise<boolean | void>
+  onSend: (text: string, images: Attachment[], files: StagedFile[], mode?: "followUp") => Promise<boolean | void>
   actions: SessionActions
   onJumpToLatest?: () => void
 }) {
   const s = d.session
   const running = s.status === "running" || s.status === "waiting"
+  const composer = (initial: Editing | null) => (
+    <Composer
+      cwd={s.cwd}
+      running={running}
+      draftKey={initial ? undefined : draftKeyForHost(s.id)}
+      vision={vision}
+      history={history}
+      autoFocus
+      initial={initial}
+      key={initial?.nonce ?? "draft"}
+      onSubmit={onSend}
+      onAbort={() => rpc("chat.abort", { sessionId: s.id })}
+      onBuiltin={initial ? undefined : actions.builtin}
+      folder={s.messageCount === 0 ? { value: shortPath(s.cwd, appInfo.value?.home), onChange: (cwd) => actions.update({ cwd }) } : undefined}
+      toolbarStart={<PermissionPicker value={s.permissionMode} onChange={(v: PermissionMode) => actions.update({ permissionMode: v })} />}
+      toolbarEnd={
+        <ModelControl
+          providerId={s.providerId}
+          modelId={s.modelId}
+          onChange={(providerId, modelId) => actions.update({ providerId, modelId })}
+          thinking={s.thinking}
+          onThinking={(v: ThinkingLevel) => actions.update({ thinking: v })}
+        />
+      }
+    />
+  )
   return (
     <div data-keyboard-dock className="relative mx-auto w-full max-w-3xl shrink-0 px-3 pb-[max(0px,calc(var(--safe-bottom)-1.25rem))] md:px-6">
       {onJumpToLatest && (
@@ -55,8 +79,13 @@ export function ChatDock({
           <div className="flex flex-col gap-1">
             {d.queued.map((q) => (
               <div key={q.id} className="flex items-center gap-2 rounded-lg border border-dashed bg-muted/40 px-3 py-1.5 text-xs">
-                <span className="shrink-0 text-muted-foreground">{q.mode === "steer" ? t("chat.queuedSteer") : t("chat.queuedFollow")}</span>
+                <span className="shrink-0 text-muted-foreground">{q.paused ? t("chat.queuePaused") : q.mode === "steer" ? t("chat.queuedSteer") : t("chat.queuedFollow")}</span>
                 <span className="min-w-0 flex-1 truncate">{q.text}</span>
+                {q.paused && !running && (
+                  <Button variant="ghost" size="xs" onClick={() => rpc("chat.sendQueued", { sessionId: s.id, id: q.id }).catch(e => toast.error(e.message))}>
+                    {t("composer.send")}
+                  </Button>
+                )}
                 <button
                   type="button"
                   aria-label={t("common.remove")}
@@ -78,29 +107,8 @@ export function ChatDock({
             </button>
           </div>
         )}
-        <Composer
-          cwd={s.cwd}
-          running={running}
-          draftKey={draftKeyForHost(s.id)}
-          vision={vision}
-          history={history}
-          autoFocus
-          initial={editing ? { text: editing.text, nonce: editing.nonce } : null}
-          onSubmit={onSend}
-          onAbort={() => rpc("chat.abort", { sessionId: s.id })}
-          onBuiltin={actions.builtin}
-          folder={s.messageCount === 0 ? { value: shortPath(s.cwd, appInfo.value?.home), onChange: (cwd) => actions.update({ cwd }) } : undefined}
-          toolbarStart={<PermissionPicker value={s.permissionMode} onChange={(v: PermissionMode) => actions.update({ permissionMode: v })} />}
-          toolbarEnd={
-            <ModelControl
-              providerId={s.providerId}
-              modelId={s.modelId}
-              onChange={(providerId, modelId) => actions.update({ providerId, modelId })}
-              thinking={s.thinking}
-              onThinking={(v: ThinkingLevel) => actions.update({ thinking: v })}
-            />
-          }
-        />
+        <div hidden={!!editing}>{composer(null)}</div>
+        {editing && composer(editing)}
       </div>
     </div>
   )

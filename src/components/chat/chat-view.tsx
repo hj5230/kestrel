@@ -9,6 +9,7 @@ import { logger } from "@/lib/log"
 import { detailSignal, enabledModels, findModel, loadDetail, settings } from "@/lib/store"
 import { useStickToBottom } from "@/hooks/use-stick-to-bottom"
 import { t } from "@/lib/i18n"
+import { editInput } from "./composer/edit-input"
 import type { Attachment } from "./composer"
 import { userText } from "./messages"
 import { Transcript } from "./transcript"
@@ -52,7 +53,7 @@ export function ChatView({ sessionId }: { sessionId: string }) {
   const lastSeq = d.messages[d.messages.length - 1]?.seq ?? -1
   const actions = sessionActions(s, lastSeq)
 
-  const send = async (text: string, images: Attachment[], files: StagedFile[]) => {
+  const send = async (text: string, images: Attachment[], files: StagedFile[], mode?: "followUp") => {
     if (!editing && !enabledModels.value.length) {
       toast.error(t("chat.addProviderFirst"))
       return false
@@ -62,10 +63,10 @@ export function ChatView({ sessionId }: { sessionId: string }) {
     follow()
     if (editing) {
       await rpc("chat.edit", { sessionId: s.id, seq: editing.seq, text, images: imgs, files: uploaded })
-      setEditing(null)
+      setEditing(current => current?.nonce === editing.nonce ? null : current)
       return
     }
-    await rpc("chat.send", { sessionId: s.id, text, images: imgs, files: uploaded })
+    await rpc("chat.send", { sessionId: s.id, text, images: imgs, files: uploaded, mode })
     logger("chat").debug("message sent", { sessionId: s.id, chars: text.length, images: imgs.length, files: uploaded.length })
   }
 
@@ -92,7 +93,10 @@ export function ChatView({ sessionId }: { sessionId: string }) {
                   view={settings.value?.transcriptView ?? "compact"}
                   d={d}
                   onOpenSubagent={setSubagent}
-                  onEdit={(seq, text) => setEditing({ seq, text, nonce: Date.now() })}
+                  onEdit={(seq, text) => {
+                    const msg = d.messages.find(item => item.seq === seq)?.message
+                    if (msg?.role === "user") setEditing(editInput(seq, text, msg, t("common.image"), Date.now()))
+                  }}
                   onFork={actions.fork}
                   onRetry={() => rpc("chat.retry", { sessionId: s.id }).catch((e) => toast.error(e.message))}
                 />

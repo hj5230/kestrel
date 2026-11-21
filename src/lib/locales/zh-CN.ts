@@ -203,6 +203,8 @@ export const zhCN: Record<MessageKey, string> = {
   "composer.fileTooLarge": "文件过大（最大 100 MB）",
   "composer.stop": "停止",
   "composer.steer": "插话：在当前步骤后加入",
+  "composer.followUp": "本轮结束后发送",
+  "chat.queuePaused": "已暂停",
   "composer.send": "发送",
 
   "diff.none": "无变更",

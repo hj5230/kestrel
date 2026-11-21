@@ -174,6 +174,7 @@ export interface StagedFile {
   name: string
   size?: number
   file?: File
+  stored?: FileAttachment
   path?: string
 }
 
@@ -202,7 +203,8 @@ async function uploadFromPhone(sessionId: string, path: string): Promise<FileAtt
 export async function stageAttachments(sessionId: string, files: StagedFile[]): Promise<FileAttachment[]> {
   const out: FileAttachment[] = []
   for (const f of files) {
-    if (f.file) out.push(await uploadFile(sessionId, f.file))
+    if (f.stored) out.push(f.stored)
+    else if (f.file) out.push(await uploadFile(sessionId, f.file))
     else if (f.path) out.push(isMobileApp ? await uploadFromPhone(sessionId, f.path) : await rpc<FileAttachment>("files.import", { sessionId, path: f.path }))
   }
   return out

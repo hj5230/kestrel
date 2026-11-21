@@ -201,6 +201,8 @@ export const en = {
   "composer.fileTooLarge": "File is too large (max 100 MB)",
   "composer.stop": "Stop",
   "composer.steer": "Interject: add after the current step",
+  "composer.followUp": "Send after this run",
+  "chat.queuePaused": "Paused",
   "composer.send": "Send",
 
   "diff.none": "No changes",
