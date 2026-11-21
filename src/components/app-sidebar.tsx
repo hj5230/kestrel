@@ -10,7 +10,7 @@ import { lang, t } from "@/lib/i18n"
 import { SidebarStatus } from "./sidebar/footer"
 import { GroupingMenu } from "./sidebar/grouping-menu"
 import { SidebarNav } from "./sidebar/nav"
-import { COLLAPSED_KEY, FOLDED_KEY, loadCollapsed, loadGroupMode, saveGroupMode, storeCollapsed, type GroupMode } from "./sidebar/prefs"
+import { COLLAPSED_KEY, FOLDED_KEY, loadCollapsed, loadGroupMode, saveGroupMode, loadSortMode, saveSortMode, storeCollapsed, type GroupMode, type SortMode } from "./sidebar/prefs"
 import { SessionGroupView, type SessionActions } from "./sidebar/session-group"
 import { buildTree, groupSessions } from "./sidebar/session-tree"
 
@@ -32,6 +32,7 @@ function useToggleSet(key: string) {
 
 export function AppSidebar() {
   const [groupMode, setGroupMode] = useState<GroupMode>(loadGroupMode)
+  const [sort, setSort] = useState<SortMode>(loadSortMode)
   const [collapsed, toggleGroup] = useToggleSet(COLLAPSED_KEY)
   const [folded, toggleFold] = useToggleSet(FOLDED_KEY)
   const [renaming, setRenaming] = useState<SessionInfo | null>(null)
@@ -46,8 +47,8 @@ export function AppSidebar() {
   useEffect(() => setOpenMobile(false), [JSON.stringify(r)])
   const list = sessions.value
 
-  const tree = useMemo(() => buildTree(list), [list])
-  const groups = useMemo(() => groupSessions(tree.top, groupMode, appInfo.value?.home), [tree, groupMode, lang.value])
+  const tree = useMemo(() => buildTree(list, sort), [list, sort, lang.value])
+  const groups = useMemo(() => groupSessions(tree.top, groupMode, appInfo.value?.home, sort), [tree, groupMode, sort, lang.value])
 
   const setMode = (m: GroupMode) => {
     setGroupMode(m)
@@ -76,7 +77,7 @@ export function AppSidebar() {
             onToggleFold={toggleFold}
             activeId={activeId}
             actions={actions}
-            labelEnd={i === 0 && <GroupingMenu mode={groupMode} onMode={setMode} onArchived={() => setArchivedOpen(true)} />}
+            labelEnd={i === 0 && <GroupingMenu mode={groupMode} onMode={setMode} sort={sort} onSort={v => { setSort(v); saveSortMode(v) }} onArchived={() => setArchivedOpen(true)} />}
           />
         ))}
       </SidebarContent>

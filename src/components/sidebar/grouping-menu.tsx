@@ -1,10 +1,10 @@
-// The control on the first group's label: group by day or by folder, and open the archive.
+// The control on the first group's label: group, sort within groups, or open the archive.
 import { ArchiveRestoreIcon, FolderTreeIcon } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { t } from "@/lib/i18n"
-import type { GroupMode } from "./prefs"
+import type { GroupMode, SortMode } from "./prefs"
 
-export function GroupingMenu({ mode, onMode, onArchived }: { mode: GroupMode; onMode: (m: GroupMode) => void; onArchived: () => void }) {
+export function GroupingMenu({ mode, onMode, sort, onSort, onArchived }: { mode: GroupMode; onMode: (m: GroupMode) => void; sort: SortMode; onSort: (s: SortMode) => void; onArchived: () => void }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -22,6 +22,13 @@ export function GroupingMenu({ mode, onMode, onArchived }: { mode: GroupMode; on
         <DropdownMenuRadioGroup value={mode} onValueChange={(v) => onMode(v as GroupMode)}>
           <DropdownMenuRadioItem value="time">{t("sidebar.byTime")}</DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="project">{t("sidebar.byProject")}</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>{t("sidebar.sortBy")}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={sort} onValueChange={v => onSort(v as SortMode)}>
+          <DropdownMenuRadioItem value="activity">{t("sidebar.sortActivity")}</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="created">{t("sidebar.sortCreated")}</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="title">{t("sidebar.sortTitle")}</DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onArchived}>

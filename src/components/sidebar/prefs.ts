@@ -15,6 +15,19 @@ export function saveGroupMode(mode: GroupMode) {
   } catch {}
 }
 
+export type SortMode = "activity" | "created" | "title"
+
+export function loadSortMode(): SortMode {
+  try {
+    const mode = localStorage.getItem("kestrel-sort-mode")
+    return mode === "created" || mode === "title" ? mode : "activity"
+  } catch { return "activity" }
+}
+
+export function saveSortMode(mode: SortMode) {
+  try { localStorage.setItem("kestrel-sort-mode", mode) } catch {}
+}
+
 export const COLLAPSED_KEY = "kestrel-collapsed-groups"
 export const FOLDED_KEY = "kestrel-folded-forks"
 

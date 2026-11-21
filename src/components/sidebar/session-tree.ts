@@ -2,12 +2,12 @@
 // or by folder, pinned ones first.
 import type { SessionInfo } from "@shared/protocol"
 import { basename, dayBucket, dayBucketId, shortPath } from "@/lib/format"
-import { t } from "@/lib/i18n"
-import type { GroupMode } from "./prefs"
+import { locale, t } from "@/lib/i18n"
+import type { GroupMode, SortMode } from "./prefs"
 
 export interface SessionTree {
   top: SessionInfo[]
-  /** Forks by the top-level session they descend from, oldest first. */
+  /** Forks by the top-level session they descend from, in the chosen sort order. */
   children: Map<string, SessionInfo[]>
   byId: Map<string, SessionInfo>
 }
@@ -20,8 +20,16 @@ export interface SessionGroup {
   items: SessionInfo[]
 }
 
+function sessionOrder(sort: SortMode) {
+  const collator = sort === "title" ? new Intl.Collator(locale(), { numeric: true, sensitivity: "base" }) : null
+  const title = (s: SessionInfo) => s.title || t(s.forkOf ? "sidebar.branch" : "common.untitled")
+  return (a: SessionInfo, b: SessionInfo) =>
+    (collator ? collator.compare(title(a), title(b)) : sort === "created" ? b.createdAt - a.createdAt : 0) ||
+    b.updatedAt - a.updatedAt || a.id.localeCompare(b.id)
+}
+
 /** A fork of a fork goes under the same top-level session; one whose source is gone stands on its own again. */
-export function buildTree(list: SessionInfo[]): SessionTree {
+export function buildTree(list: SessionInfo[], sort: SortMode = "activity"): SessionTree {
   const byId = new Map(list.map((s) => [s.id, s]))
   const children = new Map<string, SessionInfo[]>()
   const rootOf = (s: SessionInfo) => {
@@ -39,11 +47,11 @@ export function buildTree(list: SessionInfo[]): SessionTree {
     if (root === s) top.push(s)
     else children.set(root.id, [...(children.get(root.id) ?? []), s])
   }
-  for (const kids of children.values()) kids.sort((a, b) => a.createdAt - b.createdAt)
+  for (const kids of children.values()) kids.sort(sessionOrder(sort))
   return { top, children, byId }
 }
 
-export function groupSessions(top: SessionInfo[], mode: GroupMode, home?: string): SessionGroup[] {
+export function groupSessions(top: SessionInfo[], mode: GroupMode, home?: string, sort: SortMode = "activity"): SessionGroup[] {
   const out: SessionGroup[] = []
   const pinned = top.filter((s) => s.pinned)
   if (pinned.length) {
@@ -63,5 +71,7 @@ export function groupSessions(top: SessionInfo[], mode: GroupMode, home?: string
     }
     group.items.push(s)
   }
+  const order = sessionOrder(sort)
+  for (const group of out) group.items.sort(order)
   return out
 }

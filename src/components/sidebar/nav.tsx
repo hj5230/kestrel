@@ -1,7 +1,7 @@
-// The sidebar's top: new session, usage and settings, under the window's drag area (or the status bar on phones).
-import { BarChart3Icon, PlusIcon, Settings2Icon } from "lucide-react"
+// The sidebar's top: new session, search and usage, under the window's drag area (or the status bar on phones).
+import { BarChart3Icon, PlusIcon, SearchIcon } from "lucide-react"
 import { SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar"
-import { route } from "@/lib/store"
+import { paletteOpen, route } from "@/lib/store"
 import { isDesktopApp, isPhoneShell } from "@/lib/platform"
 import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
@@ -11,8 +11,8 @@ export function SidebarNav() {
   const r = route.value
   const nav = [
     { key: "home", label: t("nav.newSession"), icon: PlusIcon, kbd: "⌘N", onClick: () => (route.value = { name: "home" }) },
+    { key: "search", label: t("nav.search"), icon: SearchIcon, kbd: "⌘K", onClick: () => (paletteOpen.value = true) },
     { key: "usage", label: t("nav.usage"), icon: BarChart3Icon, onClick: () => (route.value = { name: "usage" }) },
-    { key: "settings", label: t("nav.settings"), icon: Settings2Icon, kbd: "⌘,", onClick: () => (route.value = { name: "settings" }) },
   ]
   return (
     <SidebarHeader className="gap-1 pt-0">
