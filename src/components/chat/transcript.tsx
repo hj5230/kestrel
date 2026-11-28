@@ -4,19 +4,17 @@ import type { AskDetails, AssistantMsg, ToolResultMsg, TranscriptView } from "@s
 import { KestrelMark } from "@/components/kestrel-mark"
 import { Markdown } from "./markdown"
 import { InlinePlan, placePlans } from "./inline-plan"
-import { SquareIcon } from "lucide-react"
 import { AssistantMeta, CompactionDivider, ErrorCard, MergeNote, UserMessage } from "./messages"
 import { QuestionCard, QuestionSummary } from "./question-card"
 import { t, type MessageKey } from "@/lib/i18n"
 import type { DetailState } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import { StepView, ProcessGroup } from "./process-group"
-import { buildItems, toRows, type Runtime, type Row } from "./transcript-rows"
+import { buildItems, isDisplayRow, toRows, type Runtime, type Row } from "./transcript-rows"
 import { useRowWindow } from "./use-row-window"
 
 function spacing(row: Row, prev: Row | undefined) {
   if (!prev) return ""
-  if (row.k === "aborted" && prev.k === "user") return "mt-2"
   if (row.k === "user" || prev.k === "user" || row.k === "compaction" || prev.k === "compaction") return "mt-6"
   if (row.k === "meta") return "mt-1"
   if (row.k === "ask" || prev.k === "ask") return "mt-3"
@@ -64,7 +62,7 @@ export function Transcript({
   const standalonePhase = lastRow?.k !== "group" && !(lastRow?.k === "text" && lastRow.streaming) ? phase : undefined
 
   const plans = useMemo(() => placePlans(rows), [rows])
-  const visibleRows = useMemo(() => rows.filter((row) => {
+  const visibleRows = useMemo(() => rows.filter(isDisplayRow).filter((row) => {
     if (row.k === "plan") return plans.history.has(row.key)
     if (row.k === "group" && view === "answer") return row === lastRow && (running || !!inlinePhase)
     return true
@@ -82,7 +80,6 @@ export function Transcript({
         ) : (
           <UserMessage
             stored={row.stored}
-            compactActions={visibleRows[i + 1]?.k === "aborted"}
             canEdit={!readOnly && !running}
             onEdit={(seq, text) => onEdit?.(seq, text)}
             onFork={(seq) => onFork?.(seq)}
@@ -125,9 +122,6 @@ export function Transcript({
         if (past) el = <InlinePlan todos={row.block.arguments?.todos} live={false} stopped={past.stopped} />
         break
       }
-      case "aborted":
-        el = <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><SquareIcon aria-hidden="true" className="size-2.5 shrink-0 fill-current opacity-60" />{t("msg.stopped")}</div>
-        break
       case "group": {
         const groupActive = row === lastRow && running
         const rowPhase = row === lastRow ? inlinePhase : undefined

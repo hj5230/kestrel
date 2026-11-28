@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test"
 import type { AssistantMsg, ChatMessage, TranscriptView } from "@shared/protocol"
 import type { DetailState } from "@/lib/store"
-import { buildItems, toRows } from "./transcript-rows"
+import { buildItems, isDisplayRow, toRows } from "./transcript-rows"
 
 const views: TranscriptView[] = ["compact", "detailed", "verbose", "answer"]
 const prompt: ChatMessage = { role: "user", content: "Continue", timestamp: 1 }
@@ -20,10 +20,10 @@ function rows(messages: ChatMessage[], view: TranscriptView) {
   } as DetailState), view)
 }
 
-test("empty and whitespace-only stops have no assistant action row", () => {
+test("empty and whitespace-only stops leave only the prompt visible", () => {
   for (const view of views) {
     for (const reply of [assistant(), assistant([{ type: "text", text: "  " }, { type: "thinking", thinking: "\n" }])]) {
-      expect(rows([prompt, reply], view).map((row) => row.k)).toEqual(["user", "aborted"])
+      expect(rows([prompt, reply], view).filter(isDisplayRow).map((row) => row.k)).toEqual(["user"])
     }
   }
 })
@@ -36,7 +36,7 @@ test("a partial stop preserves reply text, actions, thinking, and tools in order
     const rendered = rows([prompt, reply, assistant()], view)
     expect(rendered[1]).toMatchObject({ k: "text", text: "Partial reply", meta: { msg: reply } })
     expect(rendered.flatMap((row) => row.k === "group" ? row.steps.map((step) => step.block) : [])).toEqual([thinking, tool])
-    expect(rendered.at(-1)?.k).toBe("aborted")
+    expect(rendered.filter(isDisplayRow).at(-1)?.k).toBe("group")
     expect(rendered.filter((row) => row.k === "aborted")).toHaveLength(1)
     expect(rendered.some((row) => row.k === "meta")).toBe(false)
   }

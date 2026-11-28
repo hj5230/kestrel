@@ -34,6 +34,11 @@ export type Row =
   | { k: "text"; key: string; text: string; streaming: boolean; meta?: ReplyMeta }
   | { k: "group"; key: string; steps: Step[]; last: boolean }
 
+// Stop markers carry plan state but never contribute a rendered row or scrolling space.
+export function isDisplayRow(row: Row): row is Exclude<Row, { k: "aborted" }> {
+  return row.k !== "aborted"
+}
+
 export function toolState(step: Extract<Step, { k: "tool" }>, rt: Runtime): ToolState {
   const id = step.block.id
   const r = rt.results.get(id)
