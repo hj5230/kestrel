@@ -1,7 +1,7 @@
 // The agent's process between replies: one step, or a folded group of steps with what is running now.
 import { useState } from "preact/hooks"
 import { ChevronRightIcon, CircleDashedIcon, ListTreeIcon } from "lucide-react"
-import { KestrelMark } from "@/components/kestrel-mark"
+import { Spinner } from "@/components/ui/spinner"
 import { Thinking } from "./messages"
 import { summary, toolLabel, ToolCallView } from "./tool-call"
 import { t } from "@/lib/i18n"
@@ -66,7 +66,7 @@ export function ProcessGroup({
         {waiting ? (
           <CircleDashedIcon className="size-3.5 shrink-0 text-warning" />
         ) : active || phase ? (
-          <KestrelMark />
+          <Spinner className="size-3.5 shrink-0" />
         ) : (
           <ListTreeIcon className="size-3.5 shrink-0" />
         )}

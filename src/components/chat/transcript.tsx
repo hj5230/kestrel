@@ -1,7 +1,7 @@
 // Render transcript rows, keeping status distinct from assistant output and controls.
 import { useMemo } from "preact/hooks"
 import type { AskDetails, AssistantMsg, ToolResultMsg, TranscriptView } from "@shared/protocol"
-import { KestrelMark } from "@/components/kestrel-mark"
+import { Spinner } from "@/components/ui/spinner"
 import { Markdown } from "./markdown"
 import { InlinePlan, placePlans } from "./inline-plan"
 import { AssistantMeta, CompactionDivider, ErrorCard, MergeNote, UserMessage } from "./messages"
@@ -158,7 +158,7 @@ export function Transcript({
       )}
       {standalonePhase && (
         <div className={cn("flex min-w-0 items-center gap-2 px-2 py-1 text-[13px] text-muted-foreground pointer-coarse:min-h-10", rendered.length && "mt-6")}>
-          <KestrelMark />
+          <Spinner className="size-3.5 shrink-0" />
           <span className="min-w-0 truncate text-shimmer">{standalonePhase}</span>
         </div>
       )}
