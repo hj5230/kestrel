@@ -1,17 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from "preact/hooks"
-import { BookTextIcon, BoxesIcon, BrainIcon, HistoryIcon, InfoIcon, LaptopIcon, PaletteIcon, PlugIcon, SearchIcon, ShieldCheckIcon, ShrinkIcon, SmartphoneIcon, SparklesIcon, TerminalSquareIcon, XIcon } from "lucide-react"
-import { Input } from "@/components/ui/input"
-import { PageHeader } from "@/components/page-header"
+// Settings take the whole window, over the session list rather than inside it: a sidebar of sections styled like
+// the session sidebar, and the section itself. Back (or Escape) returns to the page underneath, which stays mounted.
+import { useEffect, useState } from "preact/hooks"
+import { ChevronLeftIcon } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { ModelsSettings } from "@/components/settings/models"
 import { McpSettings } from "@/components/settings/mcp"
 import { HistorySettings, MemorySettings } from "@/components/settings/memory"
 import { MobileSettings } from "@/components/settings/mobile"
 import { ConnectionSettings } from "@/components/settings/connection"
-import { searchSettings } from "@/components/settings/search"
+import { SettingsNav, sidebarRow } from "@/components/settings/settings-nav"
+import { appActions } from "@/lib/app-actions"
 import { t, type MessageKey } from "@/lib/i18n"
-import { route, settings } from "@/lib/store"
-import { isMobileApp } from "@/lib/platform"
+import { settings } from "@/lib/store"
+import { isDesktopApp } from "@/lib/platform"
 import { cn } from "@/lib/utils"
+import type { AppSettings } from "@shared/protocol"
 import { About } from "../components/settings/about"
 import { Automation } from "../components/settings/automation"
 import { Execution } from "../components/settings/execution"
@@ -19,121 +22,64 @@ import { General } from "../components/settings/general"
 import { Permissions } from "../components/settings/permissions"
 import { Skills, Instructions } from "../components/settings/skills"
 
-const TABS = [
-  { key: "general", icon: PaletteIcon },
-  { key: "execution", icon: TerminalSquareIcon },
-  { key: "automation", icon: ShrinkIcon },
-  { key: "models", icon: BoxesIcon },
-  { key: "mcp", icon: PlugIcon },
-  { key: "skills", icon: SparklesIcon },
-  { key: "instructions", icon: BookTextIcon },
-  { key: "memory", icon: BrainIcon },
-  { key: "history", icon: HistoryIcon },
-  { key: "permissions", icon: ShieldCheckIcon },
-  // Pairing phones is managed on the Mac; the phone shows which Mac it drives instead.
-  ...(!isMobileApp ? [{ key: "mobile", icon: SmartphoneIcon }] : []),
-  ...(isMobileApp ? [{ key: "connection", icon: LaptopIcon }] : []),
-  { key: "about", icon: InfoIcon },
-]
+function Section({ tab, s }: { tab: string; s: AppSettings }) {
+  if (tab === "execution") return <Execution s={s} />
+  if (tab === "automation") return <Automation s={s} />
+  if (tab === "history") return <HistorySettings s={s} />
+  if (tab === "models") return <ModelsSettings />
+  if (tab === "mcp") return <McpSettings />
+  if (tab === "skills") return <Skills s={s} />
+  if (tab === "instructions") return <Instructions s={s} />
+  if (tab === "memory") return <MemorySettings s={s} />
+  if (tab === "permissions") return <Permissions s={s} />
+  if (tab === "mobile") return <MobileSettings />
+  if (tab === "connection") return <ConnectionSettings />
+  if (tab === "about") return <About />
+  return <General s={s} />
+}
 
 export function SettingsPage({ tab }: { tab?: string }) {
   const current = tab ?? "general"
   const s = settings.value!
-  // On phones the tabs are a sideways strip: keep the selected one in view.
-  const activeTab = useRef<HTMLButtonElement>(null)
-  useEffect(() => activeTab.current?.scrollIntoView({ block: "nearest", inline: "nearest" }), [current])
   const [query, setQuery] = useState("")
-  const hits = useMemo(() => searchSettings(query, TABS.map((tb) => tb.key)), [query])
+  // Escape leaves Settings, unless a dialog or menu took it first (Radix marks it handled) or a field has focus.
+  useEffect(() => {
+    // The conversation stays mounted underneath; its composer must not keep focus and take Escape (which stops a run).
+    const focused = document.activeElement
+    if (focused instanceof HTMLElement && !focused.closest("[data-settings]")) focused.blur()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return
+      if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]")) return
+      appActions.closeSettings()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [])
   return (
-    <div className="flex h-full flex-col">
-      <PageHeader>
-        <span className="text-sm font-medium">{t("settings.title")}</span>
-      </PageHeader>
-      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <nav className="shrink-0 border-b md:w-52 md:overflow-y-auto md:border-r md:border-b-0">
-          <div className="px-2 pt-2 md:px-3 md:pt-3">
-            <div className="relative">
-              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type="search"
-                value={query}
-                aria-label={t("settings.search")}
-                placeholder={t("settings.search")}
-                className="h-8 pr-8 pl-8 text-sm [&::-webkit-search-cancel-button]:hidden"
-                onInput={(e) => setQuery(e.currentTarget.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") setQuery("")
-                  if (e.key === "Enter" && hits[0]) {
-                    route.value = { name: "settings", tab: hits[0].tab }
-                    setQuery("")
-                  }
-                }}
-              />
-              {query && (
-                <button
-                  type="button"
-                  aria-label={t("common.clear")}
-                  className="absolute top-1/2 right-1 flex size-6 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-foreground pointer-coarse:size-9"
-                  onClick={() => setQuery("")}
-                >
-                  <XIcon className="size-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
-          {query ? (
-            <div className="grid max-h-[50vh] gap-0.5 overflow-y-auto p-2 md:max-h-none md:p-3">
-              {hits.length === 0 && <div className="px-2.5 py-2 text-sm text-muted-foreground">{t("settings.noResults")}</div>}
-              {hits.map((h) => (
-                <button
-                  key={`${h.tab}:${h.label}`}
-                  type="button"
-                  className="grid rounded-lg px-2.5 py-1.5 text-left hover:bg-muted/60 pointer-coarse:min-h-11"
-                  onClick={() => {
-                    route.value = { name: "settings", tab: h.tab }
-                    setQuery("")
-                  }}
-                >
-                  <span className="truncate text-sm">{h.label}</span>
-                  <span className="truncate text-xs text-muted-foreground">{t(`settings.tab.${h.tab}` as MessageKey)}</span>
-                </button>
-              ))}
-            </div>
-          ) : (
-          <div className="flex gap-0.5 overflow-x-auto p-2 [scrollbar-width:none] md:grid md:p-3 [&::-webkit-scrollbar]:hidden">
-            {TABS.map((tb) => (
-              <button
-                key={tb.key}
-                ref={current === tb.key ? activeTab : undefined}
-                type="button"
-                onClick={() => (route.value = { name: "settings", tab: tb.key })}
-                className={cn(
-                  "flex shrink-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm whitespace-nowrap transition-colors pointer-coarse:min-h-10",
-                  current === tb.key ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-                )}
-              >
-                <tb.icon className="size-4" />
-                {t(`settings.tab.${tb.key}` as MessageKey)}
-              </button>
-            ))}
-          </div>
-          )}
-        </nav>
+    <div data-settings className="absolute inset-0 z-40 flex bg-background">
+      <aside className="hidden w-(--sidebar-width) shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
+        <div data-tauri-drag-region={isDesktopApp || undefined} className={cn("shrink-0", isDesktopApp ? "h-9" : "h-2")} />
+        <div className="p-2">
+          <button type="button" onClick={appActions.closeSettings} className={cn(sidebarRow, "text-muted-foreground hover:bg-sidebar-hover")}>
+            <ChevronLeftIcon />
+            {t("common.back")}
+          </button>
+        </div>
+        <SettingsNav current={current} layout="column" query={query} setQuery={setQuery} />
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header data-tauri-drag-region={isDesktopApp || undefined} className="flex h-[calc(3rem+var(--inset-top))] shrink-0 items-center gap-2 border-b px-2.5 pt-[var(--inset-top)] md:px-6 pointer-coarse:px-[5px]">
+          <Button variant="ghost" size="icon-sm" className="text-muted-foreground md:hidden" aria-label={t("common.back")} onClick={appActions.closeSettings}>
+            <ChevronLeftIcon />
+          </Button>
+          <span className="truncate text-sm font-medium">{t(`settings.tab.${current}` as MessageKey)}</span>
+        </header>
+        <div className="shrink-0 border-b md:hidden">
+          <SettingsNav current={current} layout="strip" query={query} setQuery={setQuery} />
+        </div>
         <div className="min-w-0 flex-1 overflow-y-auto">
           <div className="mx-auto max-w-3xl px-4 py-6 pb-[max(1.5rem,var(--inset-bottom))] md:px-8 md:py-8">
-            {current === "general" && <General s={s} />}
-            {current === "execution" && <Execution s={s} />}
-            {current === "automation" && <Automation s={s} />}
-            {current === "history" && <HistorySettings s={s} />}
-            {current === "models" && <ModelsSettings />}
-            {current === "mcp" && <McpSettings />}
-            {current === "skills" && <Skills s={s} />}
-            {current === "instructions" && <Instructions s={s} />}
-            {current === "memory" && <MemorySettings s={s} />}
-            {current === "permissions" && <Permissions s={s} />}
-            {current === "mobile" && <MobileSettings />}
-            {current === "connection" && <ConnectionSettings />}
-            {current === "about" && <About />}
+            <Section tab={current} s={s} />
           </div>
         </div>
       </div>

@@ -12,7 +12,7 @@ import { HomeView } from "@/pages/home"
 import { UsagePage } from "@/pages/usage"
 import { SettingsPage } from "@/pages/settings"
 import { isMobileApp, isPhoneShell } from "@/lib/platform"
-import { addingMac, bootError, deviceRevoked, pairedMac, paletteOpen, route, settings } from "@/lib/store"
+import { addingMac, backRoute, bootError, deviceRevoked, pairedMac, paletteOpen, route, settings } from "@/lib/store"
 import { appActions } from "@/lib/app-actions"
 
 function useShortcuts() {
@@ -32,10 +32,10 @@ function useShortcuts() {
 }
 
 function Main() {
-  const r = route.value
+  // Under Settings, the page it was opened from stays as it was.
+  const r = route.value.name === "settings" ? backRoute.value : route.value
   if (r.name === "chat") return <ChatView key={r.sessionId} sessionId={r.sessionId} />
   if (r.name === "usage") return <UsagePage />
-  if (r.name === "settings") return <SettingsPage tab={r.tab} />
   return <HomeView />
 }
 
@@ -47,13 +47,18 @@ export default function App() {
   if (!s || bootError.value) return <BootScreen error={bootError.value} />
   return (
     <TooltipProvider delayDuration={400}>
-      <SidebarProvider style={{ "--sidebar-width": "17rem" } as any} className="h-full min-h-0">
+      <SidebarProvider style={{ "--sidebar-width": "17rem" } as any} className="relative h-full min-h-0">
         <AppSidebar />
         <SidebarInset className="min-h-0 min-w-0 overflow-hidden">
-          <ErrorBoundary resetKey={JSON.stringify(route.value)}>
+          <ErrorBoundary resetKey={JSON.stringify(route.value.name === "settings" ? backRoute.value : route.value)}>
             <Main />
           </ErrorBoundary>
         </SidebarInset>
+        {route.value.name === "settings" && (
+          <ErrorBoundary resetKey={route.value.tab ?? ""}>
+            <SettingsPage tab={route.value.tab} />
+          </ErrorBoundary>
+        )}
       </SidebarProvider>
       <ErrorBoundary compact resetKey={paletteOpen.value}>
         <CommandPalette />

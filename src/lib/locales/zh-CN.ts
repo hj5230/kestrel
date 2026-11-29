@@ -38,6 +38,7 @@ export const zhCN: Record<MessageKey, string> = {
   "nav.schedule": "定时任务",
   "nav.connectors": "连接器",
   "common.soon": "即将推出",
+  "common.back": "返回",
   "nav.search": "搜索",
   "menu.about": "关于 {app}",
   "menu.checkUpdates": "检查更新…",

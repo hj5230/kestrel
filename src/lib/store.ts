@@ -36,6 +36,11 @@ function initialRoute(): Route {
 }
 
 export const route = signal<Route>(initialRoute())
+/** Where closing Settings returns to: the last page that was not Settings. It stays mounted under Settings. */
+export const backRoute = signal<Route>(route.value.name === "settings" ? { name: "home" } : route.value)
+route.subscribe((r) => {
+  if (r.name !== "settings") backRoute.value = r
+})
 route.subscribe((r) => {
   try {
     routeStore().setItem(routeKey(), JSON.stringify(r))

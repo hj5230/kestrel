@@ -36,6 +36,7 @@ export const en = {
   "nav.schedule": "Schedule",
   "nav.connectors": "Connectors",
   "common.soon": "Soon",
+  "common.back": "Back",
   "nav.search": "Search",
   "menu.about": "About {app}",
   "menu.checkUpdates": "Check for Updates…",
