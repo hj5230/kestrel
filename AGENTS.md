@@ -56,6 +56,7 @@ Guidance for coding agents (and people) working in this repository. See README.m
 ## Verifying
 
 - `npm run check`: the type check for the front end and the sidecar, and the size limits.
+- Kestrel Dev, to try changes live without touching the installed app: `npm run dev:app` runs a separate app (identifier `site.hj5230.kestrel.dev`, its own data folder, its own Dock name and grayscale DEV icon (`scripts/build-dev-icon.py`, wrapped by `scripts/dev-runner.sh`), a DEV badge in the sidebar, Vite on 1440 and the sidecar on 47822). Front-end edits apply at once, sidecar edits restart the sidecar, Rust edits rebuild the shell. `npm run dev:seed` copies the installed app's database into it first, with the phone listener off; `--force` refreshes the copy.
 - `npm test` for the sidecar tests (shell parser, permission rules, auto review, and an end-to-end run of auto mode against a scripted model server).
 - For UI changes:
   - Check the desktop window.

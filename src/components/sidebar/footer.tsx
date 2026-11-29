@@ -22,6 +22,7 @@ export function SidebarStatus() {
         ) : (
           <span className="shrink-0 text-sidebar-foreground/80">{connected.value ? t("sidebar.connected") : t("sidebar.connecting")}</span>
         )}
+        {import.meta.env.DEV && <span className="shrink-0 rounded bg-warning/15 px-1.5 py-px text-[10px] font-medium tracking-wide text-warning">{t("sidebar.devBuild")}</span>}
         <Tooltip>
           <TooltipTrigger asChild>
             <Button variant="ghost" size="icon-sm" className="ml-auto shrink-0" aria-label={t("nav.settings")} onClick={() => (route.value = { name: "settings" })}>

@@ -23,7 +23,8 @@ export default defineConfig(() => ({
   },
   clearScreen: false,
   server: {
-    port: 1430,
+    // Kestrel Dev serves on its own port (KESTREL_VITE_PORT) so it can run beside the browser preview.
+    port: Number(process.env.KESTREL_VITE_PORT ?? 1430),
     strictPort: true,
     host: host || false,
     hmr: host ? { protocol: "ws", host, port: 1431 } : undefined,

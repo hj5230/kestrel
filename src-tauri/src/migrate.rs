@@ -11,6 +11,7 @@ use std::path::Path;
 use tauri::Manager;
 
 const OLD_IDENTIFIER: &str = "com.zhaoshangqi.kestrel";
+const CURRENT_IDENTIFIER: &str = "site.hj5230.kestrel";
 const SKIP: [&str; 1] = ["updates"];
 
 fn copy_dir(from: &Path, to: &Path, top: bool) -> std::io::Result<u64> {
@@ -63,6 +64,10 @@ mod tests {
 }
 
 pub fn run(app: &tauri::AppHandle) {
+    // Only the shipped app moves data; Kestrel Dev (another identifier) starts from its own folder.
+    if app.config().identifier != CURRENT_IDENTIFIER {
+        return;
+    }
     let Ok(new) = app.path().app_data_dir() else { return };
     let Some(parent) = new.parent() else { return };
     let old = parent.join(OLD_IDENTIFIER);

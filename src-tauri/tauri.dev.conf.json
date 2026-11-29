@@ -1,0 +1,35 @@
+{
+  "productName": "Kestrel Dev",
+  "identifier": "site.hj5230.kestrel.dev",
+  "build": {
+    "devUrl": "http://localhost:1440",
+    "beforeDevCommand": "KESTREL_VITE_PORT=1440 npm run dev",
+    "runner": "../scripts/dev-runner.sh"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Kestrel Dev",
+        "width": 1320,
+        "height": 860,
+        "minWidth": 960,
+        "minHeight": 600,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": {
+          "x": 18,
+          "y": 22
+        },
+        "dragDropEnabled": false,
+        "disableInputAccessoryView": true
+      }
+    ]
+  },
+  "bundle": {
+    "icon": [
+      "icons/dev/icon.png",
+      "icons/dev/icon.icns"
+    ]
+  }
+}

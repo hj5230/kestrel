@@ -43,7 +43,9 @@ fn spawn_backend(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error
         "--data-dir".to_string(),
         data_arg,
         "--port".to_string(),
-        "0".to_string(),
+        // A debug build reloads its sidecar on every save; a fixed port and token keep the window connected.
+        // 47822, beside the browser preview's 47821. The shipped app picks a free port.
+        if cfg!(debug_assertions) { "47822".to_string() } else { "0".to_string() },
         "--token".to_string(),
         token,
         "--watch-stdin".to_string(),
@@ -54,7 +56,8 @@ fn spawn_backend(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error
     let command = if cfg!(debug_assertions) {
         args.push("--dev".to_string());
         let entry = concat!(env!("CARGO_MANIFEST_DIR"), "/../sidecar/main.ts");
-        let mut full = vec!["run".to_string(), entry.to_string()];
+        // --watch reruns the sidecar when its sources change; it prints KESTREL_READY again with its new port.
+        let mut full = vec!["--watch".to_string(), "--no-clear-screen".to_string(), "run".to_string(), entry.to_string()];
         full.extend(args);
         shell.command("bun").args(full)
     } else {

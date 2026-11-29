@@ -47,6 +47,7 @@ export const zhCN: Record<MessageKey, string> = {
   "sidebar.byTime": "按时间",
   "sidebar.byProject": "按项目目录",
   "sidebar.archived": "已归档会话",
+  "sidebar.devBuild": "开发版",
   "sidebar.connected": "已连接",
   "sidebar.connecting": "连接中…",
   "sidebar.pin": "置顶",

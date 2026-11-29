@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:app": "tauri dev --config src-tauri/tauri.dev.conf.json",
+    "dev:seed": "bun scripts/dev-seed.ts",
     "build": "tsc && vite build",
     "typecheck": "tsc --noEmit && tsc --noEmit -p sidecar",
     "check": "npm run typecheck && bun scripts/check-size.ts",

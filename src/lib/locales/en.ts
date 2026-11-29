@@ -45,6 +45,7 @@ export const en = {
   "sidebar.byTime": "By time",
   "sidebar.byProject": "By project folder",
   "sidebar.archived": "Archived sessions",
+  "sidebar.devBuild": "DEV",
   "sidebar.connected": "Connected",
   "sidebar.connecting": "Connecting…",
   "sidebar.pin": "Pin",
