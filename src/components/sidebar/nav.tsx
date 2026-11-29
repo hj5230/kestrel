@@ -1,5 +1,7 @@
-// The sidebar's top: new session, search and usage, under the window's drag area (or the status bar on phones).
-import { BarChart3Icon, PlusIcon, SearchIcon } from "lucide-react"
+// The sidebar's top: new session, search and a More menu (usage and what comes next), under the window's drag area
+// (or the status bar on phones).
+import { BarChart3Icon, CableIcon, CalendarClockIcon, MoreHorizontalIcon, PlusIcon, SearchIcon } from "lucide-react"
+import { ActionMenu, type MenuNode } from "@/components/action-menu"
 import { SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar"
 import { paletteOpen, route } from "@/lib/store"
 import { isDesktopApp, isPhoneShell } from "@/lib/platform"
@@ -7,12 +9,17 @@ import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
 import { rowClass } from "./session-item"
 
+const more = (): MenuNode[] => [
+  { kind: "item", label: t("nav.usage"), icon: BarChart3Icon, onSelect: () => (route.value = { name: "usage" }) },
+  { kind: "item", label: t("nav.schedule"), icon: CalendarClockIcon, onSelect: () => {}, disabled: true, hint: t("common.soon") },
+  { kind: "item", label: t("nav.connectors"), icon: CableIcon, onSelect: () => {}, disabled: true, hint: t("common.soon") },
+]
+
 export function SidebarNav() {
   const r = route.value
   const nav = [
     { key: "home", label: t("nav.newSession"), icon: PlusIcon, kbd: "⌘N", onClick: () => (route.value = { name: "home" }) },
     { key: "search", label: t("nav.search"), icon: SearchIcon, kbd: "⌘K", onClick: () => (paletteOpen.value = true) },
-    { key: "usage", label: t("nav.usage"), icon: BarChart3Icon, onClick: () => (route.value = { name: "usage" }) },
   ]
   return (
     <SidebarHeader className="gap-1 pt-0">
@@ -33,6 +40,21 @@ export function SidebarNav() {
             </SidebarMenuButton>
           </SidebarMenuItem>
         ))}
+        <SidebarMenuItem>
+          <ActionMenu
+            title={t("nav.more")}
+            align="start"
+            anchorClassName="w-full"
+            className="w-52"
+            nodes={more()}
+            trigger={
+              <SidebarMenuButton isActive={r.name === "usage"} className={rowClass}>
+                <MoreHorizontalIcon />
+                <span className="min-w-0 flex-1 truncate">{t("nav.more")}</span>
+              </SidebarMenuButton>
+            }
+          />
+        </SidebarMenuItem>
       </SidebarMenu>
     </SidebarHeader>
   )

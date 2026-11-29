@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils"
 type Icon = ComponentType<{ className?: string }>
 
 export type MenuNode =
-  | { kind: "item"; label: string; icon?: Icon; onSelect: () => void; disabled?: boolean; destructive?: boolean }
+  | { kind: "item"; label: string; icon?: Icon; onSelect: () => void; disabled?: boolean; destructive?: boolean; hint?: string }
   | { kind: "sub"; label: string; icon?: Icon; children: MenuNode[] }
   | { kind: "radio"; label: string; icon?: Icon; value: string; options: { value: string; label: string; desc?: string }[]; onChange: (v: string) => void }
   | { kind: "panel"; label: string; icon?: Icon; className?: string; disabled?: boolean; render: (close: () => void) => ComponentChildren }
@@ -44,6 +44,7 @@ function DesktopNodes({ nodes, onPanel }: { nodes: MenuNode[]; onPanel: (p: Extr
             <DropdownMenuItem key={i} disabled={n.disabled} variant={n.destructive ? "destructive" : "default"} onSelect={n.onSelect}>
               {Ico && <Ico />}
               {n.label}
+              {n.hint && <span className="ml-auto text-xs text-muted-foreground">{n.hint}</span>}
             </DropdownMenuItem>
           )
         if (n.kind === "panel")
@@ -107,6 +108,7 @@ function TouchNodes({ nodes, onOpen, close }: { nodes: MenuNode[]; onOpen: (p: P
             >
               {Ico && <Ico className={n.destructive ? "" : "text-muted-foreground"} />}
               <span className="min-w-0 flex-1 truncate">{n.label}</span>
+              {n.hint && <span className="shrink-0 text-sm text-muted-foreground">{n.hint}</span>}
             </button>
           )
         const current = n.kind === "radio" ? n.options.find((o) => o.value === n.value)?.label : undefined
