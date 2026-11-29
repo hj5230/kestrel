@@ -13,22 +13,18 @@ import { UsagePage } from "@/pages/usage"
 import { SettingsPage } from "@/pages/settings"
 import { isMobileApp, isPhoneShell } from "@/lib/platform"
 import { addingMac, bootError, deviceRevoked, pairedMac, paletteOpen, route, settings } from "@/lib/store"
+import { appActions } from "@/lib/app-actions"
 
 function useShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey
       if (!mod) return
-      if (e.key === "k") {
-        e.preventDefault()
-        paletteOpen.value = !paletteOpen.value
-      } else if (e.key === "n") {
-        e.preventDefault()
-        route.value = { name: "home" }
-      } else if (e.key === ",") {
-        e.preventDefault()
-        route.value = { name: "settings" }
-      }
+      // The desktop menu bar owns these keys there; these handle the browser and the phone's keyboard.
+      const action = e.key === "k" ? appActions.search : e.key === "n" ? appActions.newSession : e.key === "," ? appActions.settings : null
+      if (!action) return
+      e.preventDefault()
+      action()
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)

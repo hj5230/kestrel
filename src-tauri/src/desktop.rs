@@ -18,6 +18,16 @@ struct Backend {
     restarts: Mutex<Vec<std::time::Instant>>,
 }
 
+/// View > Toggle Developer Tools. The "devtools" feature keeps the inspector in release builds as well.
+#[tauri::command]
+fn toggle_devtools(window: tauri::WebviewWindow) {
+    if window.is_devtools_open() {
+        window.close_devtools();
+    } else {
+        window.open_devtools();
+    }
+}
+
 #[tauri::command]
 fn backend_info(state: tauri::State<Backend>) -> Option<BackendInfo> {
     state.info.lock().unwrap().clone()
@@ -153,6 +163,7 @@ pub fn setup(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> 
         .manage(Backend::default())
         .invoke_handler(tauri::generate_handler![
             backend_info,
+            toggle_devtools,
             crate::update::install_update,
             crate::log::commands::log_write,
             crate::log::commands::log_info,

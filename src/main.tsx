@@ -1,12 +1,13 @@
 import { render } from "preact"
 import App from "./App"
 import { boot } from "./lib/store"
-import { devicePreview, isMobileApp } from "./lib/platform"
+import { devicePreview, isDesktopApp, isMobileApp } from "./lib/platform"
 import { trackVisualViewport } from "./lib/viewport"
 import { routeExternalLinks } from "./lib/links"
 import { initFeedback } from "./lib/feedback"
 import { initLog } from "./lib/log"
 import { trackScrollbarWidth } from "./lib/scrollbar"
+import { logger } from "./lib/log"
 import "./index.css"
 
 if (isMobileApp) {
@@ -27,4 +28,5 @@ trackScrollbarWidth()
 routeExternalLinks()
 initFeedback()
 boot()
+if (isDesktopApp) void import("./lib/app-menu").then((m) => m.installAppMenu()).catch((e) => logger("menu").warn("menu could not be installed", { error: e }))
 render(<App />, document.getElementById("root")!)

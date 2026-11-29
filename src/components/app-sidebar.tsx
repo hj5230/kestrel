@@ -6,6 +6,7 @@ import { Sidebar, SidebarContent, useSidebar } from "@/components/ui/sidebar"
 import { useEdgeSwipe } from "@/hooks/use-edge-swipe"
 import { RenameDialog, ConfirmDeleteDialog, ArchivedDialog, MergeDialog } from "@/components/session-dialogs"
 import { appInfo, route, sessions } from "@/lib/store"
+import { sidebarToggleRequests } from "@/lib/app-actions"
 import { lang, t } from "@/lib/i18n"
 import { SidebarStatus } from "./sidebar/footer"
 import { GroupingMenu } from "./sidebar/grouping-menu"
@@ -41,7 +42,11 @@ export function AppSidebar() {
   const [archivedOpen, setArchivedOpen] = useState(false)
   const r = route.value
   const activeId = r.name === "chat" ? r.sessionId : null
-  const { setOpenMobile, openMobile, isMobile } = useSidebar()
+  const { setOpenMobile, openMobile, isMobile, toggleSidebar } = useSidebar()
+  // View > Toggle Sidebar in the menu bar.
+  useEffect(() => {
+    if (sidebarToggleRequests.value) toggleSidebar()
+  }, [sidebarToggleRequests.value])
   useEdgeSwipe(isMobile, openMobile, setOpenMobile)
   // On phones the sidebar is a drawer over the page: get out of the way once something is picked.
   useEffect(() => setOpenMobile(false), [JSON.stringify(r)])
