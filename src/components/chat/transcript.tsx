@@ -13,13 +13,17 @@ import { StepView, ProcessGroup } from "./process-group"
 import { buildItems, isDisplayRow, toRows, type Runtime, type Row } from "./transcript-rows"
 import { useRowWindow } from "./use-row-window"
 
+/** The gap between turns: wide enough for the hover actions drawn under a prompt or a reply (26px). */
+const TURN = "mt-7"
+const endsTurn = (r: Row) => r.k === "user" || r.k === "compaction" || r.k === "meta" || (r.k === "text" && !!r.meta)
+
 function spacing(row: Row, prev: Row | undefined) {
   if (!prev) return ""
-  if (row.k === "user" || prev.k === "user" || row.k === "compaction" || prev.k === "compaction") return "mt-6"
+  if (row.k === "user" || row.k === "compaction" || endsTurn(prev)) return TURN
   if (row.k === "meta") return "mt-1"
   if (row.k === "ask" || prev.k === "ask") return "mt-3"
   if (row.k === "text" || prev.k === "text") return "mt-3"
-  return "mt-1.5"
+  return "mt-1"
 }
 
 export function Transcript({
@@ -137,38 +141,42 @@ export function Transcript({
     }
     if (el) {
       rendered.push(
-        <div key={`${view}:${row.key}`} className={cls}>
+        <div key={`${view}:${row.key}`} className={cn(cls, (row.k === "text" || row.k === "meta") && "relative")}>
           {el}
         </div>,
       )
     }
   })
 
+  // Rows after the transcript follow the same rhythm: a turn boundary after the prompt, a block gap otherwise.
+  const lastVisible = visibleRows[visibleRows.length - 1]
+  const tail = !rendered.length || !lastVisible ? "" : endsTurn(lastVisible) ? TURN : "mt-3"
+
   return (
     <div className="flex flex-col">
       {win.sentinel}
       {rendered}
       {d.questions.filter((q) => !rows.some((r) => r.k === "ask" && r.block.id === q.toolCallId)).map((q) => (
-        <div key={q.id} className="mt-3"><QuestionCard req={q} readOnly={readOnly} /></div>
+        <div key={q.id} className={tail}><QuestionCard req={q} readOnly={readOnly} /></div>
       ))}
       {plans.current && (
-        <div className={cn(rendered.length && "mt-3")}>
+        <div className={tail}>
           <InlinePlan todos={plans.current.row.block.arguments?.todos} live={running} stopped={plans.current.stopped} />
         </div>
       )}
       {standalonePhase && (
-        <div className={cn("flex min-w-0 items-center gap-2 px-2 py-1 text-[13px] text-muted-foreground pointer-coarse:min-h-10", rendered.length && "mt-6")}>
+        <div className={cn("flex min-w-0 items-center gap-2 py-1 text-[13px] text-muted-foreground pointer-coarse:min-h-10", tail)}>
           <Spinner className="size-3.5 shrink-0" />
           <span className="min-w-0 truncate text-shimmer">{standalonePhase}</span>
         </div>
       )}
       {lastAssistantError && (
-        <div className="mt-4">
+        <div className={tail}>
           <ErrorCard message={lastAssistantError.errorMessage ?? t("common.unknownError")} onRetry={readOnly ? undefined : onRetry} />
         </div>
       )}
       {configError && (
-        <div className="mt-4">
+        <div className={tail}>
           <ErrorCard message={d.session.lastError!} onRetry={readOnly || last?.message.role !== "user" ? undefined : onRetry} />
         </div>
       )}

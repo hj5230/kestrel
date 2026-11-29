@@ -8,6 +8,7 @@ import { QuestionSummary } from "./question-card"
 import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
 import { TodoList, Body, SubagentCard } from "./tool-body"
+import { stepRow, stepIndent } from "./step-row"
 import { toolIcon, toolLabel, summary, type ToolState } from "./tool-meta"
 export { toolIcon, toolLabel, summary, type ToolState } from "./tool-meta"
 
@@ -38,12 +39,12 @@ export function ToolCallView({
   }
   if (call.name === "todo_write") {
     return (
-      <div className="rounded-xl border bg-card px-3 py-2">
-        <div className="mb-0.5 flex items-center gap-2 text-xs font-medium text-muted-foreground">
-          <ListChecksIcon className="size-3.5" />
+      <div>
+        <div className={cn(stepRow, "text-muted-foreground")}>
+          <ListChecksIcon className="size-3.5 shrink-0" />
           {t("chat.plan")}
         </div>
-        <TodoList todos={call.arguments?.todos ?? []} />
+        <div className={stepIndent}><TodoList todos={call.arguments?.todos ?? []} /></div>
       </div>
     )
   }
@@ -59,7 +60,8 @@ export function ToolCallView({
         <button
           type="button"
           className={cn(
-            "flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-1 text-left text-[13px] transition-colors hover:bg-muted/70 pointer-coarse:min-h-10",
+            stepRow,
+            "hover:bg-muted/70",
             open && "bg-muted/50",
           )}
         >
@@ -93,7 +95,7 @@ export function ToolCallView({
         </button>
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <div className="mt-1 mb-1.5 ml-6 overflow-hidden rounded-lg border bg-card">
+        <div className={cn("mt-1 mb-1.5 overflow-hidden rounded-lg border bg-card", stepIndent)}>
           <Body call={call} result={result} partial={partial} state={state} />
         </div>
       </CollapsibleContent>

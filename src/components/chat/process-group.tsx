@@ -6,6 +6,7 @@ import { Thinking } from "./messages"
 import { summary, toolLabel, ToolCallView } from "./tool-call"
 import { t } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
+import { stepRow } from "./step-row"
 import { toolState, describeGroup, type Runtime, type Step } from "./transcript-rows"
 
 export function StepView({ step, rt, expand, onOpenSubagent }: { step: Step; rt: Runtime; expand: boolean; onOpenSubagent?: (id: string) => void }) {
@@ -58,7 +59,8 @@ export function ProcessGroup({
         disabled={!expandable}
         onClick={() => setOpen(!open)}
         className={cn(
-          "flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-1 text-left text-[13px] text-muted-foreground transition-colors pointer-coarse:min-h-10",
+          stepRow,
+          "text-muted-foreground",
           expandable && "hover:bg-muted/70 hover:text-foreground",
           open && "bg-muted/50 text-foreground",
         )}
@@ -75,7 +77,8 @@ export function ProcessGroup({
         {expandable && <ChevronRightIcon className={cn("ml-auto size-3.5 shrink-0 opacity-60 transition-transform", open && "rotate-90")} />}
       </button>
       {open && (
-        <div className="mt-1 ml-3.5 flex flex-col gap-1.5 border-l pl-3">
+        // The guide runs under the group icon; nested rows start where the group label does.
+        <div className="mt-1 ml-[7px] flex flex-col gap-1 border-l pl-[14px]">
           {steps.map((s) => (
             <StepView key={s.key} step={s} rt={rt} expand={false} onOpenSubagent={onOpenSubagent} />
           ))}

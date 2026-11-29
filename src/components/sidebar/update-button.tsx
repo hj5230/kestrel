@@ -36,7 +36,7 @@ export function UpdateButton() {
     <Button
       size="sm"
       variant="secondary"
-      className="mx-1 justify-start gap-2 pointer-coarse:min-h-10"
+      className="justify-start gap-2 pointer-coarse:min-h-10"
       disabled={blocked}
       title={blocked ? t("update.restartBlocked") : undefined}
       onClick={() => {

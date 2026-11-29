@@ -13,6 +13,7 @@ import { clockTime } from "@/lib/format"
 import { isTouch } from "@/lib/platform"
 import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
+import { stepRow } from "./step-row"
 export { AssistantMeta, type TurnStats, type ReplyMeta } from "./reply-meta"
 export { MergeNote, CompactionDivider } from "./dividers"
 
@@ -120,7 +121,7 @@ export function UserMessage({
   // A finger has no hover: on touch screens the actions stay folded away until the bubble is tapped.
   const [shown, setShown] = useState(false)
   return (
-    <div className="group/user flex flex-col items-end gap-1">
+    <div className="group/user relative flex flex-col items-end gap-1">
       {images.length > 0 && (
         <div className="flex flex-wrap justify-end gap-2">
           {images.map((img, i) => {
@@ -160,6 +161,8 @@ export function UserMessage({
         className={cn(
           "-mr-1.5 flex items-center gap-0.5 text-muted-foreground opacity-0 transition-opacity group-hover/user:opacity-100 pointer-coarse:opacity-100",
           "pointer-coarse:-mr-[9px]", !shown && "pointer-coarse:hidden",
+          // Hover-only with a mouse: drawn in the gap under the bubble, so the space after a prompt matches the space before it.
+          "focus-within:opacity-100 pointer-fine:absolute pointer-fine:top-full pointer-fine:right-0 pointer-fine:z-10 pointer-fine:mt-0.5",
         )}
       >
         <span className="mr-1 text-[11px]">{clockTime(m.timestamp)}</span>
@@ -201,15 +204,15 @@ export function Thinking({ text, streaming, defaultOpen = false }: { text: strin
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
       <CollapsibleTrigger asChild>
-        <button type="button" className="flex max-w-full items-center gap-1.5 rounded-md py-0.5 text-[13px] text-muted-foreground hover:text-foreground pointer-coarse:min-h-10">
+        <button type="button" className={cn(stepRow, "text-muted-foreground hover:bg-muted/70 hover:text-foreground")}>
           <BrainIcon className="size-3.5 shrink-0" />
           <span className={cn("shrink-0", streaming && "text-shimmer")}>{streaming ? t("msg.thinking") : t("msg.thoughts")}</span>
-          {!open && streaming && <span className="truncate text-xs opacity-70">{firstLine}</span>}
-          <ChevronRightIcon className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")} />
+          {!open && streaming && <span className="min-w-0 truncate text-xs opacity-70">{firstLine}</span>}
+          <ChevronRightIcon className={cn("ml-auto size-3.5 shrink-0 opacity-60 transition-transform", open && "rotate-90")} />
         </button>
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <RevealedText text={text} streaming={streaming} className="mt-1 ml-1.5 border-l-2 pl-4 text-[13px] leading-relaxed whitespace-pre-wrap text-muted-foreground select-text" />
+        <RevealedText text={text} streaming={streaming} className={cn("mt-1 border-l-2 pl-[14px] text-[13px] leading-relaxed whitespace-pre-wrap text-muted-foreground select-text", "ml-[6px]")} />
       </CollapsibleContent>
     </Collapsible>
   )
@@ -217,7 +220,7 @@ export function Thinking({ text, streaming, defaultOpen = false }: { text: strin
 
 export function ErrorCard({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3">
+    <div className="flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-3">
       <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-destructive" />
       <div className="min-w-0 flex-1">
         <div className="text-sm font-medium text-destructive">{t("msg.failed")}</div>

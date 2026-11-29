@@ -161,7 +161,7 @@ export function Composer(props: ComposerProps) {
           <SendButtons running={running} canSend={canSend} preparing={att.converting > 0} sendKey={sendKey} onSend={() => submit()} onFollowUp={running ? () => submit("followUp") : undefined} onStop={onAbort} />
         </div>
       </div>
-      <div data-slot="composer-toolbar" className="flex min-w-0 items-center gap-0.5 px-1">
+      <div data-slot="composer-toolbar" className="flex min-w-0 items-center gap-0.5 pr-[2px] pl-[11px] pointer-coarse:pl-[6px]">
         <AddMenu vision={vision} folder={folder} onImages={att.addImages} onFiles={att.addFiles} onStage={att.stage} />
         {props.toolbarStart}
         <div className="min-w-2 flex-1" />

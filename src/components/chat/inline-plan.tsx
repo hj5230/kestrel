@@ -6,6 +6,7 @@
 import { useEffect, useState } from "preact/hooks"
 import { ChevronRightIcon, ListChecksIcon } from "lucide-react"
 import type { Todo } from "@shared/protocol"
+import { stepIndent, stepRow } from "./step-row"
 import { TodoList } from "./tool-body"
 import type { Row } from "./transcript-rows"
 import { t } from "@/lib/i18n"
@@ -46,16 +47,17 @@ export function InlinePlan({ todos, live, stopped }: { todos: unknown; live: boo
   if (!list.length) return null
   const done = list.filter((x) => x.status === "completed").length
   const outcome = live ? null : done === list.length ? "done" : stopped ? "stopped" : "unfinished"
+  // A process row like the others: icon on the text edge, items indented to the label.
   return (
-    <div className={cn("rounded-xl border px-3 py-2", live ? "bg-card" : "bg-transparent")}>
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-2 text-xs font-medium text-muted-foreground pointer-coarse:min-h-10">
-        <ListChecksIcon className="size-3.5" />
-        {t("chat.plan")}
-        {outcome && <span className={cn("font-normal", outcome === "done" && "text-success")}>· {t(`chat.plan.${outcome}`)}</span>}
-        <span className="ml-auto tabular-nums">{done}/{list.length}</span>
-        <ChevronRightIcon className={cn("size-3.5 transition-transform", open && "rotate-90")} />
+    <div>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={cn(stepRow, "text-muted-foreground hover:bg-muted/70 hover:text-foreground", open && "bg-muted/50 text-foreground")}>
+        <ListChecksIcon className="size-3.5 shrink-0" />
+        <span className="shrink-0">{t("chat.plan")}</span>
+        {outcome && <span className={cn("min-w-0 truncate", outcome === "done" && "text-success")}>· {t(`chat.plan.${outcome}`)}</span>}
+        <span className="ml-auto shrink-0 tabular-nums">{done}/{list.length}</span>
+        <ChevronRightIcon className={cn("size-3.5 shrink-0 opacity-60 transition-transform", open && "rotate-90")} />
       </button>
-      {open && <TodoList todos={list} live={live} />}
+      {open && <div className={stepIndent}><TodoList todos={list} live={live} /></div>}
     </div>
   )
 }

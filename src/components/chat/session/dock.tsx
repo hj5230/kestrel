@@ -64,7 +64,7 @@ export function ChatDock({
     />
   )
   return (
-    <div data-keyboard-dock className="relative mx-auto w-full max-w-3xl shrink-0 px-3 pb-[max(0px,calc(var(--safe-bottom)-1.25rem))] md:px-6">
+    <div data-keyboard-dock className="relative mx-auto w-full max-w-[calc(48rem_+_2_*_var(--scrollbar-w,0px))] shrink-0 px-[calc(1rem_+_var(--scrollbar-w,0px))] md:px-[calc(1.5rem_+_var(--scrollbar-w,0px))] pb-[max(0px,calc(var(--safe-bottom)-1.25rem))] md:px-6">
       {onJumpToLatest && (
         <Button type="button" variant="secondary" size="icon" aria-label={t("chat.jumpToLatest")} onClick={onJumpToLatest} className="absolute bottom-full left-1/2 z-10 mb-6 -translate-x-1/2 rounded-full border-border text-muted-foreground shadow-sm hover:text-foreground">
           <ArrowDownIcon />

@@ -36,7 +36,12 @@ export function AssistantMeta({ meta, hover, onFork }: { meta: ReplyMeta; hover?
     .map((c: any) => c.text)
     .join("\n\n")
   return (
-    <div data-msg-actions className={cn("mt-1 -ml-1.5 flex items-center gap-0.5 text-muted-foreground pointer-coarse:-ml-[9px]", hover && !open && "opacity-0 transition-opacity group-hover/assistant:opacity-100 pointer-coarse:opacity-100")}>
+    <div data-msg-actions className={cn(
+        "mt-1 -ml-1.5 flex items-center gap-0.5 text-muted-foreground pointer-coarse:-ml-[9px]",
+        // With a mouse the row appears on hover, so it sits in the gap below the reply instead of adding height.
+        hover && "pointer-fine:absolute pointer-fine:top-full pointer-fine:left-0 pointer-fine:z-10 pointer-fine:mt-0.5",
+        hover && !open && "opacity-0 transition-opacity group-hover/assistant:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100",
+      )}>
       <CopyButton text={text} />
       {onFork && (
         <Tooltip>

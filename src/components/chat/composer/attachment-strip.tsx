@@ -26,7 +26,7 @@ export function AttachmentStrip({
 }) {
   if (!images.length && !files.length && !converting) return null
   return (
-    <div className="flex flex-wrap gap-2 px-3 pt-3">
+    <div className="flex flex-wrap gap-2 px-4 pt-3">
       {converting > 0 && (
         <div className="flex size-16 items-center justify-center rounded-lg border text-muted-foreground" aria-label={t("composer.preparing")}>
           <Spinner />

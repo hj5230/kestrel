@@ -51,10 +51,10 @@ export function SessionGroupView({
   )
   return (
     <SidebarGroup className={cn("px-2 pb-0.5", first ? "pt-2" : "pt-3")}>
-      <div className="group/label flex items-center gap-0.5 pr-1">
+      <div className="group/label flex items-center gap-0.5 pr-px pointer-coarse:-mr-px pointer-coarse:pr-0">
         <button
           type="button"
-          className="flex min-h-7 min-w-0 flex-1 items-center gap-1 rounded-md px-2 py-1 text-left text-xs font-normal text-muted-foreground outline-none hover:bg-sidebar-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:min-h-11"
+          className="flex min-h-7 min-w-0 flex-1 items-center gap-1 rounded-md px-2.5 py-1 text-left text-xs font-normal text-muted-foreground outline-none hover:bg-sidebar-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:min-h-11"
           aria-expanded={open}
           title={group.title !== group.label ? group.title : undefined}
           onClick={onToggle}
