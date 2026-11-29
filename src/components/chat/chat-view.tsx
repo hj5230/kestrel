@@ -85,7 +85,7 @@ export function ChatView({ sessionId }: { sessionId: string }) {
       <div className="flex min-h-0 flex-1">
         <div className="relative flex min-w-0 flex-1 flex-col">
           <div ref={ref} data-transcript-scroll className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
-            <div className="mx-auto w-full max-w-3xl px-4 pt-5 pb-8 md:px-6 md:pt-8 md:pb-10">
+            <div className="mx-auto w-full max-w-3xl px-4 pt-5 pb-[max(4rem,calc(var(--app-height,100dvh)*0.2))] md:px-6 md:pt-8">
               {d.messages.length === 0 && !d.streaming ? (
                 <div className="py-16 text-center text-sm text-muted-foreground">{t("chat.empty")}</div>
               ) : (
