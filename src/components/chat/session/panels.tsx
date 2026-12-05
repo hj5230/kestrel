@@ -1,15 +1,16 @@
 // A read-only subagent transcript opened from a tool result.
+import { Events, invoke } from "@/lib/application"
 import { useEffect } from "preact/hooks"
 import { Spinner } from "@/components/ui/spinner"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { detailSignal, loadDetail, settings } from "@/lib/store"
+import { detailSignal, settings } from "@/lib/application/state"
 import { t } from "@/lib/i18n"
 import { Transcript } from "../transcript"
 
 export function SubagentSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
   const sig = id ? detailSignal(id) : null
   useEffect(() => {
-    if (id) loadDetail(id).catch(() => {})
+    if (id) invoke(Events["sessions.loadDetail"], id).catch(() => {})
   }, [id])
   const d = sig?.value
   return (

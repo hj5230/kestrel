@@ -1,8 +1,9 @@
 // Mobile: which Mac is in use, with a menu to move to another paired Mac or add one.
+import { Events, invoke } from "@/lib/application"
 import { CheckIcon, ChevronsUpDownIcon, LaptopIcon, PlusIcon } from "lucide-react"
 import { useSidebar } from "@/components/ui/sidebar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { addingMac, pairedMac, pairedMacs, switchMac } from "@/lib/store"
+import { pairedMac, pairedMacs } from "@/lib/application/state"
 import { t } from "@/lib/i18n"
 
 /** Mobile: which Mac is in use, with a menu to move to another paired Mac or add one. */
@@ -26,7 +27,7 @@ export function MacSwitcher() {
             key={m.deviceId}
             onSelect={() => {
               setOpenMobile(false)
-              void switchMac(m.deviceId)
+              void invoke(Events["pairing.switchMac"], m.deviceId)
             }}
           >
             <LaptopIcon />
@@ -38,7 +39,7 @@ export function MacSwitcher() {
         <DropdownMenuItem
           onSelect={() => {
             setOpenMobile(false)
-            addingMac.value = true
+            invoke(Events["pairing.setAddingMac"], true)
           }}
         >
           <PlusIcon />

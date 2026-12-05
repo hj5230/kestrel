@@ -4,7 +4,7 @@ import type { AssistantMsg, CompactionInfo, StoredMessage, ThinkingBlock, ToolCa
 import { type ReplyMeta, type TurnStats } from "./messages"
 import { type ToolState } from "./tool-call"
 import { t, type MessageKey } from "@/lib/i18n"
-import type { DetailState } from "@/lib/store"
+import type { DetailState } from "@/lib/application/state"
 
 export interface Runtime {
   results: Map<string, ToolResultMsg>

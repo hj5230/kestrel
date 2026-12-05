@@ -1,3 +1,4 @@
+import { Events, invoke } from "@/lib/application"
 import { LaptopIcon, RefreshCwIcon, TriangleAlertIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
@@ -5,7 +6,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { t } from "@/lib/i18n"
 import { describePairingError, pairingErrorDetail } from "@/lib/pairing"
 import { isDesktopApp, isMobileApp } from "@/lib/platform"
-import { addingMac, boot, pairedMac } from "@/lib/store"
+import { pairedMac } from "@/lib/application/state"
 
 export function BootScreen({ error }: { error: string | null }) {
   const mac = isMobileApp ? pairedMac.value : null
@@ -32,11 +33,11 @@ export function BootScreen({ error }: { error: string | null }) {
           <EmptyContent>
             {mac ? (
               <div className="flex flex-col gap-2">
-                <Button onClick={() => void boot()}>
+                <Button onClick={() => void invoke(Events["app.boot"])}>
                   <RefreshCwIcon />
                   {t("common.retry")}
                 </Button>
-                <Button variant="ghost" className="text-muted-foreground" onClick={() => (addingMac.value = true)}>
+                <Button variant="ghost" className="text-muted-foreground" onClick={() => (invoke(Events["pairing.setAddingMac"], true))}>
                   {t("boot.switchMac")}
                 </Button>
               </div>

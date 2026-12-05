@@ -1,13 +1,13 @@
 // Live questions retain local selections across reloads, scoped to the paired host and request.
+import { Events, invoke } from "@/lib/application"
 import { useState } from "preact/hooks"
-import { draftKeyForHost } from "@/lib/store"
+import { draftKeyForHost } from "@/lib/application/state"
 import { CheckIcon, CircleHelpIcon } from "lucide-react"
 import { toast } from "sonner"
 import type { AskDetails, Question, QuestionAnswer, QuestionRequest } from "@shared/protocol"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { rpc } from "@/lib/api"
 import { t } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
@@ -82,7 +82,7 @@ export function QuestionCard({ req, readOnly }: { req: QuestionRequest; readOnly
   const send = async (answers: QuestionAnswer[] | null) => {
     setBusy(true)
     try {
-      await rpc("questions.respond", { id: req.id, answers })
+      await invoke(Events["questions.respond"], { id: req.id, answers })
       try { localStorage.removeItem(key) } catch {}
     } catch (e: any) {
       toast.error(e.message)

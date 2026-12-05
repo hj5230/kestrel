@@ -1,14 +1,13 @@
 // Choosing the working folder: typing a path with completion, recent folders, or the native folder dialog.
+import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
 import { ChevronDownIcon, FolderIcon, FolderOpenIcon, EyeIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command"
-import { rpc } from "@/lib/api"
 import { isDesktopApp } from "@/lib/platform"
-import { pickDirectory } from "@/lib/download"
 import { basename, shortPath } from "@/lib/format"
-import { appInfo } from "@/lib/store"
+import { appInfo } from "@/lib/application/state"
 import { t } from "@/lib/i18n"
 import { blurOnScroll } from "./pickers"
 
@@ -19,14 +18,14 @@ export function CwdBrowser({ value, onChange, onDone }: { value: string; onChang
   const [suggest, setSuggest] = useState<string[]>([])
   const home = appInfo.value?.home
   useEffect(() => {
-    rpc<string[]>("fs.recentDirs").then(setRecent)
+    invoke(Events["fs.recentDirs"]).then(setRecent)
   }, [])
   useEffect(() => {
     if (!query.includes("/") && !query.startsWith("~")) {
       setSuggest([])
       return
     }
-    const t = setTimeout(() => rpc<string[]>("fs.dirs", { path: query }).then(setSuggest), 120)
+    const t = setTimeout(() => invoke(Events["fs.dirs"], { path: query }).then(setSuggest), 120)
     return () => clearTimeout(t)
   }, [query])
   const choose = (p: string) => {
@@ -74,7 +73,7 @@ export function CwdBrowser({ value, onChange, onDone }: { value: string; onChang
                   <CommandItem
                     value="__browse"
                     onSelect={async () => {
-                      const dir = await pickDirectory(value)
+                      const dir = await invoke(Events["fs.pickDirectory"], value)
                       if (dir) choose(shortPath(dir, home))
                     }}
                   >

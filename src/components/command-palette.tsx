@@ -1,3 +1,4 @@
+import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
 import { BarChart3Icon, MessageSquareIcon, MoonIcon, PlugIcon, Settings2Icon, SquarePenIcon, SunIcon, TextSearchIcon, CpuIcon } from "lucide-react"
 import type { SearchHit } from "@shared/protocol"
@@ -12,9 +13,8 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from "@/components/ui/command"
-import { rpc } from "@/lib/api"
 import { basename, relativeTime } from "@/lib/format"
-import { openSession, paletteOpen, route, sessions, settings, updateSettings } from "@/lib/store"
+import { paletteOpen, sessions, settings } from "@/lib/application/state"
 import { t } from "@/lib/i18n"
 
 export function CommandPalette() {
@@ -32,11 +32,11 @@ export function CommandPalette() {
       setHits([])
       return
     }
-    const t = setTimeout(() => rpc<SearchHit[]>("sessions.search", { query: q, limit: 20 }).then(setHits).catch(() => setHits([])), 180)
+    const t = setTimeout(() => invoke(Events["sessions.search"], { query: q, limit: 20 }).then(setHits).catch(() => setHits([])), 180)
     return () => clearTimeout(t)
   }, [query])
 
-  const close = () => (paletteOpen.value = false)
+  const close = () => (invoke(Events["palette.setOpen"], false))
   const go = (fn: () => void) => {
     fn()
     close()
@@ -44,35 +44,35 @@ export function CommandPalette() {
   const dark = settings.value?.theme === "dark" || (settings.value?.theme === "system" && document.documentElement.classList.contains("dark"))
 
   return (
-    <CommandDialog open={open} onOpenChange={(o) => (paletteOpen.value = o)} title={t("palette.title")} description={t("palette.desc")} className="sm:max-w-xl">
+    <CommandDialog open={open} onOpenChange={(o) => (invoke(Events["palette.setOpen"], o))} title={t("palette.title")} description={t("palette.desc")} className="sm:max-w-xl">
       <Command shouldFilter={true}>
       <CommandInput placeholder={t("palette.placeholder")} value={query} onValueChange={setQuery} />
       <CommandList className="max-h-[60vh]">
         <CommandEmpty>{t("palette.empty")}</CommandEmpty>
         <CommandGroup heading={t("palette.actions")}>
-          <CommandItem onSelect={() => go(() => (route.value = { name: "home" }))}>
+          <CommandItem onSelect={() => go(() => (invoke(Events["navigation.go"], { name: "home" })))}>
             <SquarePenIcon />
             {t("nav.newSession")}
             <CommandShortcut>⌘N</CommandShortcut>
           </CommandItem>
-          <CommandItem onSelect={() => go(() => (route.value = { name: "usage" }))}>
+          <CommandItem onSelect={() => go(() => (invoke(Events["navigation.go"], { name: "usage" })))}>
             <BarChart3Icon />
             {t("nav.usage")}
           </CommandItem>
-          <CommandItem onSelect={() => go(() => (route.value = { name: "settings" }))}>
+          <CommandItem onSelect={() => go(() => (invoke(Events["navigation.go"], { name: "settings" })))}>
             <Settings2Icon />
             {t("nav.settings")}
             <CommandShortcut>⌘,</CommandShortcut>
           </CommandItem>
-          <CommandItem onSelect={() => go(() => (route.value = { name: "settings", tab: "models" }))}>
+          <CommandItem onSelect={() => go(() => (invoke(Events["navigation.go"], { name: "settings", tab: "models" })))}>
             <CpuIcon />
             {t("palette.manageModels")}
           </CommandItem>
-          <CommandItem onSelect={() => go(() => (route.value = { name: "settings", tab: "mcp" }))}>
+          <CommandItem onSelect={() => go(() => (invoke(Events["navigation.go"], { name: "settings", tab: "mcp" })))}>
             <PlugIcon />
             {t("palette.manageMcp")}
           </CommandItem>
-          <CommandItem onSelect={() => go(() => updateSettings({ theme: dark ? "light" : "dark" }))}>
+          <CommandItem onSelect={() => go(() => invoke(Events["settings.update"], { theme: dark ? "light" : "dark" }))}>
             {dark ? <SunIcon /> : <MoonIcon />}
             {dark ? t("palette.toLight") : t("palette.toDark")}
           </CommandItem>
@@ -80,7 +80,7 @@ export function CommandPalette() {
         <CommandSeparator />
         <CommandGroup heading={t("palette.sessions")}>
           {sessions.value.slice(0, query ? 50 : 8).map((s) => (
-            <CommandItem key={s.id} value={`${s.title} ${s.cwd} ${s.id}`} onSelect={() => go(() => openSession(s.id))}>
+            <CommandItem key={s.id} value={`${s.title} ${s.cwd} ${s.id}`} onSelect={() => go(() => invoke(Events["navigation.openSession"], s.id))}>
               <MessageSquareIcon />
               <span className="truncate">{s.title || t("common.untitled")}</span>
               <span className="ml-auto shrink-0 text-xs text-muted-foreground">
@@ -94,7 +94,7 @@ export function CommandPalette() {
             <CommandSeparator />
             <CommandGroup heading={t("palette.messages")}>
               {hits.map((h, i) => (
-                <CommandItem key={`${h.sessionId}-${h.seq}-${i}`} value={`hit ${query} ${h.sessionId} ${h.seq} ${i}`} onSelect={() => go(() => openSession(h.sessionId))}>
+                <CommandItem key={`${h.sessionId}-${h.seq}-${i}`} value={`hit ${query} ${h.sessionId} ${h.seq} ${i}`} onSelect={() => go(() => invoke(Events["navigation.openSession"], h.sessionId))}>
                   <TextSearchIcon />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-xs text-muted-foreground">{h.title || t("common.untitled")}</div>

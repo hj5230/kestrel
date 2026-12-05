@@ -1,4 +1,5 @@
 // Adding or editing one MCP server (stdio command or URL, env and headers), and importing a JSON config.
+import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
 import { toast } from "sonner"
 import type { McpServerConfig } from "@shared/protocol"
@@ -9,7 +10,6 @@ import { Spinner } from "@/components/ui/spinner"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { rpc } from "@/lib/api"
 import { t } from "@/lib/i18n"
 
 export const kvToText = (o: Record<string, string>, sep: string) =>
@@ -61,7 +61,7 @@ export function ServerDialog({ open, server, onClose }: { open: boolean; server:
     const parts = splitArgs(command)
     setSaving(true)
     try {
-      await rpc("mcp.upsert", {
+      await invoke(Events["mcp.upsert"], {
         id: server?.id ?? "",
         name: name.trim(),
         transport,
@@ -152,7 +152,7 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
   const submit = async () => {
     setBusy(true)
     try {
-      const n = await rpc<number>("mcp.import", { json })
+      const n = await invoke(Events["mcp.import"], { json })
       toast.success(t("mcp.imported", { n }))
       setJson("")
       onClose()

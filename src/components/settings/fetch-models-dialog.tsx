@@ -1,4 +1,5 @@
 // Picking models to add from the list a provider reports.
+import { Events, invoke } from "@/lib/application"
 import { useEffect, useMemo, useState } from "preact/hooks"
 import { toast } from "sonner"
 import type { ProviderConfig, RemoteModel } from "@shared/protocol"
@@ -9,9 +10,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Spinner } from "@/components/ui/spinner"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldLabel } from "@/components/ui/field"
-import { rpc } from "@/lib/api"
 import { formatTokens } from "@/lib/format"
-import { models, refreshProviders } from "@/lib/store"
+import { models } from "@/lib/application/state"
 import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
 
@@ -29,7 +29,7 @@ export function FetchModelsDialog({ provider, onClose }: { provider: ProviderCon
     setError(null)
     setSelected(new Set())
     setFilter("")
-    rpc<RemoteModel[]>("providers.remoteModels", { id: provider.id })
+    invoke(Events["providers.remoteModels"], { id: provider.id })
       .then(setRemote)
       .catch((e) => {
         setError(e.message)
@@ -48,14 +48,14 @@ export function FetchModelsDialog({ provider, onClose }: { provider: ProviderCon
     const ids = [...selected]
     for (const id of manual.split(/[\s,]+/).filter(Boolean)) ids.push(id)
     if (!ids.length) return onClose()
-    await rpc("models.addMany", {
+    await invoke(Events["models.addMany"], {
       providerId: provider!.id,
       models: ids.map((id) => {
         const r = remote?.find((x) => x.id === id)
         return { ...r, id }
       }),
     })
-    await refreshProviders()
+    await invoke(Events["catalog.refresh"])
     toast.success(t("models.addedN", { n: ids.length }))
     onClose()
   }

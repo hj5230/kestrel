@@ -1,7 +1,7 @@
 // Server events applied to the app's state: sessions, transcripts, runs, requests, and the cues and
 // notifications that go with a finished, waiting or failed run.
 import { toast } from "sonner"
-import { onConnection, onRevoked, onServerEvent } from "../api"
+import { appEvents } from "../application/topics"
 import { t } from "../i18n"
 import { onPairedMacChanged } from "../pairing"
 import { isMobileApp, isTauri } from "../platform"
@@ -24,7 +24,7 @@ export let eventsWired = false
 export function handleEvents() {
   if (eventsWired) return
   eventsWired = true
-  onRevoked(() => {
+  appEvents.subscribe("backend.revoked", () => {
     deviceRevoked.value = true
   })
   if (isMobileApp) {
@@ -33,7 +33,7 @@ export function handleEvents() {
       pairedMacs.value = pairedMacs.value.map((m) => (m.deviceId === mac.deviceId ? mac : m))
     })
   }
-  onConnection((c) => {
+  appEvents.subscribe("backend.connected", (c) => {
     const was = connected.value
     connected.value = c
     if (c && !was) {
@@ -42,7 +42,7 @@ export function handleEvents() {
       for (const [id, sig] of details) if (sig.value) loadDetail(id).catch(() => {})
     }
   })
-  onServerEvent((e) => {
+  appEvents.subscribe("backend.event", (e) => {
     switch (e.type) {
       case "session_updated":
         upsertSession(e.session)

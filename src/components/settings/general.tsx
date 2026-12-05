@@ -1,4 +1,5 @@
 // Settings > General: language, appearance, defaults for new sessions, sending, transcript view and cues.
+import { Events, invoke } from "@/lib/application"
 import type { AppSettings } from "@shared/protocol"
 import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -8,9 +9,9 @@ import { CwdPicker, ModelPicker, PermissionPicker, ThinkingPicker } from "@/comp
 import { VIEWS } from "@/components/chat/view-picker"
 import { shortPath } from "@/lib/format"
 import { t, type MessageKey } from "@/lib/i18n"
-import { appInfo, enabledModels } from "@/lib/store"
+import { appInfo, enabledModels } from "@/lib/application/state"
 import { isMobileApp, isTouch } from "@/lib/platform"
-import { feedbackPrefs, previewSound, setFeedbackPrefs } from "@/lib/feedback"
+import { feedbackPrefs } from "@/lib/application/state"
 import { cn } from "@/lib/utils"
 import { save } from "./fields"
 
@@ -121,14 +122,14 @@ export function General({ s }: { s: AppSettings }) {
             <Switch
               checked={feedbackPrefs.value.sound}
               onCheckedChange={(v) => {
-                setFeedbackPrefs({ sound: v })
-                if (v) previewSound()
+                invoke(Events["feedback.update"], { sound: v })
+                if (v) invoke(Events["feedback.preview"])
               }}
             />
           </Row>
           {isMobileApp && (
             <Row label={t("settings.haptics")} desc={t("settings.hapticsDesc")}>
-              <Switch checked={feedbackPrefs.value.haptics} onCheckedChange={(v) => setFeedbackPrefs({ haptics: v })} />
+              <Switch checked={feedbackPrefs.value.haptics} onCheckedChange={(v) => invoke(Events["feedback.update"], { haptics: v })} />
             </Row>
           )}
         </Panel>

@@ -1,11 +1,11 @@
 // Settings' section list with its search. A column styled like the session sidebar on wide windows, a sideways
+import { Events, invoke } from "@/lib/application"
 // strip under the header on narrow ones.
 import { useEffect, useMemo, useRef } from "preact/hooks"
 import { SearchIcon, XIcon } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { searchSettings } from "@/components/settings/search"
 import { t, type MessageKey } from "@/lib/i18n"
-import { route } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import { SETTINGS_TABS } from "./tabs"
 
@@ -14,7 +14,7 @@ export const sidebarRow = "flex h-8 w-full min-w-0 items-center gap-2 rounded-md
 const rowIdle = "text-muted-foreground hover:bg-sidebar-hover"
 const rowActive = "bg-sidebar-accent text-sidebar-accent-foreground"
 
-const open = (tab: string) => (route.value = { name: "settings", tab })
+const open = (tab: string) => (invoke(Events["navigation.go"], { name: "settings", tab }))
 
 export function SettingsNav({ current, layout, query, setQuery }: { current: string; layout: "column" | "strip"; query: string; setQuery: (q: string) => void }) {
   const column = layout === "column"

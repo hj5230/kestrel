@@ -1,0 +1,23 @@
+// Typed system operation contracts at the sidecar boundary.
+import type { AppInfo, AppSettings, HistoryStatus, UsageSummary, UpdateStatus } from "@shared/protocol"
+import { wire, empty } from "./wire"
+
+export const systemQueries = {
+  "app.info": empty<AppInfo>("app.info"),
+  "settings.get": empty<AppSettings>("settings.get"),
+  "history.status": empty<HistoryStatus>("history.status"),
+  "media.status": empty<{ path: string | null; configured: boolean; version: string | null }>("media.status"),
+  "permissions.defaults": empty<{ bashWhitelist: string[] }>("permissions.defaults"),
+  "usage.summary": wire<{ days?: number }, UsageSummary>("usage.summary"),
+  "fs.complete": wire<{ cwd: string; query: string; limit?: number }, string[]>("fs.complete"),
+  "fs.dirs": wire<{ path: string }, string[]>("fs.dirs"),
+  "fs.recentDirs": empty<string[]>("fs.recentDirs"),
+  "update.status": empty<UpdateStatus>("update.status"),
+}
+
+export const systemCommands = {
+  "settings.update": wire<Partial<AppSettings>, AppSettings>("settings.update"),
+  "app.open": wire<{ path: string; reveal?: boolean }, true>("app.open"),
+  "history.rebuild": empty<true>("history.rebuild"),
+  "update.check": empty<UpdateStatus>("update.check"),
+}

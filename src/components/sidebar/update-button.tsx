@@ -1,14 +1,14 @@
 // The sidebar's update entry, above the status line. It appears as soon as a newer version is known:
+import { Events, invoke } from "@/lib/application"
 // while it downloads (opens Settings > About), once it is ready (one click restarts into it) and, on the
 // phone, when the phone's app is behind (opens Settings > About, where the build can be downloaded).
 import { ArrowUpCircleIcon, DownloadIcon } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { t } from "@/lib/i18n"
-import { route } from "@/lib/store"
-import { checkForUpdate, installUpdate, phoneUpdate, restartBlocked, updateReady, updateStatus } from "@/lib/update"
+import { phoneUpdate, restartBlocked, updateReady, updateStatus } from "@/lib/application/state"
 
-const openAbout = () => (route.value = { name: "settings", tab: "about" })
+const openAbout = () => (invoke(Events["navigation.go"], { name: "settings", tab: "about" }))
 
 export function UpdateButton() {
   const s = updateStatus.value
@@ -41,8 +41,8 @@ export function UpdateButton() {
       title={blocked ? t("update.restartBlocked") : undefined}
       onClick={() => {
         const fail = (e: any) => toast.error(e?.message ?? String(e))
-        if (ready && !phone) installUpdate().catch(fail)
-        else if (failed) checkForUpdate().catch(fail)
+        if (ready && !phone) invoke(Events["update.install"]).catch(fail)
+        else if (failed) invoke(Events["update.check"]).catch(fail)
         else openAbout()
       }}
     >

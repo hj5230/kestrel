@@ -1,10 +1,10 @@
 // Settings > About: version and updates, data location and the tools Kestrel found on this Mac.
+import { Events, invoke } from "@/lib/application"
 import { FolderOpenIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Panel, Row, Section } from "@/components/settings/layout"
-import { rpc } from "@/lib/api"
 import { t } from "@/lib/i18n"
-import { appInfo } from "@/lib/store"
+import { appInfo } from "@/lib/application/state"
 import { isMobileApp } from "@/lib/platform"
 import { Updates } from "./updates"
 import { Logs } from "./logs"
@@ -32,7 +32,7 @@ export function About() {
       </Panel>
       {!isMobileApp && (
         <div>
-          <Button variant="outline" size="sm" onClick={() => rpc("app.open", { path: info.dataDir })}>
+          <Button variant="outline" size="sm" onClick={() => invoke(Events["app.open"], { path: info.dataDir })}>
             <FolderOpenIcon />
             {t("settings.openDataDir")}
           </Button>

@@ -1,8 +1,9 @@
 // Adding or editing a model provider from a preset: kind, base URL, key and extra headers.
+import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
 import { EyeIcon, EyeOffIcon } from "lucide-react"
 import { toast } from "sonner"
-import type { ProviderConfig, ProviderKind, RemoteModel } from "@shared/protocol"
+import type { ProviderConfig, ProviderKind } from "@shared/protocol"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -11,8 +12,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
-import { rpc } from "@/lib/api"
-import { refreshProviders } from "@/lib/store"
 import { t } from "@/lib/i18n"
 
 export type Presets = Record<ProviderKind, { name: string; baseUrl: string; needsKey: boolean }>
@@ -66,25 +65,25 @@ export function ProviderDialog({ open, provider, presets, onClose }: { open: boo
     e.preventDefault()
     setSaving(true)
     try {
-      const saved = await rpc<ProviderConfig>("providers.upsert", {
+      const saved = await invoke(Events["providers.upsert"], {
         id: provider?.id ?? "",
         kind,
-        name: name.trim() || presets?.[kind].name,
+        name: name.trim() || presets?.[kind]?.name || kind,
         baseUrl: baseUrl.trim(),
         apiKey: apiKey.trim(),
         headers: textToHeaders(headers),
         enabled: provider?.enabled ?? true,
         createdAt: provider?.createdAt ?? 0,
       })
-      await refreshProviders()
+      await invoke(Events["catalog.refresh"])
       if (!provider) {
         try {
-          const remote = await rpc<RemoteModel[]>("providers.remoteModels", { id: saved.id })
+          const remote = await invoke(Events["providers.remoteModels"], { id: saved.id })
           const recognized = remote.filter((m) => m.known)
           const known = saved.kind === "amazon-q" ? recognized : recognized.slice(0, 12)
           if (known.length) {
-            await rpc("models.addMany", { providerId: saved.id, models: known })
-            await refreshProviders()
+            await invoke(Events["models.addMany"], { providerId: saved.id, models: known })
+            await invoke(Events["catalog.refresh"])
             toast.success(t("models.addedKnown", { name: saved.name, n: known.length }))
           } else toast.success(t("models.addedPick", { name: saved.name }))
         } catch (err: any) {

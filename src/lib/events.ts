@@ -1,19 +1,11 @@
 // The server's event stream: one connection, reconnecting with backoff, dropped after the app sits in the
 // background long enough that the stream is surely stale. Listeners hear events, connection changes and revocation.
-import type { ServerEvent } from "@shared/protocol"
+import { appEvents } from "./application/topics"
 import { connectionGeneration } from "./connection-generation"
 import { REVOKED_CLOSE_CODE, transport } from "./api"
 import { logger } from "./log"
 
 const log = logger("events")
-
-export type Listener = (e: ServerEvent) => void
-
-export const listeners = new Set<Listener>()
-
-export const statusListeners = new Set<(connected: boolean) => void>()
-
-export const revokedListeners = new Set<() => void>()
 
 export let close: (() => void) | null = null
 
@@ -27,28 +19,12 @@ export let retryTimer: ReturnType<typeof setTimeout> | null = null
 
 export let stopped = true
 
-export function onServerEvent(fn: Listener) {
-  listeners.add(fn)
-  return () => listeners.delete(fn)
-}
-
-export function onConnection(fn: (connected: boolean) => void) {
-  statusListeners.add(fn)
-  return () => statusListeners.delete(fn)
-}
-
-/** The backend refused this device (mobile: pairing revoked on the Mac). Reconnecting stops. */
-export function onRevoked(fn: () => void) {
-  revokedListeners.add(fn)
-  return () => revokedListeners.delete(fn)
-}
-
 export function setLive(next: boolean) {
   if (live === next) return
   live = next
   if (next) log.info("event stream connected", { afterRetries: retry })
   else log.warn("event stream lost")
-  statusListeners.forEach((fn) => fn(next))
+  appEvents.publish("backend.connected", next)
 }
 
 export function scheduleReconnect(delay = Math.min(5000, 300 * 2 ** retry++)) {
@@ -66,7 +42,7 @@ export async function open() {
   const generation = connectionGeneration.capture()
   try {
     const opened = await transport.openEvents(
-      (e) => { if (connectionGeneration.current(generation)) listeners.forEach((fn) => fn(e)) },
+      (e) => { if (connectionGeneration.current(generation)) appEvents.publish("backend.event", e) },
       (code) => {
         if (!connectionGeneration.current(generation)) return
         close = null
@@ -75,7 +51,7 @@ export async function open() {
         if (code === REVOKED_CLOSE_CODE) {
           log.error("this device was revoked by the Mac")
           stopped = true
-          revokedListeners.forEach((fn) => fn())
+          appEvents.publish("backend.revoked", undefined)
           return
         }
         scheduleReconnect()
@@ -90,7 +66,7 @@ export async function open() {
     log.warn("event stream could not open", { error: e, retry })
     if (String(e).includes("unauthorized")) {
       stopped = true
-      revokedListeners.forEach((fn) => fn())
+      appEvents.publish("backend.revoked", undefined)
     } else {
       scheduleReconnect()
     }

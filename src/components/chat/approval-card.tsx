@@ -1,3 +1,4 @@
+import { Events, invoke } from "@/lib/application"
 import { useState } from "preact/hooks"
 import { PencilIcon, ShieldAlertIcon, ShieldQuestionIcon } from "lucide-react"
 import { toast } from "sonner"
@@ -6,10 +7,9 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { DiffView, simpleDiff } from "./diff-view"
-import { rpc } from "@/lib/api"
 import { shortPath } from "@/lib/format"
 import { t, type MessageKey } from "@/lib/i18n"
-import { appInfo } from "@/lib/store"
+import { appInfo } from "@/lib/application/state"
 
 function title(req: ApprovalRequest) {
   const path = shortPath(req.path ?? "", appInfo.value?.home)
@@ -48,7 +48,7 @@ export function ApprovalCard({ req }: { req: ApprovalRequest }) {
   const respond = async (decision: ApprovalDecision, extra: { reason?: string; pattern?: string } = {}) => {
     setBusy(true)
     try {
-      await rpc("approvals.respond", { id: req.id, decision, ...extra })
+      await invoke(Events["approvals.respond"], { id: req.id, decision, ...extra })
     } catch (e: any) {
       toast.error(e.message)
       setBusy(false)

@@ -12,7 +12,7 @@ import { HomeView } from "@/pages/home"
 import { UsagePage } from "@/pages/usage"
 import { SettingsPage } from "@/pages/settings"
 import { isMobileApp, isPhoneShell } from "@/lib/platform"
-import { addingMac, backRoute, bootError, deviceRevoked, pairedMac, paletteOpen, route, settings } from "@/lib/store"
+import { addingMac, backRoute, bootError, deviceRevoked, pairedMac, paletteOpen, route, settings } from "@/lib/application/state"
 import { appActions } from "@/lib/app-actions"
 
 function useShortcuts() {

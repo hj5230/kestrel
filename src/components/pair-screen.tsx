@@ -1,4 +1,5 @@
 // Mobile: first-run / re-pair screen. Shown until this phone is paired with a Mac.
+import { Events, invoke } from "@/lib/application"
 import { useState } from "preact/hooks"
 import { ArrowLeftIcon, CheckIcon, ClipboardPasteIcon, LaptopIcon, ScanQrCodeIcon, TriangleAlertIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -6,8 +7,8 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Spinner } from "@/components/ui/spinner"
 import { t } from "@/lib/i18n"
-import { defaultDeviceName, describePairingError, pairingErrorDetail, pairWithMac, scanPairingCode } from "@/lib/pairing"
-import { adoptPairedMac, addingMac, deviceRevoked, pairedMac, pairedMacs, switchMac } from "@/lib/store"
+import { defaultDeviceName, describePairingError, pairingErrorDetail } from "@/lib/pairing"
+import { addingMac, deviceRevoked, pairedMac, pairedMacs } from "@/lib/application/state"
 
 export function PairScreen() {
   const [name, setName] = useState(defaultDeviceName)
@@ -20,7 +21,7 @@ export function PairScreen() {
     setBusy(true)
     setError(null)
     try {
-      adoptPairedMac(await pairWithMac(payload, name.trim() || defaultDeviceName()))
+      await invoke(Events["pairing.connect"], { link: payload, deviceName: name.trim() || defaultDeviceName() })
     } catch (e) {
       setError(e)
     } finally {
@@ -31,7 +32,7 @@ export function PairScreen() {
   const scan = async () => {
     setError(null)
     try {
-      const code = await scanPairingCode()
+      const code = await invoke(Events["pairing.scan"])
       if (code) await pair(code)
     } catch (e) {
       setError(e)
@@ -48,7 +49,7 @@ export function PairScreen() {
     <div className="flex h-full flex-col overflow-y-auto bg-background px-6 pt-[max(3rem,var(--inset-top))] pb-[max(1.5rem,var(--inset-bottom))]">
       <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-8">
         {addingMac.value && (
-          <Button variant="ghost" className="-mb-4 w-fit self-start text-muted-foreground" onClick={() => (addingMac.value = false)}>
+          <Button variant="ghost" className="-mb-4 w-fit self-start text-muted-foreground" onClick={() => (invoke(Events["pairing.setAddingMac"], false))}>
             <ArrowLeftIcon />
             {t("common.cancel")}
           </Button>
@@ -70,7 +71,7 @@ export function PairScreen() {
                     variant="outline"
                     className="h-11 justify-start gap-2"
                     disabled={busy}
-                    onClick={() => void switchMac(m.deviceId)}
+                    onClick={() => void invoke(Events["pairing.switchMac"], m.deviceId)}
                   >
                     <LaptopIcon />
                     <span className="truncate">{m.serverName}</span>

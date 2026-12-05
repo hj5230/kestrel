@@ -1,13 +1,13 @@
 // The context window as a ring in the header; a click opens where the window goes, part by part.
+import { Events, invoke } from "@/lib/application"
 // Parts are estimates from the sidecar; the total is the provider's own count once a reply has come back.
 import { useEffect, useState } from "preact/hooks"
 import { ShrinkIcon } from "lucide-react"
 import type { ContextBreakdown, ModelConfig, SessionInfo } from "@shared/protocol"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
-import { rpc } from "@/lib/api"
 import { formatCost, formatTokens } from "@/lib/format"
-import { settings } from "@/lib/store"
+import { settings } from "@/lib/application/state"
 import { cn } from "@/lib/utils"
 import { t, type MessageKey } from "@/lib/i18n"
 import { Panel } from "./pickers"
@@ -111,7 +111,7 @@ export function ContextMeter({ session, model, onCompact, compacting }: { sessio
   useEffect(() => {
     if (!open) return
     let live = true
-    rpc<ContextBreakdown>("sessions.contextBreakdown", { id: session.id })
+    invoke(Events["sessions.contextBreakdown"], { id: session.id })
       .then((r) => live && setB(r))
       .catch(() => {})
     return () => {

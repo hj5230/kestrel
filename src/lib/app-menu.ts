@@ -5,8 +5,7 @@ import { releasePage } from "@shared/version"
 import { appActions } from "./app-actions"
 import { lang, t } from "./i18n"
 import { logger } from "./log"
-import { logReveal } from "./log-view"
-import { checkForUpdate } from "./update"
+import { Events, invoke as dispatch } from "./application"
 
 const log = logger("menu")
 const REPO = "https://github.com/hj5230/kestrel"
@@ -50,7 +49,7 @@ export async function installAppMenu() {
         await PredefinedMenuItem.new({ item: { About: { name: app, version: __APP_VERSION__ } }, text: t("menu.about", { app }) }),
         await item(t("menu.checkUpdates"), () => {
           appActions.about()
-          return checkForUpdate().catch(fail)
+          return dispatch(Events["update.check"]).catch(fail)
         }),
         await sep(),
         await item(t("menu.settings"), appActions.settings, "CmdOrCtrl+,"),
@@ -106,7 +105,7 @@ export async function installAppMenu() {
         await item(t("menu.github", { app }), () => open(REPO)),
         await item(t("menu.reportIssue"), () => open(`${REPO}/issues/new`)),
         await sep(),
-        await item(t("menu.showLogs"), () => logReveal().catch(fail)),
+        await item(t("menu.showLogs"), () => dispatch(Events["logs.reveal"]).catch(fail)),
       ],
     })
     const menu = await Menu.new({ items: [appMenu, file, edit, view, windowMenu, help] })

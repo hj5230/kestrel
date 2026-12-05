@@ -1,8 +1,8 @@
 // What can be done to the open session from its header, its menus and slash commands.
+import { Events, invoke } from "@/lib/application"
 import { toast } from "sonner"
 import type { SessionInfo } from "@shared/protocol"
-import { rpc } from "@/lib/api"
-import { createSession, enabledModels, openSession, route } from "@/lib/store"
+import { enabledModels } from "@/lib/application/state"
 import { t } from "@/lib/i18n"
 
 export function copy(text: string) {
@@ -13,28 +13,28 @@ export function copy(text: string) {
 }
 
 export function sessionActions(s: SessionInfo, lastSeq: number) {
-  const update = (patch: Partial<SessionInfo>) => rpc("sessions.update", { id: s.id, patch }).catch((e) => toast.error(e.message))
+  const update = (patch: Partial<SessionInfo>) => invoke(Events["sessions.update"], { id: s.id, patch }).catch((e) => toast.error(e.message))
   const fork = async (seq: number) => {
-    const n = await rpc<SessionInfo>("sessions.fork", { id: s.id, seq })
-    openSession(n.id)
+    const n = await invoke(Events["sessions.fork"], { id: s.id, seq })
+    invoke(Events["navigation.openSession"], n.id)
     toast.success(t("chat.forked"))
   }
   const detach = () =>
-    rpc("sessions.detach", { id: s.id }).then(
+    invoke(Events["sessions.detach"], { id: s.id }).then(
       () => toast.success(t("sidebar.detached")),
       (e) => toast.error(e.message),
     )
   const compact = (instructions?: string) =>
-    rpc("chat.compact", { sessionId: s.id, instructions }).then(
+    invoke(Events["chat.compact"], { sessionId: s.id, instructions }).then(
       () => toast.success(t("chat.compacted")),
       (e) => toast.error(e.message),
     )
   const archive = async () => {
-    await rpc("sessions.update", { id: s.id, patch: { archived: true } }).catch((e) => toast.error(e.message))
-    route.value = { name: "home" }
+    await invoke(Events["sessions.update"], { id: s.id, patch: { archived: true } }).catch((e) => toast.error(e.message))
+    invoke(Events["navigation.go"], { name: "home" })
     toast.success(t("sidebar.archivedToast"))
   }
-  const exportMd = async () => (await import("@/lib/download")).downloadText(`${s.title || "session"}.md`, await rpc<string>("sessions.export", { id: s.id }))
+  const exportMd = async () => invoke(Events["exports.downloadText"], { filename: `${s.title || "session"}.md`, content: await invoke(Events["sessions.export"], { id: s.id }) })
 
   /** Slash commands the app handles itself instead of sending them to the agent. */
   const builtin = (name: string, args: string) => {
@@ -43,7 +43,7 @@ export function sessionActions(s: SessionInfo, lastSeq: number) {
         compact(args || undefined)
         return true
       case "clear":
-        createSession({ cwd: s.cwd, providerId: s.providerId, modelId: s.modelId, thinking: s.thinking, permissionMode: s.permissionMode })
+        invoke(Events["sessions.createAndOpen"], { cwd: s.cwd, providerId: s.providerId, modelId: s.modelId, thinking: s.thinking, permissionMode: s.permissionMode })
         return true
       case "export":
         exportMd()

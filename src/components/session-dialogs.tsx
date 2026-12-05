@@ -1,3 +1,4 @@
+import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
 import { ArchiveRestoreIcon, ArrowDownIcon, GitMergeIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
@@ -16,10 +17,9 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Input } from "@/components/ui/input"
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
-import { rpc } from "@/lib/api"
 import { relativeTime, shortPath } from "@/lib/format"
 import { Spinner } from "@/components/ui/spinner"
-import { appInfo, refreshSessions, sessions } from "@/lib/store"
+import { appInfo, sessions } from "@/lib/application/state"
 import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
 
@@ -29,7 +29,7 @@ export function RenameDialog({ session, onClose }: { session: SessionInfo | null
   const submit = async (e?: Event) => {
     e?.preventDefault()
     if (!session) return
-    await rpc("sessions.update", { id: session.id, patch: { title: title.trim() } })
+    await invoke(Events["sessions.update"], { id: session.id, patch: { title: title.trim() } })
     onClose()
   }
   return (
@@ -67,7 +67,7 @@ export function ConfirmDeleteDialog({ session, onClose }: { session: SessionInfo
           <AlertDialogAction
             variant="destructive"
             onClick={async () => {
-              if (session) await rpc("sessions.delete", { id: session.id })
+              if (session) await invoke(Events["sessions.delete"], { id: session.id })
               onClose()
             }}
           >
@@ -81,7 +81,7 @@ export function ConfirmDeleteDialog({ session, onClose }: { session: SessionInfo
 
 export function ArchivedDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const [items, setItems] = useState<SessionInfo[]>([])
-  const load = () => rpc<SessionInfo[]>("sessions.list", { archived: true }).then(setItems)
+  const load = () => invoke(Events["sessions.list"], { archived: true }).then(setItems)
   useEffect(() => {
     if (open) load()
   }, [open])
@@ -116,8 +116,8 @@ export function ArchivedDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                   size="icon-sm"
                   title={t("common.restore")}
                   onClick={async () => {
-                    await rpc("sessions.update", { id: s.id, patch: { archived: false } })
-                    await Promise.all([load(), refreshSessions()])
+                    await invoke(Events["sessions.update"], { id: s.id, patch: { archived: false } })
+                    await Promise.all([load(), invoke(Events["sessions.refresh"])])
                   }}
                 >
                   <ArchiveRestoreIcon />
@@ -127,7 +127,7 @@ export function ArchivedDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                   size="icon-sm"
                   title={t("common.delete")}
                   onClick={async () => {
-                    await rpc("sessions.delete", { id: s.id })
+                    await invoke(Events["sessions.delete"], { id: s.id })
                     load()
                   }}
                 >
@@ -164,7 +164,7 @@ export function MergeDialog({ source, target, onClose }: { source: SessionInfo |
     if (!source || !into || busy) return
     setBusy(true)
     try {
-      await rpc("sessions.merge", { id: source.id, into: into.id, instructions: focus })
+      await invoke(Events["sessions.merge"], { id: source.id, into: into.id, instructions: focus })
       onClose()
       toast.success(t("merge.queued"))
     } catch (err: any) {

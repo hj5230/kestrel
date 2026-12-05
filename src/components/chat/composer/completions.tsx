@@ -1,8 +1,8 @@
 // The menu that opens while typing: slash commands after a leading "/", project files after "@".
+import { Events, invoke } from "@/lib/application"
 import { useEffect, useMemo, useState } from "preact/hooks"
 import { FileIcon, SparklesIcon, TerminalSquareIcon, ZapIcon } from "lucide-react"
 import type { SlashCommandInfo } from "@shared/protocol"
-import { rpc } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { t, type MessageKey } from "@/lib/i18n"
 
@@ -20,7 +20,7 @@ export function useCompletions(cwd: string, text: string, caret: number) {
 
   useEffect(() => {
     let active = true
-    rpc<SlashCommandInfo[]>("commands.list", { cwd }).then((items) => { if (active) setCommands(items) }).catch(() => {})
+    invoke(Events["commands.list"], { cwd }).then((items) => { if (active) setCommands(items) }).catch(() => {})
     return () => { active = false }
   }, [cwd])
 
@@ -34,7 +34,7 @@ export function useCompletions(cwd: string, text: string, caret: number) {
     let active = true
     setFiles([])
     const timer = setTimeout(() => {
-      rpc<string[]>("fs.complete", { cwd, query: mentionQuery, limit: 12 }).then((items) => { if (active) setFiles(items) }).catch(() => { if (active) setFiles([]) })
+      invoke(Events["fs.complete"], { cwd, query: mentionQuery, limit: 12 }).then((items) => { if (active) setFiles(items) }).catch(() => { if (active) setFiles([]) })
     }, 80)
     return () => { active = false; clearTimeout(timer) }
   }, [mentionQuery, cwd])

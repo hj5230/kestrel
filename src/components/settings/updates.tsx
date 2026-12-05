@@ -1,4 +1,5 @@
 // Settings > About > Updates. On the Mac: what the background updater is doing, and the choices for it.
+import { Events, invoke } from "@/lib/application"
 // On the phone: whether this phone's app is behind, with a link to the build to sideload.
 import { useState } from "preact/hooks"
 import { toast } from "sonner"
@@ -9,8 +10,8 @@ import { Panel, Row, Section } from "@/components/settings/layout"
 import { clockTime } from "@/lib/format"
 import { t } from "@/lib/i18n"
 import { isMobileApp } from "@/lib/platform"
-import { settings } from "@/lib/store"
-import { checkForUpdate, installUpdate, phoneUpdate, restartBlocked, updateStatus } from "@/lib/update"
+import { settings } from "@/lib/application/state"
+import { phoneUpdate, restartBlocked, updateStatus } from "@/lib/application/state"
 import { save } from "./fields"
 
 function statusText(): string {
@@ -55,11 +56,11 @@ export function Updates() {
       <Panel>
         <Row label={statusText()} desc={s.checkedAt ? t("update.checkedAt", { time: clockTime(s.checkedAt) }) : undefined}>
           {s.state === "ready" ? (
-            <Button size="sm" disabled={busy || restartBlocked.value} title={restartBlocked.value ? t("update.restartBlocked") : undefined} onClick={run(installUpdate)}>
+            <Button size="sm" disabled={busy || restartBlocked.value} title={restartBlocked.value ? t("update.restartBlocked") : undefined} onClick={run(() => invoke(Events["update.install"]))}>
               {restartBlocked.value ? t("update.restartBlocked") : t("update.restart")}
             </Button>
           ) : s.state !== "disabled" && (
-            <Button size="sm" variant="outline" disabled={busy || working} onClick={run(checkForUpdate)}>
+            <Button size="sm" variant="outline" disabled={busy || working} onClick={run(() => invoke(Events["update.check"]))}>
               {s.state === "error" ? t("common.retry") : t("update.check")}
             </Button>
           )}

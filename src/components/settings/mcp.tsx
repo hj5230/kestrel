@@ -1,3 +1,4 @@
+import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
 import { ChevronRightIcon, FileJsonIcon, MoreHorizontalIcon, PencilIcon, PlugIcon, PlusIcon, RotateCwIcon, Trash2Icon } from "lucide-react"
 import type { McpServerConfig } from "@shared/protocol"
@@ -8,8 +9,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Section } from "./layout"
-import { rpc } from "@/lib/api"
-import { mcpServers } from "@/lib/store"
+import { mcpServers } from "@/lib/application/state"
 import { cn } from "@/lib/utils"
 import { t, type MessageKey } from "@/lib/i18n"
 import { ServerDialog, ImportDialog } from "./mcp-dialogs"
@@ -27,10 +27,7 @@ export function McpSettings() {
   const [dialog, setDialog] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   const load = () =>
-    rpc<{ configs: McpServerConfig[]; statuses: any[] }>("mcp.list").then((r) => {
-      setConfigs(r.configs)
-      mcpServers.value = r.statuses
-    })
+    invoke(Events["mcp.refresh"]).then(r => setConfigs(r.configs))
   useEffect(() => {
     load()
   }, [mcpServers.value.length])
@@ -98,7 +95,7 @@ export function McpSettings() {
                   <Switch
                     checked={cfg.enabled}
                     onCheckedChange={async (v) => {
-                      await rpc("mcp.upsert", { ...cfg, enabled: v })
+                      await invoke(Events["mcp.upsert"], { ...cfg, enabled: v })
                       load()
                     }}
                   />
@@ -109,7 +106,7 @@ export function McpSettings() {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem onSelect={() => rpc("mcp.restart", { id: cfg.id })}>
+                      <DropdownMenuItem onSelect={() => invoke(Events["mcp.restart"], { id: cfg.id })}>
                         <RotateCwIcon />
                         {t("mcp.reconnect")}
                       </DropdownMenuItem>
@@ -126,7 +123,7 @@ export function McpSettings() {
                       <DropdownMenuItem
                         variant="destructive"
                         onSelect={async () => {
-                          await rpc("mcp.delete", { id: cfg.id })
+                          await invoke(Events["mcp.delete"], { id: cfg.id })
                           load()
                         }}
                       >

@@ -1,3 +1,4 @@
+import { Events, invoke } from "@/lib/application"
 import { EyeIcon, ListCollapseIcon, ListIcon, ListTreeIcon, MessageSquareTextIcon } from "lucide-react"
 import type { TranscriptView } from "@shared/protocol"
 import { Button } from "@/components/ui/button"
@@ -11,7 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { t, type MessageKey } from "@/lib/i18n"
-import { settings, updateSettings } from "@/lib/store"
+import { settings } from "@/lib/application/state"
 import { toast } from "sonner"
 
 export const VIEWS: { value: TranscriptView; icon: any }[] = [
@@ -42,7 +43,7 @@ export function ViewPicker() {
         <DropdownMenuLabel>{t("view.label")}</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={value}
-          onValueChange={(v) => updateSettings({ transcriptView: v as TranscriptView }).catch((e) => toast.error(e.message))}
+          onValueChange={(v) => invoke(Events["settings.update"], { transcriptView: v as TranscriptView }).catch((e) => toast.error(e.message))}
         >
           {VIEWS.map((v) => (
             <DropdownMenuRadioItem key={v.value} value={v.value} className="items-start py-1.5">

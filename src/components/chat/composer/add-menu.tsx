@@ -1,4 +1,5 @@
 // The "+" under the input: add a picture, add a file, or (before the first message) pick the working folder.
+import { Events, invoke } from "@/lib/application"
 // A popover on desktop, a bottom sheet on touch.
 import { useRef, useState } from "preact/hooks"
 import { toast } from "sonner"
@@ -7,7 +8,6 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import type { StagedFile } from "@/lib/api"
-import { pickFilePaths } from "@/lib/attach"
 import { isTauri, isTouch } from "@/lib/platform"
 import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
@@ -50,7 +50,7 @@ export function AddMenu({
       return
     }
     try {
-      const paths = await pickFilePaths()
+      const paths = await invoke(Events["files.pick"])
       if (paths?.length) onStage(paths.map((path) => ({ name: path.split(/[/\\]/).pop() || path, path })))
     } catch (e: any) {
       toast.error(e?.message ?? String(e))

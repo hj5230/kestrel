@@ -1,13 +1,14 @@
+import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
 import { ArrowRightIcon, KeyRoundIcon } from "lucide-react"
-import type { PermissionMode, SessionInfo, ThinkingLevel } from "@shared/protocol"
+import type { PermissionMode, ThinkingLevel } from "@shared/protocol"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/page-header"
 import { Composer, type Attachment } from "@/components/chat/composer"
 import { ModelControl, PermissionPicker } from "@/components/chat/pickers"
-import { rpc, stageAttachments, type StagedFile } from "@/lib/api"
+import { type StagedFile } from "@/lib/api"
 import { shortPath } from "@/lib/format"
-import { appInfo, draftKeyForHost, enabledModels, findModel, openSession, route, settings } from "@/lib/store"
+import { appInfo, draftKeyForHost, enabledModels, findModel, settings } from "@/lib/application/state"
 import { t, type MessageKey } from "@/lib/i18n"
 
 /** A line that changes each visit, leaning on the time of day half the time. */
@@ -50,22 +51,8 @@ export function HomeView() {
 
   const noModels = enabledModels.value.length === 0
 
-  const start = async (text: string, images: Attachment[], files: StagedFile[]) => {
-    const session = await rpc<SessionInfo>("sessions.create", { cwd, providerId: model.providerId, modelId: model.modelId, thinking, permissionMode: perm })
-    try {
-      const uploaded = await stageAttachments(session.id, files)
-      await rpc("chat.send", {
-        sessionId: session.id,
-        text,
-        images: images.map(({ data, mimeType }) => ({ type: "image", data, mimeType })),
-        files: uploaded,
-      })
-    } catch (e) {
-      await rpc("sessions.delete", { id: session.id }).catch(() => {})
-      throw e
-    }
-    openSession(session.id)
-  }
+  const start = (text: string, images: Attachment[], files: StagedFile[]) =>
+    invoke(Events["sessions.start"], { cwd, ...model, thinking, permissionMode: perm }, { text, images, files })
 
   return (
     <div className="flex h-full flex-col">
@@ -77,7 +64,7 @@ export function HomeView() {
             <KeyRoundIcon className="size-6 text-muted-foreground" />
             <div className="text-sm font-medium">{t("home.noModels")}</div>
             <div className="max-w-sm text-xs text-muted-foreground">{t("home.noModelsDesc")}</div>
-            <Button onClick={() => (route.value = { name: "settings", tab: "models" })}>
+            <Button onClick={() => (invoke(Events["navigation.go"], { name: "settings", tab: "models" }))}>
               {t("home.addProvider")}
               <ArrowRightIcon />
             </Button>

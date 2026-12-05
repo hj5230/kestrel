@@ -1,4 +1,5 @@
 // Usage: cost, tokens, cache hits and tool calls over a chosen range, by day, model, tool and hour, and the
+import { Events, invoke } from "@/lib/application"
 // most expensive sessions.
 import { useCallback, useEffect, useMemo, useState } from "preact/hooks"
 import { ActivityIcon, CoinsIcon, DatabaseZapIcon, MessagesSquareIcon, WrenchIcon, ZapIcon } from "lucide-react"
@@ -11,9 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { EChart, type VizTheme } from "@/components/echart"
 import { dailyOption, dailySeries, heatOption, modelOption, toolOption } from "@/components/usage/charts"
 import { ChartCard, Kpi } from "@/components/usage/parts"
-import { rpc } from "@/lib/api"
 import { formatCost, formatTokens, relativeTime } from "@/lib/format"
-import { openSession } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import { lang, t as tr } from "@/lib/i18n"
 
@@ -30,7 +29,7 @@ export function UsagePage() {
 
   useEffect(() => {
     setData(null)
-    rpc<UsageSummary>("usage.summary", { days: Number(range) }).then(setData)
+    invoke(Events["usage.summary"], { days: Number(range) }).then(setData)
   }, [range])
 
   const daily = useMemo(() => (data ? dailySeries(data, Number(range)) : null), [data, range, lang.value])
@@ -125,7 +124,7 @@ export function UsagePage() {
                     </TableHeader>
                     <TableBody>
                       {data.topSessions.map((s) => (
-                        <TableRow key={s.id} className="cursor-pointer" onClick={() => openSession(s.id)}>
+                        <TableRow key={s.id} className="cursor-pointer" onClick={() => invoke(Events["navigation.openSession"], s.id)}>
                           <TableCell className="max-w-[9rem]">
                             <div className="truncate">{s.title || tr("common.untitled")}</div>
                             <div className="text-[11px] text-muted-foreground">{relativeTime(s.updatedAt)}</div>

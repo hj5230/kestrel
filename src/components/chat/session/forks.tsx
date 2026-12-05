@@ -1,10 +1,11 @@
 // The end of a session that has forks: one row per live branch, so it can be opened or merged back without
+import { Events, invoke } from "@/lib/application"
 // going through the sidebar.
 import { GitBranchIcon, GitMergeIcon } from "lucide-react"
 import type { SessionInfo } from "@shared/protocol"
 import { Button } from "@/components/ui/button"
 import { relativeTime } from "@/lib/format"
-import { openSession, sessions } from "@/lib/store"
+import { sessions } from "@/lib/application/state"
 import { t } from "@/lib/i18n"
 
 export function ForkList({ s, onMerge }: { s: SessionInfo; onMerge: (fork: SessionInfo) => void }) {
@@ -23,7 +24,7 @@ export function ForkList({ s, onMerge }: { s: SessionInfo; onMerge: (fork: Sessi
               <button
                 type="button"
                 title={t("chat.openBranch")}
-                onClick={() => openSession(f.id)}
+                onClick={() => invoke(Events["navigation.openSession"], f.id)}
                 className="flex min-w-0 flex-1 items-baseline gap-2 rounded-md px-1.5 py-1.5 text-left hover:bg-muted pointer-coarse:min-h-11"
               >
                 <span className="truncate text-sm">{f.title || t("sidebar.branch")}</span>

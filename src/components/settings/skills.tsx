@@ -1,4 +1,5 @@
 // Settings > Skills and Instructions: where skills, commands and instruction files are found, and which are on.
+import { Events, invoke } from "@/lib/application"
 import { useEffect, useMemo, useState } from "preact/hooks"
 import type { AppSettings, SkillInfo } from "@shared/protocol"
 import { Switch } from "@/components/ui/switch"
@@ -7,7 +8,6 @@ import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Panel, Row, Section } from "@/components/settings/layout"
-import { rpc } from "@/lib/api"
 import { t } from "@/lib/i18n"
 import { save, LinesEditor } from "./fields"
 
@@ -15,7 +15,7 @@ export function Skills({ s }: { s: AppSettings }) {
   const [skills, setSkills] = useState<SkillInfo[] | null>(null)
   const [q, setQ] = useState("")
   useEffect(() => {
-    rpc<SkillInfo[]>("skills.list", { cwd: s.defaultCwd }).then(setSkills)
+    invoke(Events["skills.list"], { cwd: s.defaultCwd }).then(setSkills)
   }, [s.skillDirs.join()])
   const disabled = new Set(s.disabledSkills)
   const shown = useMemo(

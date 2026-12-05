@@ -1,10 +1,10 @@
 // The log viewer: the newest records of one tier, filtered by level, area and text.
+import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
 import type { LogLevel, LogPage, LogRecord } from "@shared/protocol"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { logQuery } from "@/lib/log-view"
 import { t } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
@@ -34,7 +34,7 @@ export function LogsDialog({ open, onOpenChange }: { open: boolean; onOpenChange
   useEffect(() => {
     if (!open) return
     const timer = setTimeout(() => {
-      logQuery({ tier, minLevel, module: module || undefined, search: search.trim() || undefined, limit: 300 })
+      invoke(Events["logs.query"], { tier, minLevel, module: module || undefined, search: search.trim() || undefined, limit: 300 })
         .then((p) => { setPage(p); setError("") })
         .catch((e) => setError(String(e?.message ?? e)))
     }, 200)

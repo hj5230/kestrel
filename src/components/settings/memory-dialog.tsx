@@ -1,8 +1,9 @@
 // Viewing and editing one memory note: topic, type, description, aliases and content, saved against its revision.
+import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
 import { ExternalLinkIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
-import type { MemoryEntry, MemoryEvidence, MemorySummary, MemoryType } from "@shared/protocol"
+import type { MemoryEvidence, MemorySummary, MemoryType } from "@shared/protocol"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -11,9 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { rpc } from "@/lib/api"
 import { t, type MessageKey } from "@/lib/i18n"
-import { route, sessions } from "@/lib/store"
+import { sessions } from "@/lib/application/state"
 
 export const TYPES: MemoryType[] = ["user", "feedback", "project", "reference"]
 
@@ -44,7 +44,7 @@ export function MemoryDialog({ open, entry, topics, onClose }: { open: boolean; 
   // The list carries no content, so an existing note's text is fetched when its dialog opens.
   useEffect(() => {
     if (!entry) return
-    rpc<MemoryEntry>("memory.get", { id: entry.id })
+    invoke(Events["memory.get"], { id: entry.id })
       .then((m) => { set({ topic: m.topic, name: m.name, type: m.type, description: m.description, content: m.content }); setRevision(m.revision); setEvidence(m.evidence) })
       .catch((e) => (toast.error(e.message), onClose()))
       .finally(() => setLoading(false))
@@ -54,7 +54,7 @@ export function MemoryDialog({ open, entry, topics, onClose }: { open: boolean; 
     e.preventDefault()
     setSaving(true)
     try {
-      await rpc("memory.save", { input: draft, from: entry?.id, revision })
+      await invoke(Events["memory.save"], { input: draft, from: entry?.id, revision })
       onClose()
     } catch (err: any) {
       toast.error(err.message)
@@ -66,7 +66,7 @@ export function MemoryDialog({ open, entry, topics, onClose }: { open: boolean; 
   const remove = async () => {
     if (!entry) return
     try {
-      await rpc("memory.delete", { id: entry.id })
+      await invoke(Events["memory.delete"], { id: entry.id })
       toast.success(t("memory.deleted"))
       setConfirmDelete(false)
       onClose()
@@ -138,7 +138,7 @@ export function MemoryDialog({ open, entry, topics, onClose }: { open: boolean; 
                   size="sm"
                   className="justify-start text-muted-foreground"
                   onClick={() => {
-                    route.value = { name: "chat", sessionId: session.id }
+                    invoke(Events["navigation.go"], { name: "chat", sessionId: session.id })
                     onClose()
                   }}
                 >

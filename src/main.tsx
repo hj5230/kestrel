@@ -1,6 +1,6 @@
 import { render } from "preact"
 import App from "./App"
-import { boot } from "./lib/store"
+import { Events, invoke } from "./lib/application"
 import { devicePreview, isDesktopApp, isMobileApp } from "./lib/platform"
 import { trackVisualViewport } from "./lib/viewport"
 import { routeExternalLinks } from "./lib/links"
@@ -27,6 +27,6 @@ initLog()
 trackScrollbarWidth()
 routeExternalLinks()
 initFeedback()
-boot()
+void invoke(Events["app.boot"])
 if (isDesktopApp) void import("./lib/app-menu").then((m) => m.installAppMenu()).catch((e) => logger("menu").warn("menu could not be installed", { error: e }))
 render(<App />, document.getElementById("root")!)

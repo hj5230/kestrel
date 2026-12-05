@@ -1,4 +1,5 @@
 // Both endpoints are required. Configuration and service failures stay visible beside the saved notes.
+import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
 import { toast } from "sonner"
 import type { AppSettings, MemoryStatus } from "@shared/protocol"
@@ -7,9 +8,8 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
-import { rpc } from "@/lib/api"
 import { t, type MessageKey } from "@/lib/i18n"
-import { updateSettings, memoryRev } from "@/lib/store"
+import { memoryRev } from "@/lib/application/state"
 import { Panel, Section } from "./layout"
 
 export function MemoryModels({ s }: { s: AppSettings }) {
@@ -19,10 +19,10 @@ export function MemoryModels({ s }: { s: AppSettings }) {
   const [busy, setBusy] = useState(false)
   const [statusError, setStatusError] = useState("")
   useEffect(() => { setEmbedding(s.memoryEmbedding); setReranker(s.memoryReranker) }, [s.memoryEmbedding, s.memoryReranker])
-  const load = () => rpc<MemoryStatus>("memory.status").then((v) => { setStatus(v); setStatusError("") }).catch((e) => setStatusError(e.message))
+  const load = () => invoke(Events["memory.status"]).then((v) => { setStatus(v); setStatusError("") }).catch((e) => setStatusError(e.message))
   useEffect(() => {
     let live = true
-    const refresh = () => rpc<MemoryStatus>("memory.status").then((v) => { if (live) { setStatus(v); setStatusError("") } }).catch((e) => live && setStatusError(e.message))
+    const refresh = () => invoke(Events["memory.status"]).then((v) => { if (live) { setStatus(v); setStatusError("") } }).catch((e) => live && setStatusError(e.message))
     refresh()
     const timer = setInterval(refresh, 3000)
     return () => { live = false; clearInterval(timer) }
@@ -35,7 +35,7 @@ export function MemoryModels({ s }: { s: AppSettings }) {
   }
   return (
     <Section title={t("memory.models")} desc={t("memory.modelsDesc")}>
-      <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void action(() => updateSettings({ memoryEmbedding: embedding, memoryReranker: reranker }), t("memory.configSaved")) }}>
+      <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void action(() => invoke(Events["settings.update"], { memoryEmbedding: embedding, memoryReranker: reranker }), t("memory.configSaved")) }}>
         <div className="grid min-w-0 gap-4 lg:grid-cols-2">
           {(["embedding", "reranker"] as const).map((kind) => {
             const cfg = kind === "embedding" ? embedding : reranker
@@ -76,9 +76,9 @@ export function MemoryModels({ s }: { s: AppSettings }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={busy}>{busy && <Spinner />}{t("common.save")}</Button>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => action(() => rpc("memory.test", { embedding, reranker }), t("memory.testPassed"))}>{t("memory.testModels")}</Button>
-          <Button type="button" variant="outline" disabled={busy || !s.memoryEnabled || !s.memoryEmbedding.url || !s.memoryReranker.url} onClick={() => action(() => rpc("memory.rebuild"))}>{t("memory.reindex")}</Button>
-          {!!status?.failed && <Button type="button" variant="outline" disabled={busy} onClick={() => action(() => rpc("memory.retry"))}>{t("memory.retry")}</Button>}
+          <Button type="button" variant="outline" disabled={busy} onClick={() => action(() => invoke(Events["memory.test"], { embedding, reranker }), t("memory.testPassed"))}>{t("memory.testModels")}</Button>
+          <Button type="button" variant="outline" disabled={busy || !s.memoryEnabled || !s.memoryEmbedding.url || !s.memoryReranker.url} onClick={() => action(() => invoke(Events["memory.rebuild"]))}>{t("memory.reindex")}</Button>
+          {!!status?.failed && <Button type="button" variant="outline" disabled={busy} onClick={() => action(() => invoke(Events["memory.retry"]))}>{t("memory.retry")}</Button>}
         </div>
       </form>
       <div role="status" className="grid gap-1 break-words rounded-lg border p-3 text-sm">

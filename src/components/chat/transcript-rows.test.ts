@@ -1,7 +1,7 @@
 // Stopped turns keep their visible output without generating empty reply actions or duplicate markers.
 import { expect, test } from "bun:test"
 import type { AssistantMsg, ChatMessage, TranscriptView } from "@shared/protocol"
-import type { DetailState } from "@/lib/store"
+import type { DetailState } from "@/lib/application/state"
 import { buildItems, isDisplayRow, toRows } from "./transcript-rows"
 
 const views: TranscriptView[] = ["compact", "detailed", "verbose", "answer"]

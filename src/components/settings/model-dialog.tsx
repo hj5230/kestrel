@@ -1,4 +1,5 @@
 // Editing one model: context window, output limit, prices, vision, reasoning efforts, and resetting to the catalog.
+import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
 import { toast } from "sonner"
 import type { ModelConfig } from "@shared/protocol"
@@ -10,9 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
-import { rpc } from "@/lib/api"
 import { formatTokens } from "@/lib/format"
-import { refreshProviders } from "@/lib/store"
 import { t } from "@/lib/i18n"
 
 /**
@@ -64,8 +63,8 @@ export function ModelDialog({ model, onClose }: { model: ModelConfig | null; onC
   const save = async (e: Event) => {
     e.preventDefault()
     try {
-      await rpc("models.upsert", { ...m, efforts: parseEfforts(effortsText), resetAutomatic: automatic })
-      await refreshProviders()
+      await invoke(Events["models.upsert"], { ...m, efforts: parseEfforts(effortsText), resetAutomatic: automatic })
+      await invoke(Events["catalog.refresh"])
       onClose()
     } catch (err: any) {
       toast.error(err.message)
@@ -74,7 +73,7 @@ export function ModelDialog({ model, onClose }: { model: ModelConfig | null; onC
   const fill = async () => {
     setFilling(true)
     try {
-      const d = await rpc<ModelConfig>("models.defaults", { providerId: m.providerId, id: m.id, name: m.name, metadataSource: m.metadataSource })
+      const d = await invoke(Events["models.defaults"], { providerId: m.providerId, id: m.id, name: m.name, metadataSource: m.metadataSource })
       setPreview(d)
     } catch (err: any) {
       toast.error(err.message)

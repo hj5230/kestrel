@@ -3,7 +3,7 @@ import type { ComponentType } from "preact"
 import { BotIcon, BrainIcon, CircleHelpIcon, FileTextIcon, FilePenLineIcon, FilePlusIcon, FolderOpenIcon, FolderSearchIcon, GlobeIcon, HistoryIcon, ListChecksIcon, MessagesSquareIcon, PlugIcon, ScrollTextIcon, SearchIcon, SparklesIcon, SquareIcon, TerminalIcon, WrenchIcon } from "lucide-react"
 import type { Todo, ToolCallBlock, ToolResultMsg } from "@shared/protocol"
 import { shortPath } from "@/lib/format"
-import { appInfo } from "@/lib/store"
+import { appInfo } from "@/lib/application/state"
 import { t, type MessageKey } from "@/lib/i18n"
 
 export type ToolState = "running" | "pending" | "done" | "error" | "denied" | "interrupted"

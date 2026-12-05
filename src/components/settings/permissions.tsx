@@ -1,17 +1,17 @@
 // Settings > Permissions: the default mode, the auto-mode reviewer and its rules, and the command and tool allowlists.
+import { Events, invoke } from "@/lib/application"
 import { RotateCcwIcon } from "lucide-react"
 import type { AppSettings } from "@shared/protocol"
 import { Button } from "@/components/ui/button"
 import { Panel, Section } from "@/components/settings/layout"
 import { permissionModes } from "@/components/chat/pickers"
-import { rpc } from "@/lib/api"
 import { t } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { save, LinesEditor, ModelRow, BlurTextarea } from "./fields"
 
 export function Permissions({ s }: { s: AppSettings }) {
   const restore = async () => {
-    const d = await rpc<{ bashWhitelist: string[] }>("permissions.defaults")
+    const d = await invoke(Events["permissions.defaults"])
     save({ bashWhitelist: d.bashWhitelist })
   }
   return (

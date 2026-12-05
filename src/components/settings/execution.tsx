@@ -1,9 +1,9 @@
 // Settings > Execution: shell timeout, network proxy and web search, and the ffmpeg used to convert images.
+import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
 import type { AppSettings } from "@shared/protocol"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Panel, Row, Section } from "@/components/settings/layout"
-import { rpc } from "@/lib/api"
 import { t } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { save, BlurInput } from "./fields"
@@ -63,7 +63,7 @@ export function Execution({ s }: { s: AppSettings }) {
 export function FfmpegRow({ s }: { s: AppSettings }) {
   const [status, setStatus] = useState<{ path: string | null; configured: boolean; version: string | null } | null>(null)
   useEffect(() => {
-    rpc("media.status").then(setStatus).catch(() => setStatus(null))
+    invoke(Events["media.status"]).then(setStatus).catch(() => setStatus(null))
   }, [s.ffmpegPath])
   const note = !status ? "" : status.path ? t("settings.ffmpegFound", { path: status.path, version: status.version ?? "?" }) : status.configured ? t("settings.ffmpegBad") : t("settings.ffmpegMissing")
   return (

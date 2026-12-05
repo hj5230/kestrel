@@ -1,4 +1,5 @@
 // Desktop: let phones drive this Mac's agent (Settings → Mobile).
+import { Events, invoke } from "@/lib/application"
 import { useEffect, useMemo, useRef, useState } from "preact/hooks"
 import { CopyIcon, DownloadIcon, LogInIcon, PlayIcon, QrCodeIcon, RotateCcwIcon, SmartphoneIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
@@ -19,19 +20,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { HostList, Panel, Row, Section } from "@/components/settings/layout"
-import { rpc } from "@/lib/api"
 import { relativeTime } from "@/lib/format"
 import { t } from "@/lib/i18n"
-import { remoteStatus } from "@/lib/store"
+import { remoteStatus } from "@/lib/application/state"
 import { cn } from "@/lib/utils"
 
-function call(method: string, params: object = {}) {
-  return rpc<RemoteStatus>(method, params)
-    .then((s) => (remoteStatus.value = s))
-    .catch((e) => {
-      toast.error(e.message)
-      return null
-    })
+function report(promise: Promise<RemoteStatus>) {
+  return promise.catch((e) => { toast.error(e.message); return null })
 }
 
 function useCountdown(until: number | undefined) {
@@ -55,7 +50,7 @@ function PairingCode({ status }: { status: RemoteStatus }) {
   if (!offer) {
     return (
       <div>
-        <Button onClick={() => call("remote.pairingStart")} disabled={!status.running}>
+        <Button onClick={() => report(invoke(Events["remote.pairingStart"]))} disabled={!status.running}>
           <QrCodeIcon />
           {t("mobile.showCode")}
         </Button>
@@ -82,7 +77,7 @@ function PairingCode({ status }: { status: RemoteStatus }) {
               <CopyIcon />
               {t("mobile.copyLink")}
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => call("remote.pairingCancel")}>
+            <Button variant="ghost" size="sm" onClick={() => report(invoke(Events["remote.pairingCancel"]))}>
               <XIcon />
               {t("common.cancel")}
             </Button>
@@ -99,8 +94,7 @@ function TailscaleSection({ ts }: { ts: TailscaleStatus }) {
   const connect = async () => {
     setBusy(true)
     try {
-      const r = await rpc<{ authUrl: string | null; status: RemoteStatus }>("remote.tailscaleConnect")
-      remoteStatus.value = r.status
+      const r = await invoke(Events["remote.tailscaleConnect"])
       if (r.authUrl) toast.info(t("tailscale.loginOpened"))
     } catch (e: any) {
       toast.error(e.message)
@@ -110,12 +104,12 @@ function TailscaleSection({ ts }: { ts: TailscaleStatus }) {
   }
   const action =
     ts.state === "not_installed" ? (
-      <Button size="sm" variant="outline" onClick={() => rpc("remote.tailscaleInstall")}>
+      <Button size="sm" variant="outline" onClick={() => invoke(Events["remote.tailscaleInstall"])}>
         <DownloadIcon />
         {t("tailscale.install")}
       </Button>
     ) : ts.state === "not_running" && ts.appInstalled ? (
-      <Button size="sm" variant="outline" onClick={() => call("remote.tailscaleOpen")}>
+      <Button size="sm" variant="outline" onClick={() => report(invoke(Events["remote.tailscaleOpen"]))}>
         <PlayIcon />
         {t("tailscale.open")}
       </Button>
@@ -159,8 +153,8 @@ export function MobileSettings() {
 
   // Poll while the page is open: Tailscale login finishes in the browser, outside Kestrel.
   useEffect(() => {
-    call("remote.status")
-    const poll = () => rpc<RemoteStatus>("remote.status").then((s) => (remoteStatus.value = s), () => {})
+    report(invoke(Events["remote.refresh"]))
+    const poll = () => invoke(Events["remote.refresh"]).catch(() => {})
     const id = setInterval(() => document.visibilityState === "visible" && poll(), 5000)
     return () => clearInterval(id)
   }, [])
@@ -177,7 +171,7 @@ export function MobileSettings() {
   if (!status) return null
   const commitPort = () => {
     const n = Number(port)
-    if (n !== status.port) call("remote.configure", { port: n }).then((s) => !s && setPort(String(status.port)))
+    if (n !== status.port) report(invoke(Events["remote.configure"], { port: n })).then((s) => !s && setPort(String(status.port)))
   }
 
   return (
@@ -185,11 +179,11 @@ export function MobileSettings() {
       <Section title={t("mobile.title")} desc={t("mobile.desc")}>
         <Panel>
           <Row label={t("mobile.enable")} desc={t("mobile.enableDesc")}>
-            <Switch checked={status.enabled} onCheckedChange={(v) => call("remote.configure", { enabled: v })} />
+            <Switch checked={status.enabled} onCheckedChange={(v) => report(invoke(Events["remote.configure"], { enabled: v }))} />
           </Row>
           {status.enabled && (
             <Row label={t("mobile.stayAwake")} desc={t("mobile.stayAwakeDesc")}>
-              <Switch checked={status.stayAwake} onCheckedChange={(v) => call("remote.stayAwake", { on: v })} />
+              <Switch checked={status.stayAwake} onCheckedChange={(v) => report(invoke(Events["remote.stayAwake"], { on: v }))} />
             </Row>
           )}
           <Row label={t("mobile.port")} desc={status.error ? <span className="text-destructive">{status.error}</span> : undefined}>
@@ -238,7 +232,7 @@ export function MobileSettings() {
                 seen: d.online ? t("mobile.online") : relativeTime(d.lastSeenAt),
               })}
             >
-              <Button variant="outline" size="sm" onClick={() => call("remote.revoke", { id: d.id }).then((s) => s && toast.success(t("mobile.removed")))}>
+              <Button variant="outline" size="sm" onClick={() => report(invoke(Events["remote.revoke"], { id: d.id })).then((s) => s && toast.success(t("mobile.removed")))}>
                 {t("common.remove")}
               </Button>
             </Row>
@@ -265,7 +259,7 @@ export function MobileSettings() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => call("remote.resetCertificate")}>
+            <AlertDialogAction variant="destructive" onClick={() => report(invoke(Events["remote.resetCertificate"]))}>
               {t("mobile.resetCert")}
             </AlertDialogAction>
           </AlertDialogFooter>

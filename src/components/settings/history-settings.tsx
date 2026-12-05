@@ -1,4 +1,5 @@
 // Which other apps' conversations are indexed for search, and the state of that index.
+import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
 import { toast } from "sonner"
 import type { AppSettings, HistoryStatus } from "@shared/protocol"
@@ -6,9 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { Spinner } from "@/components/ui/spinner"
 import { Panel, Row, Section } from "./layout"
-import { rpc } from "@/lib/api"
 import { t } from "@/lib/i18n"
-import { updateSettings } from "@/lib/store"
 
 /** Which other apps' conversations the agent may search, and how far their indexing has got. */
 export function HistorySettings({ s }: { s: AppSettings }) {
@@ -17,7 +16,7 @@ export function HistorySettings({ s }: { s: AppSettings }) {
   useEffect(() => {
     let live = true
     const load = () =>
-      rpc<HistoryStatus>("history.status")
+      invoke(Events["history.status"])
         .then((r) => live && setStatus(r))
         .catch(() => {})
     load()
@@ -30,7 +29,7 @@ export function HistorySettings({ s }: { s: AppSettings }) {
 
   const toggle = (id: string, on: boolean) => {
     const next = on ? [...s.historySources, id] : s.historySources.filter((x) => x !== id)
-    updateSettings({ historySources: next }).catch((e) => toast.error(e.message))
+    invoke(Events["settings.update"], { historySources: next }).catch((e) => toast.error(e.message))
   }
 
   return (
@@ -38,7 +37,7 @@ export function HistorySettings({ s }: { s: AppSettings }) {
       title={t("history.title")}
       desc={t("history.desc")}
       action={
-        <Button variant="outline" size="sm" disabled={indexing} onClick={() => rpc("history.rebuild").then(() => setStatus((r) => r && { ...r, indexing: true })).catch((e) => toast.error(e.message))}>
+        <Button variant="outline" size="sm" disabled={indexing} onClick={() => invoke(Events["history.rebuild"]).then(() => setStatus((r) => r && { ...r, indexing: true })).catch((e) => toast.error(e.message))}>
           {indexing && <Spinner />}
           {t("history.reindex")}
         </Button>

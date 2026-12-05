@@ -1,3 +1,4 @@
+import { Events, invoke } from "@/lib/application"
 import { useEffect, useMemo, useState } from "preact/hooks"
 import { BrainIcon, FolderOpenIcon, PlusIcon } from "lucide-react"
 import { toast } from "sonner"
@@ -9,11 +10,10 @@ import { Input } from "@/components/ui/input"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { MemoryModels } from "./memory-models"
 import { Panel, Row, Section } from "./layout"
-import { rpc } from "@/lib/api"
 import { relativeTime } from "@/lib/format"
 import { t, type MessageKey } from "@/lib/i18n"
 import { isMobileApp } from "@/lib/platform"
-import { memoryRev, updateSettings } from "@/lib/store"
+import { memoryRev } from "@/lib/application/state"
 import { MEMORY_DIR, MemoryDialog } from "./memory-dialog"
 export { HistorySettings } from "./history-settings"
 
@@ -26,7 +26,7 @@ export function MemorySettings({ s }: { s: AppSettings }) {
 
   // Reloads on mount and whenever the agent (or another window) changes a note.
   useEffect(() => {
-    rpc<MemorySummary[]>("memory.list")
+    invoke(Events["memory.list"])
       .then(setList)
       .catch((e) => toast.error(e.message))
   }, [memoryRev.value])
@@ -51,13 +51,13 @@ export function MemorySettings({ s }: { s: AppSettings }) {
       <Section title={t("memory.title")} desc={t("memory.desc")}>
         <Panel>
           <Row label={t("memory.enable")} desc={t("memory.enableDesc")}>
-            <Switch checked={s.memoryEnabled} onCheckedChange={(v) => updateSettings({ memoryEnabled: v }).catch((e) => toast.error(e.message))} />
+            <Switch checked={s.memoryEnabled} onCheckedChange={(v) => invoke(Events["settings.update"], { memoryEnabled: v }).catch((e) => toast.error(e.message))} />
           </Row>
           <Row label={t("memory.autoSave")} desc={t("memory.autoSaveDesc")}>
             <Switch
               checked={s.memoryAutoSave}
               disabled={!s.memoryEnabled}
-              onCheckedChange={(v) => updateSettings({ memoryAutoSave: v }).catch((e) => toast.error(e.message))}
+              onCheckedChange={(v) => invoke(Events["settings.update"], { memoryAutoSave: v }).catch((e) => toast.error(e.message))}
             />
           </Row>
         </Panel>
@@ -122,7 +122,7 @@ export function MemorySettings({ s }: { s: AppSettings }) {
         {list && list.length > 0 && grouped.length === 0 && <p className="px-1 text-sm text-muted-foreground">{t("memory.noMatch")}</p>}
         {!isMobileApp && list && list.length > 0 && (
           <div>
-            <Button variant="outline" size="sm" onClick={() => rpc("app.open", { path: MEMORY_DIR })}>
+            <Button variant="outline" size="sm" onClick={() => invoke(Events["app.open"], { path: MEMORY_DIR })}>
               <FolderOpenIcon />
               {t("memory.openFolder")}
             </Button>

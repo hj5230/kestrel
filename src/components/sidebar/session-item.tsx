@@ -1,15 +1,14 @@
 // One row of the session list: its title (faded, not cut, when long), the status dot where the menu button
+import { Events, invoke } from "@/lib/application"
 // sits, the row menu, and for forks the branch line under their source.
 import { useEffect, useRef, useState } from "preact/hooks"
 import { ArchiveIcon, ChevronDownIcon, CircleAlertIcon, DownloadIcon, FolderOpenIcon, GitMergeIcon, MoreHorizontalIcon, PencilIcon, PinIcon, PinOffIcon, SplitIcon, Trash2Icon } from "lucide-react"
 import type { SessionInfo } from "@shared/protocol"
 import { SidebarMenuAction, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { rpc } from "@/lib/api"
 import { relativeTime, shortPath } from "@/lib/format"
-import { appInfo, route, unseen } from "@/lib/store"
+import { appInfo, route, unseen } from "@/lib/application/state"
 import { isMobileApp } from "@/lib/platform"
-import { downloadText } from "@/lib/download"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
@@ -91,7 +90,7 @@ export function SessionItem({
     <SidebarMenuItem className={branch && branchLine[branch]}>
       <SidebarMenuButton
         isActive={active}
-        onClick={() => (route.value = { name: "chat", sessionId: s.id })}
+        onClick={() => (invoke(Events["navigation.go"], { name: "chat", sessionId: s.id }))}
         className={rowClass}
         aria-expanded={onToggleFold ? !folded : undefined}
         title={`${title}\n${shortPath(s.cwd, appInfo.value?.home)}\n${relativeTime(s.updatedAt)}`}
@@ -131,21 +130,21 @@ export function SessionItem({
             <PencilIcon />
             {t("common.rename")}
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => rpc("sessions.update", { id: s.id, patch: { pinned: !s.pinned } })}>
+          <DropdownMenuItem onSelect={() => invoke(Events["sessions.update"], { id: s.id, patch: { pinned: !s.pinned } })}>
             {s.pinned ? <PinOffIcon /> : <PinIcon />}
             {s.pinned ? t("sidebar.unpin") : t("sidebar.pin")}
           </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={async () => {
-              const md = await rpc<string>("sessions.export", { id: s.id })
-              downloadText(`${s.title || "session"}.md`, md)
+              const md = await invoke(Events["sessions.export"], { id: s.id })
+              invoke(Events["exports.downloadText"], { filename: `${s.title || "session"}.md`, content: md })
             }}
           >
             <DownloadIcon />
             {t("sidebar.exportMd")}
           </DropdownMenuItem>
           {!isMobileApp && (
-            <DropdownMenuItem onSelect={() => rpc("app.open", { path: s.cwd })}>
+            <DropdownMenuItem onSelect={() => invoke(Events["app.open"], { path: s.cwd })}>
               <FolderOpenIcon />
               {t("sidebar.openFolder")}
             </DropdownMenuItem>
@@ -158,7 +157,7 @@ export function SessionItem({
             </DropdownMenuItem>
           )}
           {s.forkOf && (
-            <DropdownMenuItem onSelect={() => rpc("sessions.detach", { id: s.id }).then(() => toast.success(t("sidebar.detached")), (e) => toast.error(e.message))}>
+            <DropdownMenuItem onSelect={() => invoke(Events["sessions.detach"], { id: s.id }).then(() => toast.success(t("sidebar.detached")), (e) => toast.error(e.message))}>
               <SplitIcon />
               {t("sidebar.detach")}
             </DropdownMenuItem>
@@ -169,8 +168,8 @@ export function SessionItem({
           </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={async () => {
-              await rpc("sessions.update", { id: s.id, patch: { archived: true } })
-              if (route.value.name === "chat" && route.value.sessionId === s.id) route.value = { name: "home" }
+              await invoke(Events["sessions.update"], { id: s.id, patch: { archived: true } })
+              if (route.value.name === "chat" && route.value.sessionId === s.id) invoke(Events["navigation.go"], { name: "home" })
               toast.success(t("sidebar.archivedToast"))
             }}
           >

@@ -1,10 +1,11 @@
 // Pictures and files waiting to be sent with the next message. Pictures are prepared (resized, converted) as
+import { Events, invoke } from "@/lib/application"
 // they are added; models that can't read images refuse them here rather than at send time.
 import { useState } from "preact/hooks"
 import { toast } from "sonner"
 import { FILE_ATTACHMENT_MAX_BYTES } from "@shared/protocol"
 import type { StagedFile } from "@/lib/api"
-import { isImageName, prepareImage } from "@/lib/images"
+import { isImageName } from "@/lib/images"
 import { t } from "@/lib/i18n"
 
 export interface Attachment {
@@ -33,7 +34,7 @@ export function useAttachments(vision: boolean) {
     // Each picture is resized or converted on its own, so one unreadable file doesn't drop the rest.
     await Promise.all(
       picked.map((f) =>
-        prepareImage(f)
+        invoke(Events["media.prepareImage"], f)
           .then((img) => setImages((cur) => [...cur, img].slice(0, MAX)))
           .catch((e: any) => toast.error(`${f.name || t("common.image")}: ${e?.message ?? String(e)}`))
           .finally(() => setConverting((n) => n - 1)),

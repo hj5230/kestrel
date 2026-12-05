@@ -1,10 +1,11 @@
 // Everything under the transcript: approvals waiting for the user, queued messages, the edit banner and the composer.
+import { Events, invoke } from "@/lib/application"
 import { ArrowDownIcon, PencilIcon, XIcon } from "lucide-react"
 import type { PermissionMode, ThinkingLevel } from "@shared/protocol"
 import { Button } from "@/components/ui/button"
-import { rpc, type StagedFile } from "@/lib/api"
+import { type StagedFile } from "@/lib/api"
 import { shortPath } from "@/lib/format"
-import { appInfo, draftKeyForHost, type DetailState } from "@/lib/store"
+import { appInfo, draftKeyForHost, type DetailState } from "@/lib/application/state"
 import { t } from "@/lib/i18n"
 import { toast } from "sonner"
 import type { EditInput } from "../composer/edit-input"
@@ -48,7 +49,7 @@ export function ChatDock({
       initial={initial}
       key={initial?.nonce ?? "draft"}
       onSubmit={onSend}
-      onAbort={() => rpc("chat.abort", { sessionId: s.id })}
+      onAbort={() => invoke(Events["chat.abort"], { sessionId: s.id })}
       onBuiltin={initial ? undefined : actions.builtin}
       folder={s.messageCount === 0 ? { value: shortPath(s.cwd, appInfo.value?.home), onChange: (cwd) => actions.update({ cwd }) } : undefined}
       toolbarStart={<PermissionPicker value={s.permissionMode} onChange={(v: PermissionMode) => actions.update({ permissionMode: v })} />}
@@ -83,7 +84,7 @@ export function ChatDock({
                 <span className="shrink-0 text-muted-foreground">{q.paused ? t("chat.queuePaused") : q.mode === "steer" ? t("chat.queuedSteer") : t("chat.queuedFollow")}</span>
                 <span className="min-w-0 flex-1 truncate">{q.text}</span>
                 {q.paused && !running && (
-                  <Button variant="ghost" size="xs" onClick={() => rpc("chat.sendQueued", { sessionId: s.id, id: q.id }).catch(e => toast.error(e.message))}>
+                  <Button variant="ghost" size="xs" onClick={() => invoke(Events["chat.sendQueued"], { sessionId: s.id, id: q.id }).catch(e => toast.error(e.message))}>
                     {t("composer.send")}
                   </Button>
                 )}
@@ -91,7 +92,7 @@ export function ChatDock({
                   type="button"
                   aria-label={t("common.remove")}
                   className="text-muted-foreground hover:text-foreground pointer-coarse:-m-2 pointer-coarse:p-2"
-                  onClick={() => rpc("chat.cancelQueued", { sessionId: s.id, id: q.id })}
+                  onClick={() => invoke(Events["chat.cancelQueued"], { sessionId: s.id, id: q.id })}
                 >
                   <XIcon className="size-3.5" />
                 </button>

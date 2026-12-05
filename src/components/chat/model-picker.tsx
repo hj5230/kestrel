@@ -1,4 +1,5 @@
 // Choosing the model and its reasoning effort: the searchable model list, and the toolbar control that shows both.
+import { Events, invoke } from "@/lib/application"
 import { useState } from "preact/hooks"
 import { BrainIcon, CheckIcon, ChevronDownIcon, Settings2Icon } from "lucide-react"
 import { PREFERRED_EFFORTS, resolveThinking } from "@shared/effort"
@@ -7,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { formatTokens } from "@/lib/format"
-import { enabledModels, findModel, providers, route } from "@/lib/store"
+import { enabledModels, findModel, providers } from "@/lib/application/state"
 import { cn } from "@/lib/utils"
 import { t, type MessageKey } from "@/lib/i18n"
 import { Panel, blurOnScroll } from "./pickers"
@@ -90,7 +91,7 @@ export function ModelPicker({
         modelId={modelId}
         onChange={(p, m) => {
           setOpen(false)
-          if (!p) route.value = { name: "settings", tab: "models" }
+          if (!p) invoke(Events["navigation.go"], { name: "settings", tab: "models" })
           else onChange(p, m)
         }}
       />
@@ -141,7 +142,7 @@ export function ModelControl({
         modelId={modelId}
         onChange={(p, m) => {
           setOpen(false)
-          if (!p) route.value = { name: "settings", tab: "models" }
+          if (!p) invoke(Events["navigation.go"], { name: "settings", tab: "models" })
           else onChange(p, m)
         }}
       />

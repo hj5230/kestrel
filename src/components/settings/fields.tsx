@@ -1,4 +1,5 @@
 // Inputs the settings tabs share: fields that save on blur, a one-entry-per-line list, a model row, and save().
+import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
 import { toast } from "sonner"
 import type { AppSettings } from "@shared/protocol"
@@ -6,10 +7,10 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Row } from "@/components/settings/layout"
-import { enabledModels, providerName, updateSettings } from "@/lib/store"
+import { enabledModels, providerName } from "@/lib/application/state"
 
 export function save(patch: Partial<AppSettings>) {
-  updateSettings(patch).catch((e) => toast.error(e.message))
+  invoke(Events["settings.update"], patch).catch((e) => toast.error(e.message))
 }
 
 export function BlurInput({ value, onCommit, className, ...rest }: { value: string; onCommit: (v: string) => void; className?: string; [k: string]: any }) {

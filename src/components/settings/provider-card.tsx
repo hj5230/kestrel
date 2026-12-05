@@ -1,4 +1,5 @@
 // One provider in Settings > Models: its header (kind, URL, on/off, menu) and its models, each with test, edit,
+import { Events, invoke } from "@/lib/application"
 // remove and an on/off switch. Hover reveals a model's actions with a mouse; touch gets one "…" menu.
 import { BrainIcon, CloudDownloadIcon, ImageIcon, MoreHorizontalIcon, PencilIcon, PlayIcon, Trash2Icon } from "lucide-react"
 import type { ModelConfig, ProviderConfig } from "@shared/protocol"
@@ -7,9 +8,8 @@ import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import { Spinner } from "@/components/ui/spinner"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { rpc } from "@/lib/api"
 import { formatTokens } from "@/lib/format"
-import { models, refreshProviders } from "@/lib/store"
+import { models } from "@/lib/application/state"
 import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
 import type { Presets } from "./provider-dialog"
@@ -41,8 +41,8 @@ function ModelRow({ m, testing, onTest, onEdit }: { m: ModelConfig; testing: str
           size="icon-sm"
           title={t("common.remove")}
           onClick={async () => {
-            await rpc("models.delete", { providerId: m.providerId, id: m.id })
-            refreshProviders()
+            await invoke(Events["models.delete"], { providerId: m.providerId, id: m.id })
+            invoke(Events["catalog.refresh"])
           }}
         >
           <Trash2Icon />
@@ -70,8 +70,8 @@ function ModelRow({ m, testing, onTest, onEdit }: { m: ModelConfig; testing: str
             <DropdownMenuItem
               variant="destructive"
               onSelect={async () => {
-                await rpc("models.delete", { providerId: m.providerId, id: m.id })
-                refreshProviders()
+                await invoke(Events["models.delete"], { providerId: m.providerId, id: m.id })
+                invoke(Events["catalog.refresh"])
               }}
             >
               <Trash2Icon />
@@ -83,8 +83,8 @@ function ModelRow({ m, testing, onTest, onEdit }: { m: ModelConfig; testing: str
       <Switch
         checked={m.enabled}
         onCheckedChange={async (v) => {
-          await rpc("models.upsert", { ...m, enabled: v })
-          refreshProviders()
+          await invoke(Events["models.upsert"], { ...m, enabled: v })
+          invoke(Events["catalog.refresh"])
         }}
       />
     </div>
@@ -130,8 +130,8 @@ export function ProviderCard({
         <Switch
           checked={p.enabled}
           onCheckedChange={async (v) => {
-            await rpc("providers.upsert", { ...p, enabled: v })
-            refreshProviders()
+            await invoke(Events["providers.upsert"], { ...p, enabled: v })
+            invoke(Events["catalog.refresh"])
           }}
         />
         <DropdownMenu>
@@ -153,8 +153,8 @@ export function ProviderCard({
             <DropdownMenuItem
               variant="destructive"
               onSelect={async () => {
-                await rpc("providers.delete", { id: p.id })
-                refreshProviders()
+                await invoke(Events["providers.delete"], { id: p.id })
+                invoke(Events["catalog.refresh"])
               }}
             >
               <Trash2Icon />

@@ -1,4 +1,5 @@
 // Settings > Models: the configured providers with their models, and the dialogs to add or change them.
+import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
 import { PlusIcon, ServerIcon } from "lucide-react"
 import { toast } from "sonner"
@@ -6,8 +7,7 @@ import type { ModelConfig, ProviderConfig } from "@shared/protocol"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Section } from "./layout"
-import { rpc } from "@/lib/api"
-import { providers } from "@/lib/store"
+import { providers } from "@/lib/application/state"
 import { t } from "@/lib/i18n"
 import { FetchModelsDialog } from "./fetch-models-dialog"
 import { ModelDialog } from "./model-dialog"
@@ -23,14 +23,14 @@ export function ModelsSettings() {
   const [testing, setTesting] = useState<string | null>(null)
 
   useEffect(() => {
-    rpc<Presets>("providers.presets").then(setPresets)
+    invoke(Events["providers.presets"]).then(setPresets)
   }, [])
 
   const test = async (m: ModelConfig) => {
     const key = `${m.providerId}/${m.id}`
     setTesting(key)
     try {
-      const r = await rpc<{ text: string; ms: number }>("providers.test", { providerId: m.providerId, modelId: m.id })
+      const r = await invoke(Events["providers.test"], { providerId: m.providerId, modelId: m.id })
       toast.success(t("models.ok", { name: m.name }), { description: t("models.okDesc", { text: r.text.trim().slice(0, 40), s: (r.ms / 1000).toFixed(1) }) })
     } catch (e: any) {
       toast.error(t("models.failed", { name: m.name }), { description: e.message })

@@ -1,12 +1,12 @@
 // The header's two menus: the session's "…" menu and the working-folder menu.
+import { Events, invoke } from "@/lib/application"
 import { toast } from "sonner"
 import { ArchiveIcon, ClipboardCopyIcon, EyeIcon, FolderInputIcon, FolderOpenIcon, GitBranchIcon, GitMergeIcon, PencilIcon, SplitIcon, ShrinkIcon, Trash2Icon } from "lucide-react"
 import type { SessionInfo, TranscriptView } from "@shared/protocol"
 import type { MenuNode } from "@/components/action-menu"
-import { rpc } from "@/lib/api"
 import { shortPath } from "@/lib/format"
 import { isMobileApp } from "@/lib/platform"
-import { appInfo, sessions, settings, updateSettings } from "@/lib/store"
+import { appInfo, sessions, settings } from "@/lib/application/state"
 import { t, type MessageKey } from "@/lib/i18n"
 import { CwdBrowser } from "../pickers"
 import { VIEWS } from "../view-picker"
@@ -28,15 +28,15 @@ export function sessionMenu(
       icon: EyeIcon,
       value: settings.value?.transcriptView ?? "compact",
       options: VIEWS.map((v) => ({ value: v.value, label: t(`view.${v.value}` as MessageKey), desc: t(`view.${v.value}.desc` as MessageKey) })),
-      onChange: (v) => updateSettings({ transcriptView: v as TranscriptView }).catch((e) => toast.error(e.message)),
+      onChange: (v) => invoke(Events["settings.update"], { transcriptView: v as TranscriptView }).catch((e) => toast.error(e.message)),
     },
     {
       kind: "sub",
       label: t("chat.copyTranscript"),
       icon: ClipboardCopyIcon,
       children: [
-        { kind: "item", label: t("chat.copyMarkdown"), onSelect: () => rpc<string>("sessions.export", { id: s.id }).then(copy, (e) => toast.error(e.message)) },
-        { kind: "item", label: t("chat.copyJsonl"), onSelect: () => rpc<string>("sessions.jsonl", { id: s.id }).then(copy, (e) => toast.error(e.message)) },
+        { kind: "item", label: t("chat.copyMarkdown"), onSelect: () => invoke(Events["sessions.export"], { id: s.id }).then(copy, (e) => toast.error(e.message)) },
+        { kind: "item", label: t("chat.copyJsonl"), onSelect: () => invoke(Events["sessions.jsonl"], { id: s.id }).then(copy, (e) => toast.error(e.message)) },
         // Kestrel keeps sessions as rows in its SQLite database, not one transcript file per session like
         // Claude Code's JSONL, so there is no path to copy. Kept visible and disabled until sessions are files.
         { kind: "item", label: t("chat.copySessionPath"), onSelect: () => {}, disabled: true },
@@ -65,7 +65,7 @@ export function folderMenu(s: SessionInfo, actions: SessionActions): MenuNode[] 
       render: (close) => <CwdBrowser value={shortPath(s.cwd, home)} onChange={(cwd) => actions.update({ cwd })} onDone={close} />,
     },
     // The folder lives on the Mac; a phone has no Finder to show it in.
-    ...(isMobileApp ? [] : [{ kind: "item" as const, label: t("chat.openInFinder"), icon: FolderOpenIcon, onSelect: () => rpc("app.open", { path: s.cwd }) }]),
+    ...(isMobileApp ? [] : [{ kind: "item" as const, label: t("chat.openInFinder"), icon: FolderOpenIcon, onSelect: () => invoke(Events["app.open"], { path: s.cwd }) }]),
     {
       kind: "sub",
       label: t("chat.copyPath"),
