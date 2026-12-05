@@ -6,8 +6,7 @@ import { sortEfforts } from "../../shared/effort";
 import { locksFor, lookupFacts } from "../catalog";
 import { fetchRemoteModels, modelDefaults, PROVIDER_PRESETS } from "../providers";
 import { newId } from "../sessions";
-import { generateText } from "ai";
-import { languageModel } from "../providers";
+import { complete } from "../model/inference";
 import type { Handler } from "./types";
 
 export const modelHandlers: Record<string, Handler> = {
@@ -26,7 +25,7 @@ export const modelHandlers: Record<string, Handler> = {
   },
   "providers.test": async ({ providerId, modelId }) => {
     const started = Date.now();
-    const r = await generateText({ model: languageModel(providerId, modelId), prompt: "Reply with exactly: ok", maxRetries: 0, abortSignal: AbortSignal.timeout(60000) });
+    const r = await complete("probe", { providerId, modelId }, "Reply with exactly: ok");
     return { ok: true, text: r.text.slice(0, 200), ms: Date.now() - started };
   },
   "models.list": ({ providerId } = {}) => store.listModels(providerId),

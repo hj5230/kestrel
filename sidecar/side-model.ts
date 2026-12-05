@@ -46,13 +46,18 @@ export function sideModel(setting: string | undefined, session: { providerId: st
 
 export const costOf = (u: Usage, m: ModelConfig) => (u.input * m.cost.input + u.output * m.cost.output + u.cacheRead * m.cost.cacheRead + u.cacheWrite * m.cost.cacheWrite) / 1e6;
 
-/** Books a side call against the session (so it shows in its cost) and in the usage statistics. */
-export function recordSideUsage(sessionId: string, purpose: "title" | "compaction" | "review" | "memory", model: { providerId: string; modelId: string }, usage: Usage) {
+type Purpose = "chat" | "subagent" | "title" | "compaction" | "merge" | "review" | "memory";
+type ModelRef = { providerId: string; modelId: string };
+
+/** Charge one model request to its session. Only conversational usage (and compaction) changes context size. */
+export function bookUsage(sessionId: string, purpose: Purpose, ref: ModelRef, usage: Usage & { cost: number }, contextTokens: number | null = null) {
+  store.recordUsage({ sessionId, providerId: ref.providerId, modelId: ref.modelId, ...usage, purpose });
+  store.addSessionUsage(sessionId, usage, contextTokens);
+}
+
+export function recordSideUsage(sessionId: string, purpose: Exclude<Purpose, "chat" | "subagent">, ref: ModelRef, usage: Usage) {
   if (!usage.input && !usage.output && !usage.cacheRead && !usage.cacheWrite) return;
   let cost = 0;
-  try {
-    cost = costOf(usage, resolveModel(model.providerId, model.modelId));
-  } catch {}
-  store.recordUsage({ sessionId, providerId: model.providerId, modelId: model.modelId, ...usage, cost, purpose });
-  store.addSessionUsage(sessionId, { ...usage, cost }, null);
+  try { cost = costOf(usage, resolveModel(ref.providerId, ref.modelId)); } catch {}
+  bookUsage(sessionId, purpose, ref, { ...usage, cost });
 }

@@ -6,10 +6,11 @@
 import type { AgentMessage } from "@mariozechner/pi-agent-core";
 import type { ChatMessage, SessionInfo } from "../shared/protocol";
 import { getRunner, peekRunner } from "./agent/runner";
-import { MERGE_PROMPT, summarize } from "./agent/compaction";
+import { summarize } from "./agent/compaction";
 import * as store from "./db";
 import { st } from "./i18n";
-import { costOf, sideModel } from "./side-model";
+import { bookUsage, costOf } from "./side-model";
+import { selectTaskModel } from "./model/inference";
 
 export async function prepareMerge(sourceId: string, targetId: string, instructions?: string): Promise<ChatMessage> {
   if (sourceId === targetId) throw new Error(st("mergeSelf"));
@@ -28,7 +29,7 @@ export async function prepareMerge(sourceId: string, targetId: string, instructi
   if (!messages.some((m: any) => m.role === "user" || m.role === "assistant")) throw new Error(st("nothingToMerge"));
 
   const settings = store.getSettings();
-  const side = sideModel(settings.compactModel, dst);
+  const side = selectTaskModel("merge", dst, settings);
   const { summary, usage } = await summarize({
     providerId: side.providerId,
     modelId: side.modelId,
@@ -36,12 +37,12 @@ export async function prepareMerge(sourceId: string, targetId: string, instructi
     previousSummary: compaction?.summary ?? null,
     messages,
     instructions,
-    system: MERGE_PROMPT,
+    purpose: "merge",
   });
   if (!summary) throw new Error(st("emptySummary"));
   const cost = costOf(usage, side.config);
-  store.recordUsage({ sessionId: targetId, providerId: side.providerId, modelId: side.modelId, ...usage, cost, purpose: "merge" });
-  store.addSessionUsage(targetId, { ...usage, cost }, null);
+
+  bookUsage(targetId, "merge", side, { ...usage, cost });
 
   const title = src.title || st("untitled");
   const count = stored.filter((m) => m.seq >= from && (m.message.role === "user" || m.message.role === "assistant")).length;

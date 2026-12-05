@@ -1,11 +1,10 @@
 // The agent's events turned into the app's: streamed text, stored messages, usage, tool progress and the title.
-import { generateText } from "ai";
+import { complete, selectTaskModel } from "../model/inference";
 import type { ChatMessage, SessionInfo } from "../../shared/protocol";
 import * as store from "../db";
 import { emit } from "../hub";
 import { st } from "../i18n";
-import { languageModel } from "../providers";
-import { recordSideUsage, sideModel, usageOf } from "../side-model";
+import { bookUsage, recordSideUsage, usageOf } from "../side-model";
 import { clampTitle } from "../titles";
 import { memoryConfigured } from "../memory-config";
 import { memoryEpoch } from "../memory";
@@ -62,8 +61,7 @@ export function onEvent(runner: SessionRunner, e: any) {
         log.debug("assistant message", { sessionId: runner.id, model: msg.model, stop: (msg as any).stopReason, input: u.input, output: u.output, cacheRead: u.cacheRead });
         if ((msg as any).stopReason === "error") log.warn("assistant message ended in error", { sessionId: runner.id, model: msg.model, error: (msg as any).errorMessage });
         if (u.input || u.output || u.cacheRead || u.cacheWrite) {
-          store.recordUsage({ sessionId: runner.id, providerId: s.providerId, modelId: msg.model, ...u, purpose: s.kind === "subagent" ? "subagent" : "chat" });
-          store.addSessionUsage(runner.id, u, ctxTokens > 0 ? ctxTokens : null);
+          bookUsage(runner.id, s.kind === "subagent" ? "subagent" : "chat", { providerId: s.providerId, modelId: msg.model }, u, ctxTokens || null);
           if (runner.parent) {
             store.addSessionUsage(runner.parent.id, u, null);
             runner.parent.emitSession();
@@ -118,24 +116,19 @@ export function maybeTitle(runner: SessionRunner, s: SessionInfo) {
     (typeof firstUser.content === "string" ? firstUser.content : firstUser.content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n"));
   const fallback = clampTitle(text, st("untitled")) || st("untitled");
   runner.titlePending = true;
-  let side: ReturnType<typeof sideModel>;
+  let side: ReturnType<typeof selectTaskModel>;
   try {
-    side = sideModel(store.getSettings().titleModel, s);
+    side = selectTaskModel("title", s, store.getSettings());
   } catch {
     runner.titlePending = false;
     return;
   }
-  generateText({
-    model: languageModel(side.providerId, side.modelId),
-    system:
+  complete("title", side, text.slice(0, 3000),
       "Write a very short title for the conversation that starts with the user's message below. Use the user's language. " +
       "Hard limit: 12 Chinese characters, or 4 English words (about 24 characters); shorter is better. " +
       "Name the topic as a noun phrase, not a sentence: no 'Help me…', no quotes, no punctuation at the end. " +
-      "Examples: 重构解析器 / 修复登录超时 / Parser refactor / Login timeout fix. Output only the title.",
-    prompt: text.slice(0, 3000),
-    maxRetries: 1,
-    abortSignal: AbortSignal.timeout(30000),
-  })
+      "Examples: 重构解析器 / 修复登录超时 / Parser refactor / Login timeout fix. Output only the title."
+  )
     .then((r) => {
       recordSideUsage(runner.id, "title", side, usageOf(r.usage));
       return clampTitle(r.text, fallback);

@@ -1,7 +1,7 @@
 // pi-ai's messages in the AI SDK's shape, with provider metadata (signatures) carried through, and usage helpers.
 import { type ModelMessage } from "ai";
 import { type AssistantMessage, type Context, type Message, type Model, type ToolCall, type Usage } from "@mariozechner/pi-ai";
-import { estimateMessageTokens, estimateTextTokens } from "../agent/compaction";
+import { estimateMessageTokens, estimateTextTokens } from "../model/tokens";
 
 export const emptyUsage = (): Usage => ({
   input: 0,

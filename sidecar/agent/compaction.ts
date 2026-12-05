@@ -1,36 +1,8 @@
 import type { AgentMessage } from "@mariozechner/pi-agent-core";
-import { generateText } from "ai";
-import { languageModel } from "../providers";
+import { complete } from "../model/inference";
 import { usageOf } from "../side-model";
 
-export function estimateTextTokens(s: string): number {
-  let ascii = 0;
-  let other = 0;
-  for (let i = 0; i < s.length; i++) {
-    if (s.charCodeAt(i) < 128) ascii++;
-    else other++;
-  }
-  return Math.ceil(ascii / 4 + other * 0.9);
-}
-
-export function estimateMessageTokens(m: AgentMessage): number {
-  const msg = m as any;
-  if (msg.role === "user") {
-    if (typeof msg.content === "string") return estimateTextTokens(msg.content) + 4;
-    return msg.content.reduce((n: number, c: any) => n + (c.type === "text" ? estimateTextTokens(c.text) : 1200), 4);
-  }
-  if (msg.role === "assistant") {
-    return msg.content.reduce(
-      (n: number, c: any) =>
-        n + (c.type === "text" ? estimateTextTokens(c.text) : c.type === "thinking" ? estimateTextTokens(c.thinking) : estimateTextTokens(JSON.stringify(c.arguments ?? {})) + 10),
-      4,
-    );
-  }
-  if (msg.role === "toolResult") {
-    return msg.content.reduce((n: number, c: any) => n + (c.type === "text" ? estimateTextTokens(c.text) : 1200), 6);
-  }
-  return 0;
-}
+import { estimateMessageTokens, estimateTextTokens } from "../model/tokens";
 
 export function estimateContextTokens(messages: AgentMessage[], summary: string | null, trustUsageAfter = 0, overhead = 0): number {
   let lastUsageIdx = -1;
@@ -129,8 +101,8 @@ export async function summarize(opts: {
   messages: AgentMessage[];
   instructions?: string;
   signal?: AbortSignal;
-  /** Replaces the compaction prompt, e.g. to describe a branch being merged back. */
-  system?: string;
+  /** The two summary tasks share serialization and differ only in intent. */
+  purpose?: "compaction" | "merge";
 }): Promise<{ summary: string; usage: { input: number; output: number; cacheRead: number; cacheWrite: number } }> {
   const maxChars = Math.max(20000, Math.floor(opts.contextWindow * 2.2));
   const transcript = serialize(opts.messages, maxChars);
@@ -140,13 +112,8 @@ export async function summarize(opts: {
     opts.instructions ? `\nAdditional focus requested by the user: ${opts.instructions}` : "",
     opts.previousSummary ? "\nMerge the previous summary with the new conversation into a single updated summary." : "",
   ].join("\n");
-  const res = await generateText({
-    model: languageModel(opts.providerId, opts.modelId),
-    system: opts.system ?? SUMMARY_PROMPT,
-    prompt,
-    abortSignal: opts.signal,
-    maxRetries: 2,
-  });
+  const purpose = opts.purpose ?? "compaction";
+  const res = await complete(purpose, opts, prompt, purpose === "merge" ? MERGE_PROMPT : SUMMARY_PROMPT, opts.signal);
   return { summary: res.text.trim(), usage: usageOf(res.usage) };
 }
 

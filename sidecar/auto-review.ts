@@ -9,9 +9,9 @@
 //    flags the call, a short chain of thought to clear false alarms. Most calls never get past stage 1.
 //  - It fails closed: when the model cannot be reached, the caller asks a person.
 import type { AgentMessage } from "@mariozechner/pi-agent-core";
-import { generateText, type LanguageModel } from "ai";
+import type { LanguageModel } from "ai";
+import { complete, resolveInferenceModel } from "./model/inference";
 import type { AppSettings } from "../shared/protocol";
-import { languageModel } from "./providers";
 import { parseModelSetting, usageOf, type Usage } from "./side-model";
 import type { KestrelTool } from "./tools/types";
 import { logger } from "./log";
@@ -162,21 +162,20 @@ export interface ReviewOptions {
 export async function reviewAction(opts: ReviewOptions): Promise<ReviewResult> {
   const picked = parseModelSetting(opts.settings.autoModel);
   if (!picked) throw new Error("no auto-review model");
-  return reviewWith(languageModel(picked.providerId, picked.modelId), opts);
+  return reviewWith(resolveInferenceModel(picked), opts);
 }
 
 export async function reviewWith(model: LanguageModel, opts: ReviewOptions): Promise<ReviewResult> {
   const system = systemPrompt(opts.settings);
   const input = `<transcript>\n${opts.transcript || "(empty)"}\n</transcript>\n\n<action>\n${opts.action}\n</action>\n\n`;
-  const within = (ms: number) => (opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms));
 
-  const first = await generateText({ model, system, prompt: input + STAGE1, temperature: 0, maxOutputTokens: 64, maxRetries: 1, abortSignal: within(25000) });
+  const first = await complete("reviewQuick", { model }, input + STAGE1, system, opts.signal);
   opts.onUsage?.(usageOf(first.usage));
   if (/^\W*ALLOW\b/i.test(first.text.trim())) return { block: false, reason: "", stage: 1 };
   logger("review").debug("first look flagged the action, looking again");
 
   // Flagged (or unreadable): look again with room to think.
-  const second = await generateText({ model, system, prompt: input + STAGE2, temperature: 0, maxOutputTokens: 1200, maxRetries: 1, abortSignal: within(60000) });
+  const second = await complete("reviewDetailed", { model }, input + STAGE2, system, opts.signal);
   opts.onUsage?.(usageOf(second.usage));
   const verdicts = [...second.text.matchAll(/VERDICT:\s*\**\s*(ALLOW|BLOCK)/gi)];
   if (!verdicts.length) {

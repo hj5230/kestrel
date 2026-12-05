@@ -1,4 +1,6 @@
-import { jsonSchema, streamText, type LanguageModel, type ToolSet } from "ai";
+// Translate SDK stream events into the agent loop protocol.
+import { streamConversation } from "../model/inference";
+import { jsonSchema, type LanguageModel, type ToolSet } from "ai";
 import { calculateCost, createAssistantMessageEventStream, type AssistantMessage, type Context, type Model, type SimpleStreamOptions, type StopReason, type ToolCall } from "@mariozechner/pi-ai";
 import type { ProviderKind } from "../../shared/protocol";
 import { reasoningRequest } from "./reasoning";
@@ -45,7 +47,7 @@ export function createVercelStreamFn(resolve: ModelResolver) {
         }
         const level = typeof options?.reasoning === "string" ? options.reasoning : undefined;
         const asked = resolved.kind && level ? reasoningRequest(resolved.kind, level) : undefined;
-        const result = streamText({
+        const result = streamConversation({
           model: resolved.model,
           system: context.systemPrompt,
           messages: toModelMessages(context.messages, model, { imagesInToolResults: !TEXT_ONLY_TOOL_RESULTS.has(resolved.kind ?? "openai-compatible") }),

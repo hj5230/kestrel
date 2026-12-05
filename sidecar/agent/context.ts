@@ -5,12 +5,14 @@ import * as store from "../db";
 import { emit } from "../hub";
 import { mcpStatuses } from "../mcp";
 import { st } from "../i18n";
-import { costOf, sideModel } from "../side-model";
+import { bookUsage, costOf } from "../side-model";
+import { selectTaskModel } from "../model/inference";
 import { discoverSkills } from "../skills";
 import { memoryConfigured } from "../memory-config";
 import { memoryConfigKey } from "../memory-retrieval";
 import type { KestrelTool } from "../tools/types";
-import { estimateContextTokens, estimateMessageTokens, estimateTextTokens, findCutIndex, summarize, summaryMessage } from "./compaction";
+import { estimateContextTokens, findCutIndex, summarize, summaryMessage } from "./compaction";
+import { estimateMessageTokens, estimateTextTokens } from "../model/tokens";
 import { buildSystemPrompt, collectInstructions } from "./prompt";
 import type { SessionRunner } from "./session-runner";
 import * as setup from "./setup";
@@ -92,7 +94,7 @@ export async function compact(runner: SessionRunner, opts: { auto: boolean; mess
   }
   const s = runner.info();
   // Summaries can run on a cheaper model chosen in Settings; its window decides how much history it is given.
-  const side = sideModel(settings.compactModel, s);
+  const side = selectTaskModel("compaction", s, settings);
   runner.compacting = true;
   const startedAt = Date.now();
   logger("agent").info("compaction started", { sessionId: runner.id, auto: opts.auto, model: side.modelId, messages: cut - start });
@@ -112,10 +114,10 @@ export async function compact(runner: SessionRunner, opts: { auto: boolean; mess
     const info = store.addCompaction(runner.id, cut, summary, tokensBefore, opts.auto);
     runner.compaction = { cutSeq: cut, summary, at: info.createdAt };
     const cost = costOf(usage, side.config);
-    store.recordUsage({ sessionId: runner.id, providerId: side.providerId, modelId: side.modelId, ...usage, cost, purpose: "compaction" });
+
     const overhead = estimateTextTokens(runner.agent.state.systemPrompt) + estimateTextTokens(JSON.stringify(runner.agent.state.tools.map((t) => [t.name, t.description, t.parameters])));
     const after = overhead + estimateTextTokens(summary) + messages.slice(cut).reduce((n, m) => n + estimateMessageTokens(m), 0);
-    store.addSessionUsage(runner.id, { ...usage, cost }, after);
+    bookUsage(runner.id, "compaction", side, { ...usage, cost }, after);
     emit({ type: "compaction", sessionId: runner.id, compaction: info });
     runner.emitSession();
   } finally {

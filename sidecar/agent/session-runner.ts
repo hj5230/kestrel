@@ -7,7 +7,8 @@ import * as store from "../db";
 import { emit } from "../hub";
 import { createVercelStreamFn } from "../llm/vercel-stream";
 import { st } from "../i18n";
-import { languageModel, toPiModel } from "../providers";
+import { toPiModel } from "../providers";
+import { resolveInferenceModel } from "../model/inference";
 import { expandSlashCommand } from "../skills";
 import { killSessionShells } from "../tools/bash";
 import { MemoryContext } from "../memory-context";
@@ -65,7 +66,7 @@ export class SessionRunner {
     });
     this.agent = new Agent({
       initialState: { systemPrompt: "", model: placeholder, thinkingLevel: info.thinking as any, tools: [], messages },
-      streamFn: createVercelStreamFn((m) => ({ model: languageModel(m.provider, m.id), kind: store.getProvider(m.provider)?.kind })),
+      streamFn: createVercelStreamFn((m) => ({ model: resolveInferenceModel({ providerId: m.provider, modelId: m.id }), kind: store.getProvider(m.provider)?.kind })),
       convertToLlm: (msgs) =>
         msgs.filter((m: any) => m.role === "user" || m.role === "toolResult" || (m.role === "assistant" && m.content?.length)) as Message[],
       transformContext: (msgs, signal) => context.transformContext(this, msgs.filter((msg) => !this.queued.isPaused(msg)), signal),
