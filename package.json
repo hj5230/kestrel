@@ -9,7 +9,7 @@
     "dev:seed": "bun scripts/dev-seed.ts",
     "build": "tsc && vite build",
     "typecheck": "tsc --noEmit && tsc --noEmit -p sidecar",
-    "check": "npm run typecheck && bun scripts/check-size.ts",
+    "check": "npm run typecheck && bun scripts/check-size.ts && bun scripts/check-architecture.ts",
     "test": "bun test sidecar src",
     "sidecar": "bun run sidecar/main.ts --dev",
     "build:sidecar": "bash scripts/build-sidecar.sh",
@@ -73,6 +73,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@babel/parser": "^7.29.9",
     "@preact/preset-vite": "^2.10.6",
     "@tauri-apps/cli": "^2.12.3",
     "@types/bun": "^1.4.3",
