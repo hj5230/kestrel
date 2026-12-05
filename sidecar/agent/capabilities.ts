@@ -1,0 +1,32 @@
+// Configuration is an ordered allowlist: membership controls discovery, never permission to execute.
+// One-shot model tasks do not use this registry or receive any tool, skill or MCP schemas.
+import { mcpTools } from "../mcp";
+import { discoverSkills } from "../skills";
+import { createBashOutputTool, createBashTool, createKillShellTool } from "../tools/bash";
+import { createAskUserTool } from "../tools/ask";
+import { withEmptyArgsHint } from "../tools/empty-args";
+import { createEditTool, createGlobTool, createGrepTool, createLsTool, createReadTool, createWriteTool } from "../tools/fs-tools";
+import { memoryTools } from "../tools/memory";
+import { memoryConfigured } from "../memory-config";
+import { createReadSessionTool, createSearchSessionsTool, createSkillTool, createTaskTool, createTodoTool } from "../tools/meta";
+import type { KestrelTool, ToolContext } from "../tools/types";
+import { createWebFetchTool, createWebSearchTool } from "../tools/web";
+
+type Factory = (ctx: ToolContext) => KestrelTool;
+const builtin: Factory[] = [createReadTool, createWriteTool, createEditTool, createLsTool, createGlobTool,
+  createGrepTool, createBashTool, createBashOutputTool, createKillShellTool, createWebFetchTool,
+  createSearchSessionsTool, createReadSessionTool];
+const profiles = {
+  chat: { builtin: [...builtin, createTodoTool, createTaskTool, createAskUserTool], readOnlyMemory: false },
+  subagent: { builtin, readOnlyMemory: true },
+};
+
+export function toolsFor(role: keyof typeof profiles, ctx: ToolContext): KestrelTool[] {
+  const profile = profiles[role];
+  const settings = ctx.settings();
+  const tools = profile.builtin.map(make => make(ctx));
+  if (settings.tavilyApiKey.trim()) tools.push(createWebSearchTool(ctx));
+  if (discoverSkills(ctx.cwd()).length) tools.push(createSkillTool(ctx));
+  if (settings.memoryEnabled && memoryConfigured(settings)) tools.push(...memoryTools(ctx, { readOnly: profile.readOnlyMemory }));
+  return [...tools, ...mcpTools()].map(withEmptyArgsHint);
+}

@@ -1,21 +1,13 @@
 // What a run starts from: the tools the session gets and the model, thinking level and system prompt it runs with.
 import fs from "node:fs";
+import { toolsFor } from "./capabilities";
+import type { KestrelTool, ToolContext } from "../tools/types";
 import type { Todo } from "../../shared/protocol";
 import * as store from "../db";
-import { mcpStatuses, mcpTools } from "../mcp";
+import { mcpStatuses } from "../mcp";
 import { st } from "../i18n";
 import { resolveThinking } from "../../shared/effort";
 import { resolveModel, toPiModel } from "../providers";
-import { discoverSkills } from "../skills";
-import { createBashOutputTool, createBashTool, createKillShellTool } from "../tools/bash";
-import { createAskUserTool } from "../tools/ask";
-import { withEmptyArgsHint } from "../tools/empty-args";
-import { createEditTool, createGlobTool, createGrepTool, createLsTool, createReadTool, createWriteTool } from "../tools/fs-tools";
-import { memoryTools } from "../tools/memory";
-import { memoryConfigured } from "../memory-config";
-import { createReadSessionTool, createSearchSessionsTool, createSkillTool, createTaskTool, createTodoTool } from "../tools/meta";
-import type { KestrelTool, ToolContext } from "../tools/types";
-import { createWebFetchTool, createWebSearchTool } from "../tools/web";
 import { buildSystemPrompt } from "./prompt";
 import type { SessionRunner } from "./session-runner";
 import * as gate from "./gate";
@@ -35,27 +27,7 @@ export function buildTools(runner: SessionRunner, subagent: boolean): KestrelToo
     runSubagent: (req, signal, onProgress) => subagents.runSubagent(runner, req, signal, onProgress),
     ask: (req, signal) => gate.ask(runner, req, signal),
   };
-  const tools: KestrelTool[] = [
-    createReadTool(ctx),
-    createWriteTool(ctx),
-    createEditTool(ctx),
-    createLsTool(ctx),
-    createGlobTool(ctx),
-    createGrepTool(ctx),
-    createBashTool(ctx),
-    createBashOutputTool(ctx),
-    createKillShellTool(ctx),
-    createWebFetchTool(),
-    createSearchSessionsTool(ctx),
-    createReadSessionTool(),
-  ];
-  // Subagents can't talk to the user; they report back to the agent that launched them.
-  if (!subagent) tools.push(createTodoTool(ctx), createTaskTool(ctx), createAskUserTool(ctx));
-  if (store.getSettings().tavilyApiKey.trim()) tools.push(createWebSearchTool(ctx));
-  if (discoverSkills(runner.info().cwd).length) tools.push(createSkillTool(ctx));
-  if (store.getSettings().memoryEnabled && memoryConfigured(store.getSettings())) tools.push(...memoryTools(ctx, { readOnly: subagent }));
-  tools.push(...mcpTools());
-  return tools.map(withEmptyArgsHint);
+  return toolsFor(subagent ? "subagent" : "chat", ctx);
 }
 
 export function prepare(runner: SessionRunner) {
