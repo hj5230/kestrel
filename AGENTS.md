@@ -32,15 +32,17 @@ Guidance for coding agents (and people) working in this repository. See README.m
 
 ## Architecture rules
 
-- **Three parts, one protocol.** Tauri (Rust) shell, Bun sidecar (agent, tools, SQLite) and the Preact front end. Types shared between the sidecar and the front end live in `shared/protocol.ts`.
+- **Three parts, one protocol.** The Tauri (Rust) shell spawns and supervises the Bun sidecar (agent, tools, SQLite) and owns its lifecycle; the Preact front end never addresses the sidecar directly. On the desktop the shell bridges the window to the sidecar over a private Unix socket (`src-tauri/src/desktop/ipc.rs`); the WebView never sees the socket path or token. The phone keeps its pinned-TLS path. Types shared between the sidecar and the front end live in `shared/protocol.ts`.
 - **The phone is a remote control.** The iOS app runs no agent; it talks to the sidecar on a paired Mac through pinned TLS.
   - Every RPC method is reachable from a paired phone unless it is local-only. `remote.*` methods are local-only (`sidecar/server.ts`).
   - Anything that changes pairing, devices, certificates or the Mac's system settings must be `remote.*`.
 - **Platform seams.** Feature components never check the platform. The differences live in:
   - `src/lib/platform.ts`: `isMobileApp`, `isDesktopApp`, `isTouch`.
-  - `src/lib/api.ts`: transport, HTTP/WS on the desktop and native IPC on the phone.
+  - `src/lib/api.ts`: transport — the shell's private IPC bridge on the desktop, HTTP on the browser dev server, and native IPC on the phone.
   - `src/lib/download.ts`, `src/lib/viewport.ts`, `PageHeader`.
 - **Desktop stays as it is.** Mobile work must not change the desktop UI.
+- **UI actions are registered events.** Components and hooks (`src/App.tsx`, `src/components`, `src/pages`, `src/hooks`) never import `@/lib/api`, `@/lib/store` or Tauri APIs. They dispatch typed events: `invoke(Events["<domain.action>"], params)` from `src/lib/application`, where every operation is declared once (its RPC binding or handler) and `invoke` also publishes lifecycle metadata on the pub/sub bus (`appEvents`, topics in `src/lib/application/topics.ts`). Views read state through the read-only facade `src/lib/application/state.ts`. Add an operation in `src/lib/application/<domain>.ts`, register it in `index.ts`, and call it by its event — `npm run check` rejects bypasses (`scripts/check-architecture.ts`, AST-based, no regex).
+- **Model calls go through one boundary.** The agent loop and the one-shot tasks (titles, compaction, merges, reviews, memory extraction, model probing) all call `sidecar/model/inference.ts`; nothing else may import `generateText`/`streamText` from `ai`. Task policy (timeouts, retries, token caps) is the table there, and task-model selection is `selectTaskModel`. The tool set a run gets is the profile table in `sidecar/agent/capabilities.ts`, keyed by session kind; permissions stay in the gate.
 
 ## UI
 
@@ -55,7 +57,7 @@ Guidance for coding agents (and people) working in this repository. See README.m
 
 ## Verifying
 
-- `npm run check`: the type check for the front end and the sidecar, and the size limits.
+- `npm run check`: the type check for the front end and the sidecar, size limits, and the architecture boundaries in `scripts/check-architecture.ts`.
 - Kestrel Dev, to try changes live without touching the installed app: `npm run dev:app` runs a separate app (identifier `site.hj5230.kestrel.dev`, its own data folder, its own Dock name and grayscale DEV icon (`scripts/build-dev-icon.py`, wrapped by `scripts/dev-runner.sh`), a DEV badge in the sidebar, Vite on 1440 and the sidecar on 47822). Front-end edits apply at once, sidecar edits restart the sidecar, Rust edits rebuild the shell. `npm run dev:seed` copies the installed app's database into it first, with the phone listener off; `--force` refreshes the copy.
 - `npm test` for the sidecar tests (shell parser, permission rules, auto review, and an end-to-end run of auto mode against a scripted model server).
 - For UI changes:

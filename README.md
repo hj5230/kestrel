@@ -5,15 +5,15 @@ A local agent workbench: a Tauri 2 desktop shell, a Bun sidecar that runs the ag
 ## Architecture
 
 ```
-Tauri (Rust)                  sidecar (Bun, single binary kestrel-agent)                 front end (Preact + shadcn)
-  spawns/supervises sidecar ─▶ HTTP RPC + WebSocket events (127.0.0.1:random port+token) ◀── fetch / ws
-  backend_info command         pi-agent-core agent loop
-  dialogs/notifications/window Vercel AI SDK adapter (sidecar/llm/vercel-stream.ts)
+Tauri (Rust)                     sidecar (Bun, single binary kestrel-agent)            front end (Preact + shadcn)
+  spawns/supervises sidecar ─▶ RPC + events over a private Unix socket ◀── registered events
+  and native IPC bridge          pi-agent-core agent loop                                (src/lib/application)
+  (src-tauri/src/desktop/ipc.rs) Vercel AI SDK adapter (sidecar/llm/vercel-stream.ts)
                                tools, permissions, MCP, skills, compaction, subagents
                                SQLite (bun:sqlite, WAL, FTS5 trigram)
 ```
 
-- The agent loop is `@mariozechner/pi-agent-core`. Model calls go through a custom `streamFn` on the Vercel AI SDK v7 (`ai` + `@ai-sdk/*`); pi's model catalogue only fills in context windows and prices.
+- The agent loop is `@mariozechner/pi-agent-core`. Model calls go through one boundary (`sidecar/model/inference.ts`): the loop streams through a custom `streamFn` on the Vercel AI SDK v7, and the one-shot tasks (titles, compaction, merges, auto review, memory extraction, model probing) share it; only that module touches the `ai` package. pi's model catalogue only fills in context windows and prices.
 - Providers: Anthropic, OpenAI, Google, DeepSeek, OpenRouter, Amazon Q, Ollama and any OpenAI-compatible service.
 - Storage: `~/Library/Application Support/site.hj5230.kestrel/kestrel.db` (`kestrel-dev.db` in development); log at `~/Library/Logs/site.hj5230.kestrel/agent.log`.
 - Mobile: the iOS app drives the agent on a paired Mac; see [Mobile](#mobile-ios).
@@ -161,7 +161,7 @@ The phone needs Tailscale too, signed in to the same account. iOS runs one VPN a
 
 Feature components never branch on platform; the differences live in a few places:
 
-- Transport: `src/lib/api.ts` (desktop HTTP/WS ↔ the phone's native channel), with shared reconnect, backoff and reconnect-on-foreground logic.
+- Transport: `src/lib/api.ts` — desktop goes through the shell's IPC bridge, the browser dev server uses HTTP/WS on 127.0.0.1:47821, and the phone keeps its pinned-TLS native channel; shared reconnect, backoff and reconnect-on-foreground logic.
 - Platform capabilities: `src/lib/download.ts` (exports go through the share sheet, no native folder picker) and `src/lib/platform.ts`.
 - Layout: `PageHeader`, safe areas, the touch density layer `src/styles/touch.css` (coarse pointers only), and `src/lib/viewport.ts` (follows the visible area when the keyboard opens).
 
