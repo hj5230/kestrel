@@ -1,18 +1,15 @@
-use serde::Serialize;
+mod ipc;
+
+use ipc::Endpoint;
 use std::sync::Mutex;
 use tauri::{Manager, RunEvent, Runtime};
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 
-#[derive(Clone, Serialize)]
-struct BackendInfo {
-    port: u16,
-    token: String,
-}
-
 #[derive(Default)]
 struct Backend {
-    info: Mutex<Option<BackendInfo>>,
+    info: Mutex<Option<Endpoint>>,
+    streams: ipc::Streams,
     child: Mutex<Option<CommandChild>>,
     shutting_down: Mutex<bool>,
     restarts: Mutex<Vec<std::time::Instant>>,
@@ -28,45 +25,32 @@ fn toggle_devtools(window: tauri::WebviewWindow) {
     }
 }
 
-#[tauri::command]
-fn backend_info(state: tauri::State<Backend>) -> Option<BackendInfo> {
-    state.info.lock().unwrap().clone()
-}
-
-fn parse_ready(line: &str) -> Option<BackendInfo> {
-    let json = line.trim().strip_prefix("KESTREL_READY ")?;
-    let v: serde_json::Value = serde_json::from_str(json).ok()?;
-    Some(BackendInfo {
-        port: v.get("port")?.as_u64()? as u16,
-        token: v.get("token")?.as_str()?.to_string(),
-    })
-}
-
 fn spawn_backend(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let data_dir = app.path().app_data_dir()?;
     std::fs::create_dir_all(&data_dir)?;
-    // The log was opened in setup(); the sidecar is told where it lives only so a hand-run copy can find its own.
-    let log_dir = app.path().app_log_dir()?;
     let token = uuid::Uuid::new_v4().simple().to_string();
-    let data_arg = data_dir.to_string_lossy().to_string();
+    #[cfg(unix)]
+    let dir = {
+        use std::os::unix::fs::PermissionsExt;
+        tempfile::Builder::new().prefix("kestrel-").permissions(std::fs::Permissions::from_mode(0o700)).tempdir_in("/tmp")?
+    };
     let mut args = vec![
-        "--data-dir".to_string(),
-        data_arg,
-        "--port".to_string(),
-        // A debug build reloads its sidecar on every save; a fixed port and token keep the window connected.
-        // 47822, beside the browser preview's 47821. The shipped app picks a free port.
-        if cfg!(debug_assertions) { "47822".to_string() } else { "0".to_string() },
-        "--token".to_string(),
-        token,
-        "--watch-stdin".to_string(),
-        "--log-stdout".to_string(),
+        "--data-dir".into(), data_dir.to_string_lossy().into_owned(),
+        "--token".into(), token.clone(), "--native-ipc".into(),
+        "--watch-stdin".into(), "--log-stdout".into(),
     ];
+    #[cfg(unix)]
+    let socket = dir.path().join("agent.sock");
+    #[cfg(unix)]
+    args.extend(["--socket".into(), socket.to_string_lossy().into_owned()]);
+    #[cfg(not(unix))]
+    args.extend(["--port".into(), if cfg!(debug_assertions) { "47822" } else { "0" }.into()]);
 
     let shell = app.shell();
     let command = if cfg!(debug_assertions) {
         args.push("--dev".to_string());
         let entry = concat!(env!("CARGO_MANIFEST_DIR"), "/../sidecar/main.ts");
-        // --watch reruns the sidecar when its sources change; it prints KESTREL_READY again with its new port.
+        // --watch reruns the sidecar when its sources change; it signals readiness again on the private endpoint.
         let mut full = vec!["--watch".to_string(), "--no-clear-screen".to_string(), "run".to_string(), entry.to_string()];
         full.extend(args);
         shell.command("bun").args(full)
@@ -82,18 +66,29 @@ fn spawn_backend(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error
     *app.state::<Backend>().child.lock().unwrap() = Some(child);
 
     let handle = app.clone();
-    let _ = log_dir;
     crate::log::info("shell", "sidecar started", serde_json::json!({ "pid": pid }));
     tauri::async_runtime::spawn(async move {
+        #[cfg(unix)]
+        let _keep_socket_dir = dir;
         let started = std::time::Instant::now();
         while let Some(event) = rx.recv().await {
             match event {
                 CommandEvent::Stdout(bytes) => {
                     let text = String::from_utf8_lossy(&bytes).to_string();
                     for line in text.lines() {
-                        if let Some(info) = parse_ready(line) {
-                            *handle.state::<Backend>().info.lock().unwrap() = Some(info);
-                            crate::log::info("shell", "sidecar is ready", serde_json::json!({ "port": handle.state::<Backend>().info.lock().unwrap().as_ref().map(|i| i.port), "ms": started.elapsed().as_millis() as u64 }));
+                        if let Some(ready) = line.trim().strip_prefix("KESTREL_READY ") {
+                            #[cfg(unix)]
+                            let endpoint = Endpoint::unix(&socket, &token);
+                            #[cfg(not(unix))]
+                            let endpoint = Endpoint::tcp(ready, &token);
+                            let _ = ready;
+                            match endpoint {
+                                Ok(endpoint) => {
+                                    *handle.state::<Backend>().info.lock().unwrap() = Some(endpoint);
+                                    crate::log::info("shell", "agent IPC ready", serde_json::json!({ "ms": started.elapsed().as_millis() as u64 }));
+                                }
+                                Err(error) => crate::log::error("shell", "invalid agent IPC endpoint", serde_json::json!({ "error": error })),
+                            }
                         } else if !crate::log::ingest_sidecar_line(line) {
                             // Anything that is not a record is raw output (a library's print, a runtime message).
                             crate::log::info("sidecar-stdout", line, serde_json::Value::Null);
@@ -162,7 +157,10 @@ pub fn setup(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> 
         .plugin(tauri_plugin_shell::init())
         .manage(Backend::default())
         .invoke_handler(tauri::generate_handler![
-            backend_info,
+            ipc::agent_rpc,
+            ipc::agent_upload,
+            ipc::agent_events_connect,
+            ipc::agent_events_disconnect,
             toggle_devtools,
             crate::update::install_update,
             crate::log::commands::log_write,

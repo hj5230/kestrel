@@ -1,10 +1,9 @@
-// Talking to the sidecar: RPC and uploads over HTTP on the desktop, or through the native pinned-TLS transport
-// on the phone. The event stream is in events.ts and re-exported here.
+// Select the agent transport: native desktop IPC, native mobile pinned TLS, or browser preview.
 import type { FileAttachment, ServerEvent } from "@shared/protocol"
-import { isMobileApp, isTauri } from "./platform"
+import { isDesktopApp, isMobileApp, isTauri } from "./platform"
 import { connectionGeneration } from "./connection-generation"
 import { logger } from "./log"
-export { onServerEvent, onConnection, onRevoked, connectEvents, disconnectEvents } from "./events"
+export { connectEvents, disconnectEvents } from "./events"
 
 export { isTauri }
 
@@ -14,9 +13,7 @@ export class RpcError extends Error {}
 export const REVOKED_CLOSE_CODE = 4401
 
 /**
- * How the UI reaches the agent backend. Desktop and the browser dev build talk HTTP/WebSocket to
- * a sidecar on localhost; the phone goes through the native shell, which pins the paired Mac's
- * certificate. Everything above this interface is shared.
+ * How the application layer reaches the agent backend, independently of the platform.
  */
 interface Transport {
   rpc(method: string, params: unknown): Promise<unknown>
@@ -26,37 +23,12 @@ interface Transport {
 }
 
 function httpTransport(): Transport {
-  let base = ""
-  let token = ""
-  let ready: Promise<void> | null = null
-
-  async function resolve() {
-    if (isTauri) {
-      const { invoke } = await import("@tauri-apps/api/core")
-      for (let i = 0; i < 200; i++) {
-        const info = await invoke<{ port: number; token: string } | null>("backend_info")
-        if (info) {
-          base = `http://127.0.0.1:${info.port}`
-          token = info.token
-          return
-        }
-        await new Promise((r) => setTimeout(r, 100))
-      }
-      throw new Error("Background service start-up timed out")
-    }
-    const params = new URLSearchParams(location.search)
-    base = params.get("backend") ?? import.meta.env.VITE_KESTREL_BACKEND ?? "http://127.0.0.1:47821"
-    token = params.get("token") ?? import.meta.env.VITE_KESTREL_TOKEN ?? "dev"
-  }
-
-  const backend = () => {
-    if (!ready) ready = resolve().catch((e) => ((ready = null), Promise.reject(e)))
-    return ready
-  }
+  const params = new URLSearchParams(globalThis.location?.search)
+  const base = params.get("backend") ?? import.meta.env.VITE_KESTREL_BACKEND ?? "http://127.0.0.1:47821"
+  const token = params.get("token") ?? import.meta.env.VITE_KESTREL_TOKEN ?? "dev"
 
   return {
     async rpc(method, params) {
-      await backend()
       const res = await fetch(`${base}/rpc`, {
         method: "POST",
         headers: { "content-type": "application/json", "x-kestrel-token": token },
@@ -67,7 +39,6 @@ function httpTransport(): Transport {
       return body.result
     },
     async openEvents(onEvent, onClose) {
-      await backend()
       const ws = new WebSocket(`${base.replace(/^http/, "ws")}/events?token=${encodeURIComponent(token)}`)
       await new Promise<void>((ok, fail) => {
         ws.onopen = () => ok()
@@ -79,8 +50,6 @@ function httpTransport(): Transport {
         } catch {}
       }
       ws.onclose = (ev) => {
-        // The desktop sidecar may have been restarted on a new port/token.
-        if (isTauri) ready = null
         onClose(ev.code)
       }
       return () => {
@@ -89,7 +58,6 @@ function httpTransport(): Transport {
       }
     },
     async upload(sessionId, file) {
-      await backend()
       const form = new FormData()
       form.set("sessionId", sessionId)
       form.set("file", file)
@@ -144,7 +112,43 @@ function nativeTransport(): Transport {
   }
 }
 
-export const transport = isMobileApp ? nativeTransport() : httpTransport()
+function desktopTransport(): Transport {
+  const call = async <T>(command: string, params: Parameters<typeof import("@tauri-apps/api/core").invoke>[1], options?: { headers: Record<string, string> }) => {
+    const { invoke } = await import("@tauri-apps/api/core")
+    try { return await invoke<T>(command, params, options) } catch (e) { throw new RpcError(String(e)) }
+  }
+  return {
+    rpc: (method, params) => call("agent_rpc", { method, params }),
+    async openEvents(onEvent, onClose) {
+      const { Channel } = await import("@tauri-apps/api/core")
+      const streamId = crypto.randomUUID()
+      const channel = new Channel<{ event: ServerEvent } | { closed: true }>()
+      let active = true
+      let ready = false
+      let earlyClose = false
+      channel.onmessage = (message) => {
+        if (!active) return
+        if ("event" in message) onEvent(message.event)
+        else if (ready) { active = false; onClose() }
+        else earlyClose = true
+      }
+      await call("agent_events_connect", { streamId, channel })
+      if (earlyClose) { active = false; throw new RpcError("Agent event stream closed") }
+      ready = true
+      return () => {
+        active = false
+        void call("agent_events_disconnect", { streamId }).catch(() => {})
+      }
+    },
+    async upload(sessionId, file) {
+      return call<FileAttachment>("agent_upload", new Uint8Array(await file.arrayBuffer()), {
+        headers: { "x-session-id": sessionId, "x-file-name": encodeURIComponent(file.name), "x-file-type": file.type },
+      })
+    },
+  }
+}
+
+export const transport = isMobileApp ? nativeTransport() : isDesktopApp ? desktopTransport() : httpTransport()
 
 const log = logger("rpc")
 const SLOW_RPC_MS = 3000

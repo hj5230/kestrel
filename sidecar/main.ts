@@ -26,6 +26,7 @@ function arg(name: string): string | undefined {
 
 const dev = process.argv.includes("--dev");
 const dataDir = arg("data-dir") ?? path.join(os.homedir(), "Library", "Application Support", "site.hj5230.kestrel");
+const socket = arg("socket");
 const port = Number(arg("port") ?? (dev ? 47821 : 0));
 const token = arg("token") ?? (dev ? "dev" : crypto.randomUUID());
 
@@ -48,9 +49,9 @@ const fillModels = () =>
   });
 fillModels();
 const envReady = resolveShellEnv();
-const server = startServer({ port, token, dataDir, dev });
-log.info("listening", { port: server.port });
-console.log(`KESTREL_READY ${JSON.stringify({ port: server.port, token })}`);
+const server = startServer({ port, token, dataDir, dev, socket, native: process.argv.includes("--native-ipc") });
+log.info("listening", { transport: socket ? "unix" : "tcp", port: server.port });
+console.log(`KESTREL_READY ${JSON.stringify({ port: server.port })}`);
 initRemote(dataDir);
 startMergeJobs();
 initUpdater({ dataDir, version, dev });

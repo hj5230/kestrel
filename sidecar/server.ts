@@ -1,6 +1,8 @@
 // The sidecar's HTTP and WebSocket API: one RPC endpoint dispatching to the handlers in rpc/, uploads, and
-// the event stream. The desktop app calls it on localhost; paired phones reach it through remote.ts.
+// the event stream. Native desktop uses a private socket; paired phones reach it through remote.ts.
 import type { Server, WebSocketHandler } from "bun";
+import fs from "node:fs";
+import { localEventStream } from "./ipc/events";
 import * as store from "./db";
 import { HOME, SHELL, which } from "./env";
 import { subscribe } from "./hub";
@@ -35,7 +37,10 @@ export interface SocketData {
 }
 
 export function registerHandlers(extra: Record<string, Handler>) {
-  Object.assign(handlers, extra);
+  for (const [name, handler] of Object.entries(extra)) {
+    if (Object.hasOwn(handlers, name)) throw new Error(`Duplicate RPC method: ${name}`);
+    handlers[name] = handler;
+  }
 }
 
 // A paired phone gets the full agent API, but must not be able to pair or revoke devices.
@@ -46,7 +51,7 @@ const localOnly = (method: string) => method.startsWith("remote.") || method ===
 
 async function dispatch(body: any, caller: Caller, headers: Record<string, string>): Promise<Response> {
   const method = String(body?.method ?? "");
-  const h = handlers[method];
+  const h = Object.hasOwn(handlers, method) ? handlers[method] : undefined;
   if (!h || (caller.remote && localOnly(method))) {
     log.warn("rpc rejected", { method, remote: caller.remote, deviceId: caller.deviceId, known: !!h });
     return Response.json({ error: `unknown method ${method}` }, { status: 404, headers });
@@ -111,6 +116,7 @@ export async function handleApi(
     } catch {
       return Response.json({ error: "invalid json" }, { status: 400, headers });
     }
+    server.timeout(req, 0);
     return dispatch(body, caller, headers);
   }
   if (url.pathname === "/upload" && req.method === "POST") return upload(req, headers);
@@ -131,7 +137,7 @@ export const socketHandlers: WebSocketHandler<SocketData> = {
   },
 };
 
-export function startServer(opts: { port: number; token: string; dataDir: string; dev: boolean }) {
+export function startServer(opts: { port: number; token: string; dataDir: string; dev: boolean; socket?: string; native?: boolean }) {
   setAppInfo({
     version: VERSION,
     dataDir: opts.dataDir,
@@ -150,20 +156,25 @@ export function startServer(opts: { port: number; token: string; dataDir: string
     "Access-Control-Max-Age": "86400",
   });
 
-  return Bun.serve<SocketData>({
-    hostname: "127.0.0.1",
-    port: opts.port,
-    idleTimeout: 255,
-    fetch(req, server) {
-      if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
-      const url = new URL(req.url);
-      const token = req.headers.get("x-kestrel-token") ?? url.searchParams.get("token");
-      if (token !== opts.token) {
-        log.warn("loopback request with a wrong token", { path: url.pathname });
-        return new Response("unauthorized", { status: 401, headers: cors(req) });
-      }
-      return handleApi(req, server, { remote: false }, cors(req));
-    },
-    websocket: socketHandlers,
-  });
+  const native = !!opts.socket || !!opts.native;
+  const fetch = (req: Request, server: Server<SocketData>) => {
+    const headers = native ? {} : cors(req);
+    if (!native && req.method === "OPTIONS") return new Response(null, { status: 204, headers });
+    const url = new URL(req.url);
+    const token = req.headers.get("x-kestrel-token") ?? (!native ? url.searchParams.get("token") : null);
+    if (token !== opts.token) {
+      log.warn("local request with a wrong token", { path: url.pathname });
+      return new Response("unauthorized", { status: 401, headers });
+    }
+    if (native && url.pathname === "/ipc/events" && req.method === "GET") {
+      return localEventStream();
+    }
+    return handleApi(req, server, { remote: false }, headers);
+  };
+  if (opts.socket) {
+    // The shell creates an exclusive mode-0700 directory. Watch reloads reuse its socket name.
+    fs.rmSync(opts.socket, { force: true });
+    return Bun.serve<SocketData>({ unix: opts.socket, fetch, websocket: socketHandlers });
+  }
+  return Bun.serve<SocketData>({ hostname: "127.0.0.1", port: opts.port, idleTimeout: 255, fetch, websocket: socketHandlers });
 }
