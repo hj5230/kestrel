@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Kestrel",
-  "version": "0.2.0-alpha.2",
+  "version": "0.2.0",
   "identifier": "site.hj5230.kestrel",
   "build": {
     "frontendDist": "../dist",
@@ -44,7 +44,7 @@
     ],
     "macOS": {
       "minimumSystemVersion": "11.0",
-      "bundleVersion": "18"
+      "bundleVersion": "19"
     }
   }
 }
