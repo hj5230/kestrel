@@ -2,6 +2,8 @@
 // navigate the window itself away from the app, so one listener on the document takes every link click: web and mail
 // links open in the system's default app (the browser, Mail; Safari on the phone), file paths open on the Mac, and
 // nothing ever navigates the window. Failures are logged by scheme only; a URL can carry tokens.
+// In rendered replies a web link opens on a double click (or from the icon after it): a single click is easy to make
+// by accident while reading or selecting text. Links elsewhere (settings, tool output) open on a single click.
 import { toast } from "sonner"
 import { Events, invoke } from "./application"
 import { t } from "./i18n"
@@ -44,11 +46,18 @@ export function routeExternalLinks() {
     if (!a || !href || href.startsWith("#") || a.hasAttribute("download")) return
     if (EXTERNAL.test(href)) {
       e.preventDefault()
+      if (a.closest(".markdown") && e.detail !== 2) return
       openLink(href).catch(() => toast.error(t("link.openFailed")))
     } else if (LOCAL.test(href) && a.closest(".markdown")) {
       // A path the agent wrote: open it on the Mac; the phone can't reach the Mac's files.
       e.preventDefault()
       if (isDesktopApp) invoke(Events["app.open"], { path: decodeURI(href.replace(/^file:\/\//i, "")) }).catch(() => toast.error(t("link.openFailed")))
     }
+  })
+  // The second press of a double click on a reply's link would select a word; the link opens instead.
+  document.addEventListener("mousedown", (e) => {
+    if (e.detail < 2 || e.button !== 0) return
+    const a = (e.target as Element | null)?.closest?.(".markdown a[href]")
+    if (a && EXTERNAL.test(a.getAttribute("href") ?? "")) e.preventDefault()
   })
 }
