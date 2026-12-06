@@ -14,6 +14,7 @@ import { createRegistry } from "./registry"
 import { remoteCommands, remoteQueries } from "./remote"
 import { startSession, sendDraft } from "./draft"
 import { pickFilePaths } from "../attach"
+import { openLink } from "../links"
 import { systemCommands, systemQueries } from "./system"
 import { appEvents } from "./topics"
 
@@ -78,6 +79,7 @@ export const { invoke, Events } = createRegistry({
   "exports.downloadText": ({ filename, content }: { filename: string; content: string }) => downloadText(filename, content),
   "fs.pickDirectory": (path?: string) => pickDirectory(path),
   "media.prepareImage": (file: File) => prepareImage(file),
+  "links.open": (href: string) => openLink(href),
   "logs.export": () => logExport(),
   "logs.reveal": () => logReveal(),
 }, {

@@ -16,6 +16,13 @@
 .markdown ol { list-style: decimal; padding-left: 1.5em; }
 .markdown li { margin: 0.2em 0; }
 .markdown li > ul, .markdown li > ol { margin: 0.2em 0; }
+/* The open-in-browser icon after a web link (lucide external-link). */
+.markdown .link-open {
+  display: inline-block; width: 0.85em; height: 0.85em; margin-left: 0.2em; vertical-align: -0.05em; padding: 0; border: 0;
+  background: none; color: var(--muted-foreground); opacity: 0.7; cursor: pointer;
+}
+.markdown .link-open svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+.markdown .link-open:hover { opacity: 1; color: var(--primary); }
 .markdown a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in oklch, var(--primary) 40%, transparent); }
 .markdown blockquote { border-left: 3px solid var(--border); padding-left: 0.9em; color: var(--muted-foreground); }
 .markdown hr { border: 0; border-top: 1px solid var(--border); margin: 1.2em 0; }
