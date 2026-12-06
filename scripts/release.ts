@@ -2,7 +2,8 @@
 // npm run ios:ipa):
 //  1. hj5230/kestrel-releases gets a tag holding only this release (signed manifest + pieces under 20 MB,
 //     which is what jsDelivr serves), and its main branch's latest.json points at it.
-//  2. This repository gets the same tag and a GitHub release with the zip and the IPA attached.
+//  2. This repository gets the same tag and a GitHub release with a DMG (drag the app onto Applications), the zip
+//     the in-app updater uses, and the IPA attached.
 // Usage: bun scripts/release.ts [--notes "…"] [--dry-run]
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -48,6 +49,15 @@ const notes = option("notes") ?? git(ROOT, "log", "--format=- %s", previous ? `$
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "kestrel-release-"));
 const zip = path.join(work, `Kestrel-${version}-macOS.zip`);
 sh("/usr/bin/ditto", ["-c", "-k", "--keepParent", app, zip]);
+// A plain disk image with the app and an Applications shortcut. hdiutil rather than Tauri's DMG step, which drives
+// Finder through AppleScript to lay out the window and can stall on an automation prompt.
+const dmg = path.join(work, `Kestrel-${version}-macOS.dmg`);
+const stage = path.join(work, "dmg");
+fs.mkdirSync(stage);
+sh("/usr/bin/ditto", [app, path.join(stage, "Kestrel.app")]);
+fs.symlinkSync("/Applications", path.join(stage, "Applications"));
+sh("/usr/bin/hdiutil", ["create", "-volname", "Kestrel", "-srcfolder", stage, "-format", "UDZO", "-fs", "HFS+", "-ov", dmg]);
+fs.rmSync(stage, { recursive: true, force: true });
 const ipaOut = path.join(work, `Kestrel-${version}.ipa`);
 fs.copyFileSync(ipa, ipaOut);
 
@@ -98,7 +108,7 @@ if (dry) {
   if (!git(ROOT, "tag", "--list", tag)) git(ROOT, "tag", tag);
   git(ROOT, "push", "-q", "origin", `refs/tags/${tag}`);
   const pre = version.includes("-") ? ["--prerelease"] : [];
-  sh("gh", ["release", "create", tag, "--title", `Kestrel ${version}`, "--notes", notes || `Kestrel ${version}`, ...pre, zip, ipaOut]);
+  sh("gh", ["release", "create", tag, "--title", `Kestrel ${version}`, "--notes", notes || `Kestrel ${version}`, ...pre, dmg, zip, ipaOut]);
   fs.rmSync(work, { recursive: true, force: true });
   console.log(`Released ${tag}: ${releasePage(version)}`);
 }
