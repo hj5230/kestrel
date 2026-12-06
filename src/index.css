@@ -4,6 +4,7 @@
 /* Optical-size build: weight plus opsz axes, so small UI text gets the wider small-size cut. */
 @import "@fontsource-variable/google-sans-flex/opsz.css";
 @import "@fontsource-variable/google-sans-code";
+@import "./styles/fonts.css";
 @import "./styles/tokens.css";
 @import "./styles/markdown.css";
 @import "./styles/composer.css";
@@ -15,8 +16,9 @@
 
 /* Settings → General picks the fonts (data-font, data-code-font on <html>) and the conversation width. */
 :root {
-    --app-font-sans: 'Google Sans Flex Variable', 'PingFang SC', 'Hiragino Sans GB', -apple-system, BlinkMacSystemFont, sans-serif;
-    --app-font-mono: 'Google Sans Code Variable', 'PingFang SC', 'Hiragino Sans GB', ui-monospace, SFMono-Regular, Menlo, monospace;
+    /* The Centred faces (styles/fonts.css) cover Latin; the stock faces after them cover the other scripts. */
+    --app-font-sans: 'Google Sans Flex Centred', 'Google Sans Flex Variable', 'PingFang SC', 'Hiragino Sans GB', -apple-system, BlinkMacSystemFont, sans-serif;
+    --app-font-mono: 'Google Sans Code Centred', 'Google Sans Code Variable', 'PingFang SC', 'Hiragino Sans GB', ui-monospace, SFMono-Regular, Menlo, monospace;
     --transcript-width: 48rem;
 }
 :root[data-font="system"] { --app-font-sans: 'PingFang SC', 'Hiragino Sans GB', -apple-system, BlinkMacSystemFont, sans-serif; }
