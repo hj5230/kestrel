@@ -1,51 +1,127 @@
-// Reveal only the new tail of rendered text with the greeting's motion. Wrappers live outside Preact's
-// child tree and are removed after animation, keeping old text, selection and Markdown semantics intact.
+// Fade in newly streamed text so the last stretch of a reply reads as a soft gradient: each piece starts faint and
+// comes up to full over FADE_MS, and pieces within one step start a little apart, left to right.
+//
+// No CSS animations: Markdown is rendered with innerHTML, so every repaint replaced the animated spans and WebKit
+// had to start a hundred animations again, about 30 times a second. Instead each piece gets a plain inline opacity
+// worked out from its age, at most every FRAME_MS, and only for text still fading. Ages are kept per reply block
+// outside the component (the row is re-created when the streamed message is stored). Opacity never rises along
+// the text, so Markdown that changes shape mid-stream ("**" becoming bold shifts the offsets) cannot leave older
+// text fainter than newer.
 import { useLayoutEffect, useRef } from "preact/hooks"
 
-export function useTextReveal(active: boolean) {
+const FADE_MS = 900
+/** Opacity of a piece that has just appeared. */
+const FLOOR = 0.1
+/** Spread of start times across one step, per character and at most. */
+const STAGGER_MS = 14
+const STAGGER_MAX_MS = 360
+/** Past this many faded pieces, neighbouring characters share one. */
+const MAX_PIECES = 120
+const FRAME_MS = 32
+
+interface Step { from: number; to: number; at: number }
+interface Reveal { length: number; steps: Step[] }
+
+const reveals = new Map<string, Reveal>()
+
+/** When the character at `offset` starts to fade in. */
+function birth(step: Step, offset: number): number {
+  const span = Math.max(1, step.to - step.from)
+  return step.at + (Math.min(STAGGER_MAX_MS, span * STAGGER_MS) * (offset - step.from)) / span
+}
+
+function level(step: Step | undefined, offset: number, now: number): number {
+  if (!step) return 1
+  const x = Math.min(1, Math.max(0, (now - birth(step, offset)) / FADE_MS))
+  return FLOOR + (1 - FLOOR) * (1 - (1 - x) ** 3)
+}
+
+function unwrap(root: HTMLElement) {
+  const spans = root.querySelectorAll(".reveal-tail")
+  if (!spans.length) return
+  const parents = new Set<Node>()
+  spans.forEach((span) => {
+    if (span.parentNode) parents.add(span.parentNode)
+    span.replaceWith(...span.childNodes)
+  })
+  parents.forEach((p) => p.normalize())
+}
+
+/** Sets the opacity of everything still fading; false once nothing is. */
+function paint(root: HTMLElement, state: Reveal, now: number): boolean {
+  unwrap(root)
+  state.steps = state.steps.filter((s) => now - birth(s, s.to) < FADE_MS)
+  if (!state.steps.length) return false
+  const first = state.steps[0]!.from
+  const group = Math.max(1, Math.ceil((state.length - first) / MAX_PIECES))
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  const nodes: Text[] = []
+  while (walker.nextNode()) nodes.push(walker.currentNode as Text)
+  let offset = 0
+  let step = 0
+  let ceiling = 1
+  for (const node of nodes) {
+    const start = offset
+    offset += node.length
+    if (offset <= first || node.parentElement?.closest("pre, code, button")) continue
+    const from = Math.max(0, first - start)
+    const tail = from ? node.splitText(from) : node
+    const data = tail.data
+    const fragment = document.createDocumentFragment()
+    for (let i = 0; i < data.length; ) {
+      let end = Math.min(data.length, i + group)
+      const c = data.charCodeAt(end - 1)
+      if (end < data.length && c >= 0xd800 && c <= 0xdbff) end++
+      const at = start + from + i
+      while (step < state.steps.length - 1 && at >= state.steps[step]!.to) step++
+      const s = state.steps[step]!
+      ceiling = Math.min(ceiling, level(at >= s.from && at < s.to ? s : undefined, at, now))
+      const piece = data.slice(i, end)
+      i = end
+      if (ceiling > 0.995 || /^\s+$/.test(piece)) { fragment.appendChild(document.createTextNode(piece)); continue }
+      const span = document.createElement("span")
+      span.className = "reveal-tail"
+      span.style.opacity = ceiling.toFixed(3)
+      span.textContent = piece
+      fragment.appendChild(span)
+    }
+    tail.replaceWith(fragment)
+  }
+  return true
+}
+
+export function useTextReveal(active: boolean, id?: string) {
   const ref = useRef<HTMLDivElement>(null)
-  const previous = useRef("")
+  const own = useRef<Reveal>({ length: 0, steps: [] })
   useLayoutEffect(() => {
     const root = ref.current
     if (!root) return
-    const text = root.textContent ?? ""
-    const before = previous.current
-    previous.current = text
-    if (!active || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
-    let common = 0
-    while (common < before.length && common < text.length && before[common] === text[common]) common++
-    if (common === text.length) return
-    // Keep work bounded even when the server delivers a very large chunk. Whole words preserve wrapping.
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-    const nodes: Text[] = []
-    while (walker.nextNode()) nodes.push(walker.currentNode as Text)
-    let offset = 0
-    let index = 0
-    const timers: ReturnType<typeof setTimeout>[] = []
-    for (const node of nodes) {
-      const start = Math.max(0, common - offset)
-      offset += node.length
-      if (start >= node.length || node.parentElement?.closest("pre, code, button, .reveal-tail")) continue
-      const tail = start ? node.splitText(start) : node
-      const fragment = document.createDocumentFragment()
-      const parts = [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(tail.data)].map((x) => x.segment)
-      // A large chunk gets one tail animation rather than thousands of animated elements.
-      const chunks = index + parts.length <= 160 ? parts : [tail.data]
-      for (const part of chunks) {
-        if (/^\s+$/.test(part)) { fragment.appendChild(document.createTextNode(part)); continue }
-        const span = document.createElement("span")
-        span.className = "reveal-tail"
-        span.style.animationDelay = `${Math.min(index++ * 22, 120)}ms`
-        span.textContent = part
-        fragment.appendChild(span)
-        timers.push(setTimeout(() => span.replaceWith(...span.childNodes), 650))
+    const state = (id && reveals.get(id)) || own.current
+    if (id) reveals.set(id, state)
+    unwrap(root)
+    const length = (root.textContent ?? "").length
+    const now = performance.now()
+    if (length < state.length) state.steps = state.steps.filter((s) => s.from < length).map((s) => ({ ...s, to: Math.min(s.to, length) }))
+    if (active && length > state.length) state.steps.push({ from: state.length, to: length, at: now })
+    state.length = length
+    const finish = () => { if (!active && id) reveals.delete(id) }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      state.steps = []
+      return finish()
+    }
+    if (!paint(root, state, now)) return finish()
+    // Keep fading between repaints: the pace holds text back to whole clauses, and nothing repaints after the end.
+    let raf = 0
+    let last = now
+    const frame = (t: number) => {
+      if (t - last >= FRAME_MS) {
+        last = t
+        if (!paint(root, state, t)) return finish()
       }
-      tail.replaceWith(fragment)
+      raf = requestAnimationFrame(frame)
     }
-    return () => {
-      timers.forEach(clearTimeout)
-      root.querySelectorAll(".reveal-tail").forEach((span) => span.replaceWith(...span.childNodes))
-    }
+    raf = requestAnimationFrame(frame)
+    return () => cancelAnimationFrame(raf)
   })
   return ref
 }

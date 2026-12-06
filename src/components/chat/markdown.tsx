@@ -18,7 +18,7 @@ function onClick(e: MouseEvent) {
 export const Markdown = memo(function Markdown({ text, className, streaming, breaks, pace }: { text: string; className?: string; streaming?: boolean; breaks?: boolean; pace?: string }) {
   // A streamed reply is revealed at a steady pace (lib/pacing.ts); the tail animation softens each step.
   const shown = usePacedText(pace, text, !!streaming)
-  const ref = useTextReveal(shown.active)
+  const ref = useTextReveal(shown.active, pace)
   return (
     <div
       ref={ref}

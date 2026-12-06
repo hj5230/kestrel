@@ -4,7 +4,6 @@
 // arrives all at once still reads as a stream) and it keeps its pace through a short pause instead of stalling.
 // The target is the speed that would clear what is waiting within LAG, never below a readable floor, so a model
 // that really is fast pulls the display up to its own speed.
-import { signal } from "@preact/signals"
 
 /** Characters per second that always reads as a stream, however little is waiting. */
 export const MIN_RATE = 60
@@ -43,6 +42,23 @@ export function cut(text: string, n: number): string {
   return text.slice(0, end)
 }
 
+/** Above this speed text is shown a clause at a time; below it, a word at a time (CJK: a character). */
+export const CLAUSE_RATE = 140
+/** A unit is never held back by more than this many characters: a long run with no break shows as it comes. */
+const MAX_HOLD = 48
+const CLAUSE_END = /[\n。！？；，、：.!?;,:)）」』”]/
+const WORD_END = /[\s\u2e80-\u9fff\uac00-\ud7af\uff00-\uffef]/
+
+/** How much of `text` to show when the pace has reached `n`: the end of the last whole unit, so a fast reply
+ *  arrives clause by clause (a line at a time) rather than as a blur of letters, and a slow one word by word. */
+export function revealEnd(text: string, n: number, rate: number): number {
+  const end = Math.min(text.length, Math.floor(n))
+  if (end >= text.length) return end
+  const unit = rate > CLAUSE_RATE ? CLAUSE_END : WORD_END
+  for (let i = end; i > end - MAX_HOLD && i > 0; i--) if (unit.test(text[i - 1]!)) return i
+  return end
+}
+
 /** Progress per reply block, kept outside the components: the row is re-created when the streamed message is
  *  stored, and the reveal has to carry on where it was rather than show the rest at once. */
 const paces = new Map<string, Pace>()
@@ -50,6 +66,3 @@ const paces = new Map<string, Pace>()
 export const paceOf = (id: string) => paces.get(id)
 export const setPace = (id: string, p: Pace) => paces.set(id, p)
 export const endPace = (id: string) => paces.delete(id)
-
-/** Bumped on each revealed frame, so a view that follows the bottom of the transcript can keep up. */
-export const pacingFrame = signal(0)

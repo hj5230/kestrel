@@ -15,15 +15,14 @@
 }
 
 /* Home greeting: each letter fades up out of a slight blur. */
-.greet-char, .reveal-tail { animation: greet-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.greet-char { display: inline-block; white-space: pre; }
-.reveal-tail { display: inline-block; }
+.greet-char { animation: greet-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; display: inline-block; white-space: pre; }
+
 @keyframes greet-in {
   from { opacity: 0; transform: translateY(0.18em); filter: blur(4px); }
   to { opacity: 1; transform: none; filter: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .greet-char, .reveal-tail { animation: none; }
+  .greet-char { animation: none; }
 }
 
 /* Folding panel: the single row track animates between 0fr and 1fr, so the height follows the content without

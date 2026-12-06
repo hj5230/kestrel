@@ -3,7 +3,7 @@
 // when the model finishes carries on smoothly instead of jumping to its end. Text loaded from history has no pace
 // and shows at once.
 import { useEffect, useRef, useState } from "preact/hooks"
-import { cut, endPace, paceOf, pacingFrame, setPace, startPace, stepPace } from "@/lib/pacing"
+import { cut, endPace, paceOf, revealEnd, setPace, startPace, stepPace } from "@/lib/pacing"
 
 /** Repaint at most this often: Markdown is parsed again on every repaint. */
 const FRAME_MS = 33
@@ -29,13 +29,12 @@ export function usePacedText(id: string | undefined, text: string, streaming: bo
       const { text: full, streaming: open } = latest.current
       const pace = stepPace(paceOf(id) ?? startPace(), full.length, dt)
       setPace(id, pace)
-      const n = Math.floor(pace.shown)
-      const done = n >= full.length
+      const n = revealEnd(full, pace.shown, pace.rate)
+      const done = Math.floor(pace.shown) >= full.length
       if (n !== painted && (done || now - paintedAt >= FRAME_MS)) {
         painted = n
         paintedAt = now
         repaint((x) => x + 1)
-        pacingFrame.value++
       }
       if (done && !open) {
         endPace(id)
@@ -54,5 +53,5 @@ export function usePacedText(id: string | undefined, text: string, streaming: bo
 
   const pace = id ? paceOf(id) : undefined
   if (!live || !pace) return { text, active: streaming }
-  return { text: cut(text, pace.shown), active: true }
+  return { text: cut(text, revealEnd(text, pace.shown, pace.rate)), active: true }
 }

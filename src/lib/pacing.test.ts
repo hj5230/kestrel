@@ -1,6 +1,6 @@
 // The reveal speed follows the model, changes smoothly, and still reads as a stream when a reply arrives at once.
 import { expect, test } from "bun:test"
-import { ACCEL, ACCEL_PER_WAITING, cut, DECEL, MIN_RATE, startPace, stepPace, type Pace } from "./pacing"
+import { ACCEL, ACCEL_PER_WAITING, CLAUSE_RATE, cut, DECEL, MIN_RATE, revealEnd, startPace, stepPace, type Pace } from "./pacing"
 
 const DT = 1 / 60
 
@@ -55,4 +55,15 @@ test("never shows more than has arrived, and never splits a surrogate pair", () 
   expect(stepPace({ shown: 5, rate: 5000 }, 6, 1).shown).toBe(6)
   expect(cut("a😀b", 2)).toBe("a")
   expect(cut("a😀b", 3)).toBe("a😀")
+})
+
+test("a fast reply is shown up to the last clause break, a slow one up to the last word", () => {
+  const text = "First clause, second part. Third"
+  expect(revealEnd(text, 20, CLAUSE_RATE + 1)).toBe("First clause,".length)
+  expect(revealEnd(text, 20, MIN_RATE)).toBe("First clause, ".length)
+  expect(revealEnd("分布式系统的理论基石，在设计", 12, MIN_RATE)).toBe(12)
+  expect(revealEnd("分布式系统的理论基石，在设计", 13, CLAUSE_RATE + 1)).toBe(11)
+  // Nothing is held back once the whole text is reached, or behind a long run with no break.
+  expect(revealEnd(text, text.length, CLAUSE_RATE + 1)).toBe(text.length)
+  expect(revealEnd("x".repeat(100), 90, CLAUSE_RATE + 1)).toBe(90)
 })
