@@ -6,3 +6,14 @@ export const stepRow =
 
 /** Content under a step row starts where the row's label does: a 14px icon plus the 8px gap. */
 export const stepIndent = "ml-[22px]"
+
+/** The fold chevron, as in the ai-elements Trace: right after the title, turning a quarter when open. */
+export const stepChevron = "size-3.5 shrink-0 opacity-60 transition-transform duration-200"
+
+/** What a step reveals: a guide line under the row's icon centre (7px in), the content at the label's edge
+ *  (7 + 1 + 14 = 22px, the same as stepIndent). This is the Trace's collapsible content. */
+export const stepGuide = "ml-[7px] border-l pl-[14px]"
+
+/** Radix collapsible content opens and closes by height, like the Trace (tw-animate's collapsible keyframes).
+ *  For content that is mounted only while open, wrap it in `.fold` instead (motion.css). */
+export const stepRevealOpen = "overflow-hidden data-[state=open]:animate-collapsible-down data-[state=closed]:animate-collapsible-up"

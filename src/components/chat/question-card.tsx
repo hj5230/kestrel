@@ -27,7 +27,7 @@ function OptionRow({ q, option, on, onToggle }: { q: Question; option: Question[
       onClick={onToggle}
       className={cn(
         "flex w-full items-start gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors pointer-coarse:min-h-11",
-        on ? "border-primary bg-primary/5" : "hover:bg-muted/60",
+        on ? "border-primary/60 bg-primary/5" : "hover:bg-muted/60",
       )}
     >
       <span
@@ -96,17 +96,18 @@ export function QuestionCard({ req, readOnly }: { req: QuestionRequest; readOnly
 
   return (
     <form
-      className="overflow-hidden rounded-xl border border-primary/40 bg-card shadow-sm ring-4 ring-primary/10"
+      // The same Confirmation card as an approval: icon and title, the questions, the answers on the right.
+      className="overflow-hidden rounded-2xl border bg-card animate-in fade-in-0 slide-in-from-bottom-1 duration-200"
       onSubmit={(e) => {
         e.preventDefault()
         submit()
       }}
     >
-      <div className="flex items-center gap-2 border-b bg-primary/10 px-3 py-2.5">
-        <CircleHelpIcon className="size-4 text-primary" />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{req.title || t("ask.title")}</span>
+      <div className="flex items-center gap-3 px-3.5 pt-3 pb-1">
+        <CircleHelpIcon className="size-4 shrink-0 text-primary" />
+        <span className="min-w-0 flex-1 truncate text-sm leading-snug font-medium">{req.title || t("ask.title")}</span>
       </div>
-      <div className="grid gap-4 px-3 py-3">
+      <div className="grid gap-4 px-3.5 pt-2 pb-3">
         {req.questions.map((q) => {
           const cur = draft(q)
           return (
@@ -129,13 +130,12 @@ export function QuestionCard({ req, readOnly }: { req: QuestionRequest; readOnly
           )
         })}
       </div>
-      <div className="flex items-center gap-2 border-t px-3 py-2.5">
+      <div className="flex items-center justify-end gap-2 px-3.5 pb-3">
+        <Button size="sm" variant="outline" type="button" disabled={busy || readOnly} onClick={() => send(null)}>
+          {t("ask.dismiss")}
+        </Button>
         <Button size="sm" type="submit" disabled={!ready || busy || readOnly}>
           {t("ask.submit")}
-        </Button>
-        <div className="flex-1" />
-        <Button size="sm" variant="ghost" type="button" disabled={busy || readOnly} onClick={() => send(null)}>
-          {t("ask.dismiss")}
         </Button>
       </div>
     </form>

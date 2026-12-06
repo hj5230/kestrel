@@ -10,13 +10,14 @@ import { highlight, languageFromPath } from "@/lib/markdown"
 import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
 import { ICONS, resultText, type ToolState } from "./tool-meta"
+import { Sources } from "./sources"
 
 /** `live` is false once the turn that wrote the list is over: nothing is in progress any more. */
 export function TodoList({ todos, live = true }: { todos: Todo[]; live?: boolean }) {
   return (
     <ul className="grid gap-1 py-1">
       {todos.map((t, i) => (
-        <li key={i} className="flex items-start gap-2 text-[13px]">
+        <li key={i} className={cn("flex items-start gap-2 text-[13px]", t.status === "pending" && "opacity-60")}>
           {t.status === "completed" ? (
             <CircleCheckIcon className="mt-0.5 size-3.5 shrink-0 text-success" />
           ) : t.status === "in_progress" ? (
@@ -57,20 +58,24 @@ export function Body({ call, result, partial, state }: { call: ToolCallBlock; re
   if (call.name === "bash" || call.name === "bash_output") {
     const d = details as BashDetails | undefined
     const out = d?.output ?? (result ? text : "")
+    const shown = state === "running" ? out : out || text
+    const exited = d && d.exitCode !== null && d.exitCode !== undefined
+    // The ai-elements Terminal: the row above is the Trace line ("Run …", red on a non-zero exit); the body is a
+    // plain code block of the command and what it printed, wrapped and capped in height.
     return (
       <div className="bg-code">
         {call.name === "bash" && (
-          <div className="border-b border-border/60 px-3 py-2 font-mono text-[12px] whitespace-pre-wrap break-all select-text">
+          <div className="px-3 pt-2 font-mono text-[12px] whitespace-pre-wrap break-all select-text">
             <span className="select-none text-muted-foreground">$ </span>
             {a.command}
           </div>
         )}
-        <OutputBlock text={state === "running" ? out : out || text} />
-        {d && d.exitCode !== null && d.exitCode !== undefined && (
-          <div className="flex items-center gap-2 border-t border-border/60 px-3 py-1 text-[11px] text-muted-foreground">
-            <span className={cn(d.exitCode === 0 ? "text-success" : "text-destructive")}>exit {d.exitCode}</span>
-            <span>{formatDuration(d.durationMs)}</span>
-            {d.timedOut && <span className="text-destructive">{t("tool.timedOut")}</span>}
+        {(shown || state !== "running") && <OutputBlock text={shown} className="max-h-64" />}
+        {exited && (
+          <div className="flex items-center gap-2 px-3 pb-2 font-mono text-[11px] text-muted-foreground">
+            <span className={cn(d!.exitCode !== 0 && "text-destructive")}>exit {d!.exitCode}</span>
+            <span>{formatDuration(d!.durationMs)}</span>
+            {d?.timedOut && <span className="text-destructive">{t("tool.timedOut")}</span>}
           </div>
         )}
       </div>
@@ -91,21 +96,8 @@ export function Body({ call, result, partial, state }: { call: ToolCallBlock; re
     if (img) return <img src={`data:${img.mimeType};base64,${img.data}`} className="max-h-80 p-2" />
     return <OutputBlock text={stripLineNumbers(text)} language={languageFromPath(String(a.path ?? ""))} />
   }
-  if (call.name === "web_search" && details?.results) {
-    return (
-      <ul className="grid gap-2 px-3 py-2 select-text">
-        {details.results.map((r: any, i: number) => (
-          <li key={i} className="text-[13px]">
-            <a href={r.url} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">
-              {r.title}
-            </a>
-            <div className="truncate text-xs text-muted-foreground">{r.url}</div>
-            <div className="line-clamp-2 text-xs text-muted-foreground">{r.snippet}</div>
-          </li>
-        ))}
-      </ul>
-    )
-  }
+  if (call.name === "web_search" && details?.results) return <Sources results={details.results} />
+
   if (call.name === "memory_write") {
     return (
       <div className="select-text">

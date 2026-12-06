@@ -56,18 +56,20 @@ export function ApprovalCard({ req }: { req: ApprovalRequest }) {
   }
   const args = req.args ?? {}
   return (
-    <div className="overflow-hidden rounded-xl border border-warning/40 bg-card shadow-sm ring-4 ring-warning/10">
-      <div className="flex items-center gap-2 border-b bg-warning/10 px-3 py-2.5">
-        <ShieldQuestionIcon className="size-4 text-warning" />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{title(req)}</span>
+    // The ai-elements Confirmation (an outline Item): an icon, the request as the title, what will run inset
+    // below, and the answers together on the right, Deny in outline and the approving one last.
+    <div className="overflow-hidden rounded-2xl border bg-card animate-in fade-in-0 slide-in-from-bottom-1 duration-200">
+      <div className="flex items-center gap-3 px-3.5 pt-3 pb-2">
+        <ShieldQuestionIcon className="size-4 shrink-0 text-warning" />
+        <span className="min-w-0 flex-1 truncate text-sm leading-snug font-medium">{title(req)}</span>
       </div>
       {req.note && (
-        <div className="flex gap-2 border-b bg-warning/5 px-3 py-2 text-xs text-muted-foreground">
+        <div className="mx-3.5 mb-2 flex gap-2 rounded-lg bg-warning/10 px-2.5 py-2 text-xs text-muted-foreground">
           <ShieldAlertIcon className="mt-0.5 size-3.5 shrink-0 text-warning" />
           <span className="min-w-0 break-words">{t(NOTES[req.note.code], { detail: req.note.detail ?? "" })}</span>
         </div>
       )}
-      <div className="max-h-72 overflow-auto bg-code">
+      <div className="mx-3.5 mb-3 max-h-72 overflow-auto rounded-lg border bg-code">
         {req.kind === "edit" ? (
           <DiffView
             diff={req.toolName === "edit" ? simpleDiff(args.old_string ?? "", args.new_string ?? "") : simpleDiff("", String(args.content ?? "").slice(0, 6000))}
@@ -80,10 +82,31 @@ export function ApprovalCard({ req }: { req: ApprovalRequest }) {
           </pre>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2.5">
-        <Button size="sm" disabled={busy} onClick={() => respond("allow_once")}>
-          {t("approval.allow")}
-        </Button>
+      <div className="flex flex-wrap items-center justify-end gap-2 px-3.5 pb-3">
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button size="sm" variant="outline" disabled={busy}>
+              {t("approval.deny")}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-80">
+            <form
+              className="grid gap-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                respond("deny", { reason: reason.trim() || undefined })
+              }}
+            >
+              <div className="text-sm font-medium">{t("approval.denyTitle")}</div>
+              <Input autoFocus value={reason} onInput={(e) => setReason(e.currentTarget.value)} placeholder={t("approval.denyPlaceholder")} />
+              <div className="flex justify-end">
+                <Button size="sm" variant="destructive" type="submit">
+                  {t("common.deny")}
+                </Button>
+              </div>
+            </form>
+          </PopoverContent>
+        </Popover>
         {req.whitelistSuggestion && (
           // One click remembers the suggested rule; the pencil lets the user widen or narrow it first.
           <Button size="sm" variant="secondary" disabled={busy} className="max-w-full min-w-0" onClick={() => respond("allow_always", { pattern: req.whitelistSuggestion! })}>
@@ -117,31 +140,9 @@ export function ApprovalCard({ req }: { req: ApprovalRequest }) {
             </PopoverContent>
           </Popover>
         )}
-        <div className="flex-1" />
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" disabled={busy}>
-              {t("approval.deny")}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-80">
-            <form
-              className="grid gap-2"
-              onSubmit={(e) => {
-                e.preventDefault()
-                respond("deny", { reason: reason.trim() || undefined })
-              }}
-            >
-              <div className="text-sm font-medium">{t("approval.denyTitle")}</div>
-              <Input autoFocus value={reason} onInput={(e) => setReason(e.currentTarget.value)} placeholder={t("approval.denyPlaceholder")} />
-              <div className="flex justify-end">
-                <Button size="sm" variant="destructive" type="submit">
-                  {t("common.deny")}
-                </Button>
-              </div>
-            </form>
-          </PopoverContent>
-        </Popover>
+        <Button size="sm" disabled={busy} onClick={() => respond("allow_once")}>
+          {t("approval.allow")}
+        </Button>
       </div>
     </div>
   )

@@ -25,3 +25,15 @@
 @media (prefers-reduced-motion: reduce) {
   .greet-char, .reveal-tail { animation: none; }
 }
+
+/* Folding panel: the single row track animates between 0fr and 1fr, so the height follows the content without
+   measuring it. The child must be allowed to shrink below its content, hence min-height 0. */
+.fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 220ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 180ms ease-out;
+}
+.fold[data-closed] { grid-template-rows: 0fr; opacity: 0; }
+.fold > * { min-height: 0; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .fold { transition: none; } }
+

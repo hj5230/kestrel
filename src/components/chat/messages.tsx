@@ -3,17 +3,17 @@ import { RevealedText } from "./revealed-text"
 import { Markdown } from "./markdown"
 import type { ComponentChildren } from "preact"
 import { useLayoutEffect, useRef, useState } from "preact/hooks"
-import { BrainIcon, ChevronDownIcon, ChevronRightIcon, CopyIcon, FileIcon, GitBranchIcon, PencilIcon, RotateCcwIcon, TriangleAlertIcon, CheckIcon } from "lucide-react"
+import { BrainIcon, ChevronDownIcon, ChevronRightIcon, CopyIcon, FileIcon, GitBranchIcon, PencilIcon, CheckIcon } from "lucide-react"
 import type { StoredMessage, UserMsg } from "@shared/protocol"
 import { Button } from "@/components/ui/button"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { clockTime } from "@/lib/format"
 import { isTouch } from "@/lib/platform"
 import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
-import { stepRow } from "./step-row"
+import { stepChevron, stepGuide, stepRow } from "./step-row"
+import { Fold } from "./fold"
 export { AssistantMeta, type TurnStats, type ReplyMeta } from "./reply-meta"
 export { MergeNote, CompactionDivider } from "./dividers"
 
@@ -198,40 +198,24 @@ export function UserMessage({
   )
 }
 
+/** Reasoning, as the ai-elements Trace draws it: a muted line that brightens on hover, its chevron right after
+ *  the title, and the text under a guide line that opens by height. */
 export function Thinking({ text, streaming, defaultOpen = false }: { text: string; streaming: boolean; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen)
   const firstLine = text.trim().split("\n").filter(Boolean).pop()?.slice(0, 120) ?? ""
   return (
-    <Collapsible open={open} onOpenChange={setOpen}>
-      <CollapsibleTrigger asChild>
-        <button type="button" className={cn(stepRow, "text-muted-foreground hover:bg-muted/70 hover:text-foreground")}>
-          <BrainIcon className="size-3.5 shrink-0" />
-          <span className={cn("shrink-0", streaming && "text-shimmer")}>{streaming ? t("msg.thinking") : t("msg.thoughts")}</span>
-          {!open && streaming && <span className="min-w-0 truncate text-xs opacity-70">{firstLine}</span>}
-          <ChevronRightIcon className={cn("ml-auto size-3.5 shrink-0 opacity-60 transition-transform", open && "rotate-90")} />
-        </button>
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <RevealedText text={text} streaming={streaming} className={cn("mt-1 border-l-2 pl-[14px] text-[13px] leading-relaxed whitespace-pre-wrap text-muted-foreground select-text", "ml-[6px]")} />
-      </CollapsibleContent>
-    </Collapsible>
-  )
-}
-
-export function ErrorCard({ message, onRetry }: { message: string; onRetry?: () => void }) {
-  return (
-    <div className="flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-3">
-      <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-destructive" />
-      <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium text-destructive">{t("msg.failed")}</div>
-        <div className="mt-0.5 text-xs break-words whitespace-pre-wrap text-muted-foreground select-text">{message}</div>
-      </div>
-      {onRetry && (
-        <Button variant="outline" size="sm" onClick={onRetry}>
-          <RotateCcwIcon />
-          {t("common.retry")}
-        </Button>
-      )}
+    <div>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={cn(stepRow, "text-muted-foreground hover:text-foreground")}>
+        <BrainIcon className="size-3.5 shrink-0" />
+        <span className={cn("shrink-0", streaming && "text-shimmer")}>{streaming ? t("msg.thinking") : t("msg.thoughts")}</span>
+        <ChevronRightIcon className={cn(stepChevron, open && "rotate-90")} />
+        {!open && streaming && <span className="min-w-0 truncate text-xs opacity-70">{firstLine}</span>}
+      </button>
+      <Fold open={open} className={cn("mt-1 mb-1", stepGuide)}>
+        <RevealedText text={text} streaming={streaming} className="text-[13px] leading-relaxed whitespace-pre-wrap text-muted-foreground select-text" />
+      </Fold>
     </div>
   )
 }
+
+export { ErrorCard } from "./error-card"

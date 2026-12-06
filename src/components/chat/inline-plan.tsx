@@ -6,7 +6,8 @@
 import { useEffect, useState } from "preact/hooks"
 import { ChevronRightIcon, ListChecksIcon } from "lucide-react"
 import type { Todo } from "@shared/protocol"
-import { stepIndent, stepRow } from "./step-row"
+import { stepChevron, stepGuide, stepRow } from "./step-row"
+import { Fold } from "./fold"
 import { TodoList } from "./tool-body"
 import type { Row } from "./transcript-rows"
 import { t } from "@/lib/i18n"
@@ -47,17 +48,19 @@ export function InlinePlan({ todos, live, stopped }: { todos: unknown; live: boo
   if (!list.length) return null
   const done = list.filter((x) => x.status === "completed").length
   const outcome = live ? null : done === list.length ? "done" : stopped ? "stopped" : "unfinished"
-  // A process row like the others: icon on the text edge, items indented to the label.
+  // The ai-elements Plan: a Trace line with the count right after the title, then the items under a guide line.
   return (
     <div>
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={cn(stepRow, "text-muted-foreground hover:bg-muted/70 hover:text-foreground", open && "bg-muted/50 text-foreground")}>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={cn(stepRow, "text-muted-foreground hover:text-foreground", live && "text-foreground")}>
         <ListChecksIcon className="size-3.5 shrink-0" />
-        <span className="shrink-0">{t("chat.plan")}</span>
+        <span className={cn("shrink-0", live && done < list.length && "text-shimmer")}>{t("chat.plan")}</span>
+        <span className="shrink-0 text-muted-foreground/70 tabular-nums">{done}/{list.length}</span>
         {outcome && <span className={cn("min-w-0 truncate", outcome === "done" && "text-success")}>· {t(`chat.plan.${outcome}`)}</span>}
-        <span className="ml-auto shrink-0 tabular-nums">{done}/{list.length}</span>
-        <ChevronRightIcon className={cn("size-3.5 shrink-0 opacity-60 transition-transform", open && "rotate-90")} />
+        <ChevronRightIcon className={cn(stepChevron, open && "rotate-90")} />
       </button>
-      {open && <div className={stepIndent}><TodoList todos={list} live={live} /></div>}
+      <Fold open={open} className={cn("mt-1 mb-1", stepGuide)}>
+        <TodoList todos={list} live={live} />
+      </Fold>
     </div>
   )
 }
