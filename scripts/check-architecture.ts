@@ -32,6 +32,9 @@ function inspect(file: string, node: Node, spec: string, names?: string[]) {
 }
 
 function visit(file: string, node: Node) {
+  // CSS rotation of an svg drifts off-centre in WebKit; the kit's Spinner turns its shape inside the SVG instead.
+  const text = node.type === "StringLiteral" ? node.value : node.type === "TemplateElement" ? node.value.raw : "";
+  if (text.includes("animate-spin")) violations.push(`${file}:${node.loc?.start.line ?? 1}: Use <Spinner> from components/ui/spinner, not animate-spin`);
   if (node.type === "ImportDeclaration") {
     if (node.importKind === "type") return;
     const runtime = node.specifiers.filter(s => s.type !== "ImportSpecifier" || s.importKind !== "type");

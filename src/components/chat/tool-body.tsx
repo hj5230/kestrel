@@ -21,7 +21,7 @@ export function TodoList({ todos, live = true }: { todos: Todo[]; live?: boolean
           {t.status === "completed" ? (
             <CircleCheckIcon className="mt-0.5 size-3.5 shrink-0 text-success" />
           ) : t.status === "in_progress" ? (
-            <CircleDashedIcon className={cn("mt-0.5 size-3.5 shrink-0", live ? "animate-spin text-primary [animation-duration:3s]" : "text-muted-foreground")} />
+            live ? <Spinner shape="dashed" seconds={3} className="mt-0.5 size-3.5 text-primary" /> : <CircleDashedIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
           ) : (
             <CircleIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/60" />
           )}
