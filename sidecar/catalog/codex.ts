@@ -3,10 +3,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { sortEfforts } from "../../shared/effort";
 import { HOME } from "../env";
+import { modalityList } from "../catalog";
 
 export interface CodexRow {
   contextWindow: number;
   vision: boolean;
+  /** What it reads, as the catalog names them; empty when the cache does not say. */
+  input: string[];
   efforts: string[];
   effortDefault: string | null;
 }
@@ -31,6 +34,7 @@ export function readCodexRows(file = path.join(HOME, ".codex", "models_cache.jso
       rows.set(model.slug, {
         contextWindow: model.context_window,
         vision: Array.isArray(model.input_modalities) && model.input_modalities.includes("image"),
+        input: modalityList(model.input_modalities),
         efforts: sortEfforts(efforts),
         effortDefault: typeof model.default_reasoning_level === "string" ? model.default_reasoning_level : null,
       });

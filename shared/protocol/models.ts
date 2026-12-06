@@ -39,6 +39,15 @@ export interface ProviderConfig {
   createdAt: number;
 }
 
+/** What a model can read and write, in display order. Kestrel itself only consumes text output so far. */
+export const INPUT_MODALITIES = ["text", "image", "file", "audio", "video"] as const;
+export const OUTPUT_MODALITIES = ["text", "image", "audio", "video"] as const;
+
+export interface Modalities {
+  input: string[];
+  output: string[];
+}
+
 export interface ModelConfig {
   providerId: string;
   id: string;
@@ -47,6 +56,8 @@ export interface ModelConfig {
   maxTokens: number;
   reasoning: boolean;
   vision: boolean;
+  /** What the model reads and writes (INPUT_MODALITIES, OUTPUT_MODALITIES), from the catalog or set by hand; null when unknown. */
+  modalities?: Modalities | null;
   cost: { input: number; output: number; cacheRead: number; cacheWrite: number };
   enabled: boolean;
   /**

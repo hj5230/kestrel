@@ -95,7 +95,7 @@ test("the endpoint decides the effort list, not the model family", () => {
 });
 
 test("a Codex subscription slug keeps the cache's context and efforts, and the catalog's price", () => {
-  const codex = new Map([["gpt-6-sol", { contextWindow: 272_000, vision: true, efforts: ["low", "medium", "high", "xhigh", "max", "ultra"], effortDefault: "medium" }]]);
+  const codex = new Map([["gpt-6-sol", { contextWindow: 272_000, vision: true, input: ["text", "image"], efforts: ["low", "medium", "high", "xhigh", "max", "ultra"], effortDefault: "medium" }]]);
   const facts = lookupFacts("openai-compatible", "http://127.0.0.1:3456/v1", "gpt-6-sol", codex);
   expect(facts?.contextWindow).toBe(272_000);
   expect(facts?.efforts).toEqual(["low", "medium", "high", "xhigh", "max", "ultra"]);

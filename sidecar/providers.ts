@@ -164,6 +164,7 @@ export function modelDefaults(kind: ProviderKind, id: string, name?: string, con
     maxTokens: hint?.maxTokens ?? (facts?.maxTokens || known?.maxTokens || 16384),
     reasoning: hint?.reasoning ?? ((efforts?.length ?? 0) > 0 || (facts ? !!facts.reasoning : known ? known.reasoning : kind !== "amazon-q" && /reason|think|o\d|gpt-[5-9]|r1|qwq|claude|gemini-2\.5|gemini-3/.test(lower))),
     vision: hint?.vision ?? facts?.vision ?? known?.input.includes("image") ?? (kind !== "amazon-q" && /vision|gpt-4o|gpt-[5-9]|claude|gemini|vl/.test(lower)),
+    modalities: facts?.modalities ?? (known ? { input: [...known.input], output: ["text"] } : null),
     cost: { input: cost.input, output: cost.output, cacheRead: cost.cacheRead, cacheWrite: cost.cacheWrite },
     enabled: true,
     efforts,

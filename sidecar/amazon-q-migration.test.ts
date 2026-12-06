@@ -23,6 +23,7 @@ test("legacy provider migration preserves IDs, credentials, model settings and s
   // Roll back the later migrations too (model metadata, fork and merge links), rather than assuming the rename is last.
   store.db.run("ALTER TABLE models DROP COLUMN metadata_source");
   store.db.run("ALTER TABLE models DROP COLUMN metadata");
+  store.db.run("ALTER TABLE models DROP COLUMN modalities");
   for (const column of ["fork_of", "fork_seq", "merged_into"]) store.db.run(`ALTER TABLE sessions DROP COLUMN ${column}`);
   store.db.run("DROP TABLE pending_questions");
   store.db.run("DROP TABLE merge_jobs");

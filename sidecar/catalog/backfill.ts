@@ -64,12 +64,17 @@ export function planBackfill(model: ModelConfig, facts: CatalogFacts | null): Mo
     next.vision = facts.vision;
     changed = true;
   }
+  // Modalities from before they were editable are null; a hand-set list is locked like any other field.
+  if (facts.modalities) {
+    const modalities = facts.modalities;
+    take("modalities", () => (next.modalities = modalities), JSON.stringify(model.modalities ?? null) === JSON.stringify(modalities), model.modalities == null);
+  }
   const lockedList = [...locked];
   if (lockedList.join(",") !== (model.locked ?? []).join(",")) {
     next.locked = lockedList;
     changed = true;
   }
-  const values = Object.fromEntries(["contextWindow", "maxTokens", "reasoning", "vision", "cost", "efforts", "effortDefault"].filter((key) => (facts as any)[key] != null).map((key) => [key, (facts as any)[key]]));
+  const values = Object.fromEntries(["contextWindow", "maxTokens", "reasoning", "vision", "modalities", "cost", "efforts", "effortDefault"].filter((key) => (facts as any)[key] != null).map((key) => [key, (facts as any)[key]]));
   if (!model.metadata || JSON.stringify(model.metadata.values) !== JSON.stringify(values)) {
     next.metadata = { source: model.metadataSource === "codex" ? "codex" : "catalog", checkedAt: Date.now(), values };
     changed = true;
@@ -81,7 +86,7 @@ export function planBackfill(model: ModelConfig, facts: CatalogFacts | null): Mo
 export function locksFor(model: ModelConfig, facts: CatalogFacts | null, previous?: ModelConfig | null): string[] {
   if (previous) {
     const locked = new Set(previous.locked ?? []);
-    for (const key of ["contextWindow", "maxTokens", "reasoning", "vision", "cost", "efforts", "effortDefault"]) {
+    for (const key of ["contextWindow", "maxTokens", "reasoning", "vision", "modalities", "cost", "efforts", "effortDefault"]) {
       if (JSON.stringify((model as any)[key]) !== JSON.stringify((previous as any)[key])) locked.add(key);
     }
     return [...locked];
@@ -93,6 +98,7 @@ export function locksFor(model: ModelConfig, facts: CatalogFacts | null, previou
   if (facts.cost && !sameCost(model.cost, facts.cost)) locked.push("cost");
   if (facts.reasoning != null && model.reasoning !== facts.reasoning) locked.push("reasoning");
   if (facts.vision != null && model.vision !== facts.vision) locked.push("vision");
+  if (facts.modalities && model.modalities && JSON.stringify(model.modalities) !== JSON.stringify(facts.modalities)) locked.push("modalities");
   // Null means the list was never set, not that the user cleared it.
   if (model.efforts != null && !sameEfforts(model.efforts, facts.efforts)) locked.push("efforts");
   return locked;

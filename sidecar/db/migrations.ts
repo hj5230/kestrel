@@ -167,4 +167,5 @@ export const MIGRATIONS: string[] = [
   );
   CREATE UNIQUE INDEX merge_source_active ON merge_jobs(source_id)
     WHERE state IN ('queued', 'running', 'ready');`,
+  `ALTER TABLE models ADD COLUMN modalities TEXT;`,
 ];

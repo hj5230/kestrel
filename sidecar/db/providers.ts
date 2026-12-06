@@ -1,6 +1,6 @@
 // Model providers and their models, including the catalog backfill for models saved before it existed.
-import type { ModelConfig, ProviderConfig } from "../../shared/protocol";
-import { planBackfill, type CatalogFacts } from "../catalog";
+import type { Modalities, ModelConfig, ProviderConfig } from "../../shared/protocol";
+import { modalityList, planBackfill, type CatalogFacts } from "../catalog";
 import { db, json } from "./connection";
 
 export const rowToProvider = (r: any): ProviderConfig => ({
@@ -49,6 +49,8 @@ export const rowToModel = (r: any): ModelConfig => ({
   maxTokens: r.max_tokens,
   reasoning: !!r.reasoning,
   vision: !!r.vision,
+  // Rows saved before "pdf" became "file" are read through modalityList, so they match the catalog again.
+  modalities: r.modalities ? normalizeModalities(json(r.modalities, null)) : null,
   cost: { input: r.cost_input, output: r.cost_output, cacheRead: r.cost_cache_read, cacheWrite: r.cost_cache_write },
   enabled: !!r.enabled,
   efforts: r.efforts == null || r.efforts === "" ? null : json<string[]>(r.efforts, []),
@@ -72,14 +74,15 @@ export function getModel(providerId: string, id: string): ModelConfig | null {
 
 export function upsertModel(m: ModelConfig) {
   db.run(
-    `INSERT INTO models (provider_id, id, name, context_window, max_tokens, reasoning, vision, cost_input, cost_output, cost_cache_read, cost_cache_write, enabled, efforts, effort_default, locked, metadata_source, metadata)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO models (provider_id, id, name, context_window, max_tokens, reasoning, vision, cost_input, cost_output, cost_cache_read, cost_cache_write, enabled, efforts, effort_default, locked, metadata_source, metadata, modalities)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(provider_id, id) DO UPDATE SET name = excluded.name, context_window = excluded.context_window,
        max_tokens = excluded.max_tokens, reasoning = excluded.reasoning, vision = excluded.vision,
        cost_input = excluded.cost_input, cost_output = excluded.cost_output, cost_cache_read = excluded.cost_cache_read,
        cost_cache_write = excluded.cost_cache_write, enabled = excluded.enabled, efforts = excluded.efforts,
        effort_default = excluded.effort_default, locked = excluded.locked,
-       metadata_source = excluded.metadata_source, metadata = excluded.metadata`,
+       metadata_source = excluded.metadata_source, metadata = excluded.metadata,
+       modalities = excluded.modalities`,
     [
       m.providerId,
       m.id,
@@ -98,6 +101,7 @@ export function upsertModel(m: ModelConfig) {
       (m.locked ?? []).join(","),
       m.metadataSource ?? "catalog",
       m.metadata ? JSON.stringify(m.metadata) : null,
+      m.modalities ? JSON.stringify(m.modalities) : null,
     ],
   );
 }
@@ -116,4 +120,10 @@ export function backfillModels(factsFor: (m: ModelConfig) => CatalogFacts | null
 
 export function deleteModel(providerId: string, id: string) {
   db.run("DELETE FROM models WHERE provider_id = ? AND id = ?", [providerId, id]);
+}
+
+function normalizeModalities(raw: { input?: unknown; output?: unknown } | null): Modalities | null {
+  if (!raw) return null;
+  const input = modalityList(raw.input), output = modalityList(raw.output);
+  return input.length ? { input, output: output.length ? output : ["text"] } : null;
 }

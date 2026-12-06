@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { sortEfforts } from "../shared/effort";
-import type { ProviderKind } from "../shared/protocol";
+import type { Modalities, ProviderKind } from "../shared/protocol";
 import { readCodexRows, codexRow, type CodexRow } from "./catalog/codex";
 import { logger } from "./log";
 
@@ -24,6 +24,7 @@ export interface CatalogFacts {
   maxTokens?: number;
   vision?: boolean;
   reasoning?: boolean;
+  modalities?: Modalities | null;
   cost?: { input: number; output: number; cacheRead: number; cacheWrite: number } | null;
   efforts: string[];
   effortDefault?: string | null;
@@ -35,8 +36,20 @@ interface Entry {
   maxTokens: number;
   vision: boolean;
   reasoning: boolean;
+  modalities: Modalities | null;
   cost: CatalogFacts["cost"];
   efforts: string[];
+}
+
+const KINDS = ["text", "image", "file", "audio", "video"];
+/** Catalog spellings of a kind: models.dev says "pdf" for documents. */
+const ALIASES: Record<string, string> = { pdf: "file", application: "file", document: "file" };
+
+/** "image/png" and "image" are both image; unknown kinds are dropped, the order is always KINDS'. */
+export function modalityList(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set(raw.map((item) => { const kind = String(item).toLowerCase().split("/")[0]!.trim(); return ALIASES[kind] ?? kind; }));
+  return KINDS.filter((kind) => seen.has(kind));
 }
 
 const OFFICIAL: Partial<Record<ProviderKind, string>> = {
@@ -85,6 +98,8 @@ function parseEntry(model: any): Entry | null {
     for (const value of option.values) if (typeof value === "string" && value.trim()) efforts.push(value);
   }
   const input: string[] = model?.modalities?.input ?? [];
+  const inputs = modalityList(input);
+  const outputs = modalityList(model?.modalities?.output);
   const cost = model?.cost;
   const priced = cost && (num(cost.input) > 0 || num(cost.output) > 0);
   return {
@@ -93,6 +108,7 @@ function parseEntry(model: any): Entry | null {
     maxTokens: num(model?.limit?.output),
     vision: input.some((item) => String(item).includes("image")) || model?.attachment === true,
     reasoning: !!model?.reasoning || efforts.length > 0,
+    modalities: inputs.length ? { input: inputs, output: outputs.length ? outputs : ["text"] } : null,
     efforts: sortEfforts(efforts),
     cost: priced
       ? { input: num(cost.input), output: num(cost.output), cacheRead: num(cost.cache_read), cacheWrite: num(cost.cache_write) }
@@ -189,6 +205,7 @@ export function lookupFacts(kind: ProviderKind, baseUrl: string, id: string, cod
     maxTokens: entry?.maxTokens || undefined,
     vision: row?.vision ?? entry?.vision,
     reasoning: row ? row.efforts.length > 0 : (entry?.reasoning ?? false),
+    modalities: row?.input.length ? { input: row.input, output: entry?.modalities?.output ?? ["text"] } : (entry?.modalities ?? null),
     cost: entry?.cost ?? null,
     efforts,
     effortDefault: row?.effortDefault && efforts.includes(row.effortDefault) ? row.effortDefault : null,
