@@ -41,7 +41,7 @@ export function deleteProvider(id: string) {
   db.run("DELETE FROM providers WHERE id = ?", [id]);
 }
 
-export const rowToModel = (r: any): ModelConfig => ({
+export const rowToModel = (r: any): ModelConfig => withVision({
   providerId: r.provider_id,
   id: r.id,
   name: r.name,
@@ -72,7 +72,8 @@ export function getModel(providerId: string, id: string): ModelConfig | null {
   return r ? rowToModel(r) : null;
 }
 
-export function upsertModel(m: ModelConfig) {
+export function upsertModel(model: ModelConfig) {
+  const m = withVision(model);
   db.run(
     `INSERT INTO models (provider_id, id, name, context_window, max_tokens, reasoning, vision, cost_input, cost_output, cost_cache_read, cost_cache_write, enabled, efforts, effort_default, locked, metadata_source, metadata, modalities)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -126,4 +127,13 @@ function normalizeModalities(raw: { input?: unknown; output?: unknown } | null):
   if (!raw) return null;
   const input = modalityList(raw.input), output = modalityList(raw.output);
   return input.length ? { input, output: output.length ? output : ["text"] } : null;
+}
+
+/**
+ * Once a model's modalities are known they decide whether it takes images: the vision flag is filled separately
+ * by the catalog and the Codex cache and could disagree with them, which greyed out the image button for models
+ * whose modalities list images (DeepSeek Flash). Older rows without modalities keep the stored flag.
+ */
+export function withVision(m: ModelConfig): ModelConfig {
+  return m.modalities?.input.length ? { ...m, vision: m.modalities.input.includes("image") } : m;
 }
