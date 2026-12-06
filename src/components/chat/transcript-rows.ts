@@ -22,7 +22,8 @@ export type Ask = { k: "ask"; key: string; block: ToolCallBlock }
 export type Item =
   | { k: "user"; key: string; stored: StoredMessage }
   | { k: "compaction"; key: string; c: CompactionInfo }
-  | { k: "text"; key: string; text: string; streaming: boolean }
+  /** `pace` names the block across streamed and stored (same message timestamp), for the reveal pacing. */
+  | { k: "text"; key: string; text: string; streaming: boolean; pace: string }
   | { k: "meta"; key: string; meta: ReplyMeta }
   | { k: "aborted"; key: string }
   | Ask
@@ -31,7 +32,7 @@ export type Item =
 
 export type Row =
   | Exclude<Item, Step | { k: "text" }>
-  | { k: "text"; key: string; text: string; streaming: boolean; meta?: ReplyMeta }
+  | { k: "text"; key: string; text: string; streaming: boolean; pace: string; meta?: ReplyMeta }
   | { k: "group"; key: string; steps: Step[]; last: boolean }
 
 // Stop markers carry plan state but never contribute a rendered row or scrolling space.
@@ -67,7 +68,7 @@ export function assistantItems(msg: AssistantMsg, keyBase: string, streaming: bo
     } else if (c.type === "text") {
       if (c.text.trim()) {
         lastText = out.length
-        out.push({ k: "text", key, text: c.text, streaming: live })
+        out.push({ k: "text", key, text: c.text, streaming: live, pace: `${msg.timestamp}:${i}` })
       }
     } else if (c.type === "toolCall") {
       if (c.name === "ask_user") out.push({ k: "ask", key: c.id || key, block: c })

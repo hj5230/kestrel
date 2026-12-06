@@ -13,6 +13,7 @@ import { editInput } from "./composer/edit-input"
 import type { Attachment } from "./composer"
 import { userText } from "./messages"
 import { Transcript } from "./transcript"
+import { pacingFrame } from "@/lib/pacing"
 import { sessionActions } from "./session/actions"
 import { ChatDock, type Editing } from "./session/dock"
 import { ForkList } from "./session/forks"
@@ -32,7 +33,7 @@ export function ChatView({ sessionId }: { sessionId: string }) {
     invoke(Events["sessions.loadDetail"], sessionId).catch((e) => toast.error(e.message))
   }, [sessionId])
 
-  const { ref, detached, jump, follow } = useStickToBottom([d?.messages.length, d?.streaming, d?.runningTools, d?.approvals.length, d?.questions.length, d?.compacting, d?.session.todos])
+  const { ref, detached, jump, follow } = useStickToBottom([d?.messages.length, d?.streaming, pacingFrame.value, d?.runningTools, d?.approvals.length, d?.questions.length, d?.compacting, d?.session.todos])
 
   const history = useMemo(
     () => (d?.messages ?? []).filter((m) => m.message.role === "user").map((m) => userText(m.message as any)).filter(Boolean),
@@ -78,7 +79,7 @@ export function ChatView({ sessionId }: { sessionId: string }) {
       <div className="flex min-h-0 flex-1">
         <div className="relative flex min-w-0 flex-1 flex-col">
           <div ref={ref} data-transcript-scroll className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
-            <div className="mx-auto w-full max-w-3xl px-4 pt-5 pb-[max(4rem,calc(var(--app-height,100dvh)*0.2))] md:px-6 md:pt-8">
+            <div className="mx-auto w-full max-w-(--transcript-width) px-4 pt-5 pb-[max(4rem,calc(var(--app-height,100dvh)*0.2))] md:px-6 md:pt-8">
               {d.messages.length === 0 && !d.streaming ? (
                 <div className="py-16 text-center text-sm text-muted-foreground">{t("chat.empty")}</div>
               ) : (
