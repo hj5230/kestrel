@@ -96,7 +96,8 @@ export function CwdPicker({ value, onChange, field }: { value: string; onChange:
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="sm" title={value} className={triggerClass(field, "max-w-60")}>
-          <FolderIcon className={field ? "size-3.5 text-muted-foreground" : undefined} />
+          {/* Settings rows read as a plain select, like the others on the page. */}
+          {!field && <FolderIcon />}
           <span className="truncate">{folderName(value, appInfo.value?.home)}</span>
           <TriggerChevron field={field} chip />
         </Button>
