@@ -13,8 +13,8 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from "@/components/ui/command"
-import { basename, relativeTime } from "@/lib/format"
-import { paletteOpen, sessions, settings } from "@/lib/application/state"
+import { folderName, relativeTime } from "@/lib/format"
+import { appInfo, paletteOpen, sessions, settings } from "@/lib/application/state"
 import { t } from "@/lib/i18n"
 
 export function CommandPalette() {
@@ -64,11 +64,11 @@ export function CommandPalette() {
             {t("nav.settings")}
             <CommandShortcut>⌘,</CommandShortcut>
           </CommandItem>
-          <CommandItem onSelect={() => go(() => (invoke(Events["navigation.go"], { name: "settings", tab: "models" })))}>
+          <CommandItem onSelect={() => go(() => (invoke(Events["navigation.go"], { name: "settings", tab: "providers" })))}>
             <CpuIcon />
             {t("palette.manageModels")}
           </CommandItem>
-          <CommandItem onSelect={() => go(() => (invoke(Events["navigation.go"], { name: "settings", tab: "mcp" })))}>
+          <CommandItem onSelect={() => go(() => (invoke(Events["navigation.go"], { name: "settings", tab: "capabilities" })))}>
             <PlugIcon />
             {t("palette.manageMcp")}
           </CommandItem>
@@ -84,7 +84,7 @@ export function CommandPalette() {
               <MessageSquareIcon />
               <span className="truncate">{s.title || t("common.untitled")}</span>
               <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                {basename(s.cwd)} · {relativeTime(s.updatedAt)}
+                {folderName(s.cwd, appInfo.value?.home)} · {relativeTime(s.updatedAt)}
               </span>
             </CommandItem>
           ))}

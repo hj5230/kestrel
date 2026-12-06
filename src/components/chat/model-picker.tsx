@@ -1,11 +1,12 @@
 // Choosing the model and its reasoning effort: the searchable model list, and the toolbar control that shows both.
 import { Events, invoke } from "@/lib/application"
 import { useState } from "preact/hooks"
-import { BrainIcon, CheckIcon, ChevronDownIcon, Settings2Icon } from "lucide-react"
+import { CheckIcon, ChevronDownIcon, Settings2Icon } from "lucide-react"
 import { PREFERRED_EFFORTS, resolveThinking } from "@shared/effort"
 import type { ThinkingLevel } from "@shared/protocol"
 import { Button } from "@/components/ui/button"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { formatTokens } from "@/lib/format"
 import { enabledModels, findModel, providers } from "@/lib/application/state"
@@ -13,14 +14,17 @@ import { cn } from "@/lib/utils"
 import { t, type MessageKey } from "@/lib/i18n"
 import { Panel, blurOnScroll } from "./pickers"
 
+/** `onChange("", "")` means "manage providers & models"; `manage={false}` leaves that row to the caller. */
 export function ModelList({
   providerId,
   modelId,
   onChange,
+  manage = true,
 }: {
   providerId: string
   modelId: string
   onChange: (providerId: string, modelId: string) => void
+  manage?: boolean
 }) {
   const groups = providers.value
     .filter((p) => p.enabled)
@@ -52,13 +56,17 @@ export function ModelList({
             ))}
           </CommandGroup>
         ))}
-        <CommandSeparator />
-        <CommandGroup>
-          <CommandItem onSelect={() => onChange("", "")}>
-            <Settings2Icon />
-            {t("picker.manage")}
-          </CommandItem>
-        </CommandGroup>
+        {manage && (
+          <>
+            <CommandSeparator />
+            <CommandGroup>
+              <CommandItem onSelect={() => onChange("", "")}>
+                <Settings2Icon />
+                {t("picker.manage")}
+              </CommandItem>
+            </CommandGroup>
+          </>
+        )}
       </CommandList>
     </Command>
   )
@@ -91,7 +99,7 @@ export function ModelPicker({
         modelId={modelId}
         onChange={(p, m) => {
           setOpen(false)
-          if (!p) invoke(Events["navigation.go"], { name: "settings", tab: "models" })
+          if (!p) invoke(Events["navigation.go"], { name: "settings", tab: "providers" })
           else onChange(p, m)
         }}
       />
@@ -133,42 +141,56 @@ export function ModelControl({
           <span className="truncate">{current?.name ?? (modelId || t("picker.selectModel"))}</span>
           {/* The effort stays whole on narrow screens; the model name gives up its width first. */}
           {choices && <span className="shrink-0">· {selected ? effortLabel(selected) : t("picker.effortDefault")}</span>}
-          <ChevronDownIcon className="opacity-60" />
         </Button>
       }
     >
       <ModelList
         providerId={providerId}
         modelId={modelId}
+        manage={false}
         onChange={(p, m) => {
           setOpen(false)
-          if (!p) invoke(Events["navigation.go"], { name: "settings", tab: "models" })
-          else onChange(p, m)
+          onChange(p, m)
         }}
       />
-      {choices && (
-        <div className="border-t p-2.5">
-          <div className="mb-1.5 text-xs text-muted-foreground">{t("picker.thinking")}</div>
-          <div className="flex flex-wrap gap-1">
-            {choices.map((v) => (
-              <button
-                key={v}
-                type="button"
-                onClick={() => {
-                  onThinking(v)
-                  setOpen(false)
-                }}
-                className={cn(
-                  "rounded-md px-2 py-1 text-xs pointer-coarse:min-h-10",
-                  v === selected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {effortLabel(v)}
-              </button>
-            ))}
-          </div>
+      {/* Effort choices on the left, a quiet way to the provider settings on the right. */}
+      <div className="flex items-start justify-between gap-2 border-t p-2.5">
+        <div className="flex flex-wrap gap-1" role="group" aria-label={t("picker.thinking")}>
+          {choices?.map((v) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => {
+                onThinking(v)
+                setOpen(false)
+              }}
+              className={cn(
+                "rounded-md px-2 py-1 text-xs pointer-coarse:min-h-10",
+                v === selected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {effortLabel(v)}
+            </button>
+          ))}
         </div>
-      )}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className="size-6 shrink-0 text-muted-foreground pointer-coarse:size-10"
+              aria-label={t("picker.manage")}
+              onClick={() => {
+                setOpen(false)
+                invoke(Events["navigation.go"], { name: "settings", tab: "providers" })
+              }}
+            >
+              <Settings2Icon />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">{t("picker.manage")}</TooltipContent>
+        </Tooltip>
+      </div>
     </Panel>
   )
 }
@@ -178,7 +200,6 @@ export function ThinkingPicker({ value, choices = PREFERRED_EFFORTS, onChange }:
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="sm" className="gap-1 px-2 text-muted-foreground hover:text-foreground" title={t("picker.thinking")}>
-          <BrainIcon />
           <span>{choices.includes(value) ? effortLabel(value) : t("picker.effortDefault")}</span>
         </Button>
       </DropdownMenuTrigger>

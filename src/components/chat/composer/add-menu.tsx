@@ -11,6 +11,8 @@ import type { StagedFile } from "@/lib/api"
 import { isTauri, isTouch } from "@/lib/platform"
 import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
+import { folderName } from "@/lib/format"
+import { appInfo } from "@/lib/application/state"
 import { CwdBrowser } from "../pickers"
 
 const ITEM = "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-accent pointer-coarse:min-h-11"
@@ -85,7 +87,7 @@ export function AddMenu({
           <button type="button" className={cn(ITEM, "w-full min-w-0")} onClick={() => setPickingFolder(true)}>
             <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
             <span className="shrink-0">{t("composer.folder")}</span>
-            <span className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">{folder.value || "~"}</span>
+            <span title={folder.value} className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">{folderName(folder.value, appInfo.value?.home)}</span>
           </button>
         )}
       </div>

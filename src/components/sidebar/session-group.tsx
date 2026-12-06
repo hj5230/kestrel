@@ -4,6 +4,7 @@ import { ChevronRightIcon } from "lucide-react"
 import type { SessionInfo } from "@shared/protocol"
 import { SidebarGroup, SidebarGroupContent, SidebarMenu } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
+import { Fold } from "@/components/chat/fold"
 import { SessionItem } from "./session-item"
 import type { SessionGroup, SessionTree } from "./session-tree"
 
@@ -54,7 +55,7 @@ export function SessionGroupView({
       <div className="group/label flex items-center gap-0.5 pr-px pointer-coarse:-mr-px pointer-coarse:pr-0">
         <button
           type="button"
-          className="flex min-h-7 min-w-0 flex-1 items-center gap-1 rounded-md px-2.5 py-1 text-left text-xs font-normal text-muted-foreground outline-none hover:bg-sidebar-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:min-h-11"
+          className="flex min-h-7 min-w-0 flex-1 items-center gap-1 rounded-md px-2.5 py-1 text-left text-xs font-medium text-muted-foreground outline-none hover:bg-sidebar-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:min-h-11"
           aria-expanded={open}
           title={group.title !== group.label ? group.title : undefined}
           onClick={onToggle}
@@ -64,7 +65,8 @@ export function SessionGroupView({
         </button>
         {labelEnd}
       </div>
-      {open && (
+      {/* Mounted only while open, so folded groups of old sessions cost nothing. */}
+      <Fold open={open}>
         <SidebarGroupContent>
           <SidebarMenu className="gap-px">
             {group.items.flatMap((s) => {
@@ -78,7 +80,7 @@ export function SessionGroupView({
             })}
           </SidebarMenu>
         </SidebarGroupContent>
-      )}
+      </Fold>
     </SidebarGroup>
   )
 }

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command"
 import { isDesktopApp } from "@/lib/platform"
-import { basename, shortPath } from "@/lib/format"
+import { folderName, shortPath } from "@/lib/format"
 import { appInfo } from "@/lib/application/state"
 import { t } from "@/lib/i18n"
 import { blurOnScroll } from "./pickers"
@@ -60,7 +60,7 @@ export function CwdBrowser({ value, onChange, onDone }: { value: string; onChang
                 {recent.map((d) => (
                   <CommandItem key={d} value={`r ${d}`} onSelect={() => choose(d)}>
                     <FolderIcon />
-                    <span className="truncate">{basename(d)}</span>
+                    <span className="truncate">{folderName(d, home)}</span>
                     <span className="ml-auto truncate text-[11px] text-muted-foreground">{d}</span>
                   </CommandItem>
                 ))}
@@ -69,7 +69,8 @@ export function CwdBrowser({ value, onChange, onDone }: { value: string; onChang
             {isDesktopApp && (
               <>
                 <CommandSeparator />
-                <CommandGroup>
+                {/* The panel's own padding adds to the group's on the sides and bottom; match it above the row. */}
+                <CommandGroup className="pt-2">
                   <CommandItem
                     value="__browse"
                     onSelect={async () => {
@@ -95,7 +96,7 @@ export function CwdPicker({ value, onChange }: { value: string; onChange: (v: st
       <PopoverTrigger asChild>
         <Button variant="ghost" size="sm" title={value} className="max-w-60 gap-1 px-2 text-muted-foreground hover:text-foreground">
           <FolderIcon />
-          <span className="truncate">{basename(value) || "~"}</span>
+          <span className="truncate">{folderName(value, appInfo.value?.home)}</span>
           <ChevronDownIcon className="opacity-60" />
         </Button>
       </PopoverTrigger>

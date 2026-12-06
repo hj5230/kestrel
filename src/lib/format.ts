@@ -40,6 +40,14 @@ export function shortPath(p: string, home?: string): string {
   return p
 }
 
+/** A working folder as shown before it is expanded: its last segment, with `~` and the home folder shown as the
+ *  home folder's own name ("zhaoshangqi", not "~"). The full path goes in a tooltip or the expanded view. */
+export function folderName(p: string, home?: string): string {
+  const trimmed = p.replace(/\/+$/, "")
+  if (!trimmed || trimmed === "~" || (home && trimmed === home.replace(/\/+$/, ""))) return home ? basename(home) : "~"
+  return basename(trimmed)
+}
+
 export function basename(p: string): string {
   const parts = p.replace(/\/+$/, "").split("/")
   return parts[parts.length - 1] || p

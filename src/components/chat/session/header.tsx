@@ -4,7 +4,7 @@ import type { ModelConfig, SessionInfo } from "@shared/protocol"
 import { ActionMenu, type MenuNode } from "@/components/action-menu"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
-import { shortPath } from "@/lib/format"
+import { folderName, shortPath } from "@/lib/format"
 import { appInfo } from "@/lib/application/state"
 import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
@@ -42,10 +42,11 @@ export function ChatHeader({
           <button
             type="button"
             aria-label={t("chat.folder")}
+            title={shortPath(s.cwd, appInfo.value?.home)}
             className="flex min-w-0 shrink items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted pointer-coarse:min-h-10"
           >
             <FolderIcon className="size-3.5 shrink-0" />
-            <span className="truncate font-mono max-sm:hidden">{shortPath(s.cwd, appInfo.value?.home)}</span>
+            <span className="truncate max-sm:hidden">{folderName(s.cwd, appInfo.value?.home)}</span>
           </button>
         }
       />

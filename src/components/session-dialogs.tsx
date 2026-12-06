@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Input } from "@/components/ui/input"
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
-import { relativeTime, shortPath } from "@/lib/format"
+import { folderName, relativeTime } from "@/lib/format"
 import { Spinner } from "@/components/ui/spinner"
 import { appInfo, sessions } from "@/lib/application/state"
 import { cn } from "@/lib/utils"
@@ -107,7 +107,7 @@ export function ArchivedDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                   <div className="truncate text-xs text-muted-foreground">
                     {s.mergedInto
                       ? t("dialog.mergedInto", { title: sessions.value.find((x) => x.id === s.mergedInto)?.title || t("common.untitled") })
-                      : shortPath(s.cwd, appInfo.value?.home)}{" "}
+                      : folderName(s.cwd, appInfo.value?.home)}{" "}
                     · {relativeTime(s.updatedAt)}
                   </div>
                 </div>
@@ -196,7 +196,7 @@ export function MergeDialog({ source, target, onClose }: { source: SessionInfo |
                   >
                     <span className="truncate text-sm">{title(s)}</span>
                     <span className="truncate text-xs text-muted-foreground">
-                      {shortPath(s.cwd, appInfo.value?.home)} · {relativeTime(s.updatedAt)}
+                      {folderName(s.cwd, appInfo.value?.home)} · {relativeTime(s.updatedAt)}
                     </span>
                   </button>
                 ))}
