@@ -12,7 +12,7 @@ export function Automation({ s }: { s: AppSettings }) {
     <div className="grid gap-8">
       <Section title={t("settings.titleModel")}>
         <Panel>
-          <ModelRow label={t("settings.titleModel")} desc={t("settings.titleModelDesc")} value={s.titleModel} none={t("settings.titleSame")} onChange={(v) => save({ titleModel: v })} />
+          <ModelRow label={t("settings.titleModel")} info={t("settings.titleModelDesc")} value={s.titleModel} none={t("settings.titleSame")} onChange={(v) => save({ titleModel: v })} />
         </Panel>
       </Section>
       <Section title={t("settings.context")} desc={t("settings.contextDesc")}>
@@ -20,7 +20,7 @@ export function Automation({ s }: { s: AppSettings }) {
           <Row label={t("settings.autoCompact")}>
             <Switch checked={s.autoCompact} onCheckedChange={(v) => save({ autoCompact: v })} />
           </Row>
-          <Row label={t("settings.threshold")} desc={t("settings.thresholdDesc", { pct: Math.round(s.compactThreshold * 100) })}>
+          <Row label={t("settings.threshold")} info={t("settings.thresholdDesc", { pct: Math.round(s.compactThreshold * 100) })}>
             <Slider
               className="w-48"
               min={50}
@@ -30,8 +30,8 @@ export function Automation({ s }: { s: AppSettings }) {
               onValueCommit={(v: number[]) => save({ compactThreshold: v[0] / 100 })}
             />
           </Row>
-          <ModelRow label={t("settings.compactModel")} desc={t("settings.compactModelDesc")} value={s.compactModel} none={t("settings.titleSame")} onChange={(v) => save({ compactModel: v })} />
-          <Row label={t("settings.keepRecent")} desc={t("settings.keepRecentDesc")}>
+          <ModelRow label={t("settings.compactModel")} info={t("settings.compactModelDesc")} value={s.compactModel} none={t("settings.titleSame")} onChange={(v) => save({ compactModel: v })} />
+          <Row label={t("settings.keepRecent")} info={t("settings.keepRecentDesc")}>
             <Select value={String(s.keepRecentTokens)} onValueChange={(v) => save({ keepRecentTokens: Number(v) })}>
               <SelectTrigger size="sm" className="w-36">
                 <SelectValue />

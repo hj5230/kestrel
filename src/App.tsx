@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { AppSidebar } from "@/components/app-sidebar"
 import { CommandPalette } from "@/components/command-palette"
+import { LinkMenu } from "@/components/link-menu"
 import { BootScreen } from "@/components/boot-screen"
 import { PairScreen } from "@/components/pair-screen"
 import { ErrorBoundary } from "@/components/error-boundary"
@@ -11,17 +12,16 @@ import { ChatView } from "@/components/chat/chat-view"
 import { HomeView } from "@/pages/home"
 import { UsagePage } from "@/pages/usage"
 import { SettingsPage } from "@/pages/settings"
-import { isMobileApp, isPhoneShell } from "@/lib/platform"
+import { isDesktopApp, isMobileApp, isPhoneShell } from "@/lib/platform"
+import { shortcutFor } from "@/lib/shortcuts"
 import { addingMac, backRoute, bootError, deviceRevoked, pairedMac, paletteOpen, route, settings } from "@/lib/application/state"
-import { appActions } from "@/lib/app-actions"
 
 function useShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const mod = e.metaKey || e.ctrlKey
-      if (!mod) return
-      // The desktop menu bar owns these keys there; these handle the browser and the phone's keyboard.
-      const action = e.key === "k" ? appActions.search : e.key === "n" ? appActions.newSession : e.key === "," ? appActions.settings : null
+      // The desktop menu bar owns these keys there; this handles the browser and the phone's hardware keyboard.
+      if (isDesktopApp || e.defaultPrevented) return
+      const action = shortcutFor(e, settings.peek())
       if (!action) return
       e.preventDefault()
       action()
@@ -62,6 +62,7 @@ export default function App() {
       </SidebarProvider>
       <ErrorBoundary compact resetKey={paletteOpen.value}>
         <CommandPalette />
+        <LinkMenu />
       </ErrorBoundary>
       {/* Sonner's top offset ignores the notch and Dynamic Island; start below the safe area on the phone. */}
       <Toaster

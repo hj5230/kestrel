@@ -68,10 +68,10 @@ export function Updates() {
         {s.latest?.notes && (
           <Row label={t("update.notes", { version: s.latest.version })} desc={<span className="whitespace-pre-wrap">{s.latest.notes}</span>} />
         )}
-        <Row label={t("update.auto")} desc={t("update.autoDesc")}>
+        <Row label={t("update.auto")} info={t("update.autoDesc")}>
           <Switch checked={prefs.updateAutoCheck} onCheckedChange={(v) => save({ updateAutoCheck: v })} />
         </Row>
-        <Row label={t("update.channel")} desc={t("update.channelDesc")}>
+        <Row label={t("update.channel")} info={t("update.channelDesc")}>
           <ToggleGroup type="single" variant="outline" size="sm" value={prefs.updateChannel} onValueChange={(v) => v && save({ updateChannel: v as "beta" | "stable" })}>
             <ToggleGroupItem value="beta">{t("update.beta")}</ToggleGroupItem>
             <ToggleGroupItem value="stable">{t("update.stable")}</ToggleGroupItem>

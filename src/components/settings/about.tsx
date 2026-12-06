@@ -1,6 +1,6 @@
 // Settings > About: version and updates, data location and the tools Kestrel found on this Mac.
 import { Events, invoke } from "@/lib/application"
-import { FolderOpenIcon } from "lucide-react"
+import { FileJsonIcon, FolderOpenIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Panel, Row, Section } from "@/components/settings/layout"
 import { t } from "@/lib/i18n"
@@ -17,6 +17,7 @@ export function About() {
     [t("settings.framework"), "pi-agent-core + Vercel AI SDK"],
     [t("settings.dataDir"), info.dataDir],
     [t("settings.database"), info.dbPath],
+    [t("settings.settingsFile"), info.settingsPath],
     ["Shell", info.shell],
     ["ripgrep", info.ripgrep ? t("settings.rgFound") : t("settings.rgMissing")],
   ]
@@ -31,10 +32,14 @@ export function About() {
         ))}
       </Panel>
       {!isMobileApp && (
-        <div>
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => invoke(Events["app.open"], { path: info.dataDir })}>
             <FolderOpenIcon />
             {t("settings.openDataDir")}
+          </Button>
+          <Button variant="outline" size="sm" title={t("settings.settingsFileDesc")} onClick={() => invoke(Events["app.open"], { path: info.settingsPath })}>
+            <FileJsonIcon />
+            {t("settings.openSettingsFile")}
           </Button>
         </div>
       )}

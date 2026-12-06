@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact"
+import { InfoTip } from "@/components/info-tip"
 import { cn } from "@/lib/utils"
 
 export function Section({ title, desc, children, action }: { title: string; desc?: string; children: ComponentChildren; action?: ComponentChildren }) {
@@ -20,13 +21,30 @@ export function Panel({ children, className }: { children: ComponentChildren; cl
   return <div className={cn("divide-y overflow-hidden rounded-xl border bg-card", className)}>{children}</div>
 }
 
-export function Row({ label, desc, children, className }: { label: ComponentChildren; desc?: ComponentChildren; children?: ComponentChildren; className?: string }) {
+/** A setting. `info` explains it and sits behind an ⓘ beside the label; `desc` is for live facts that belong in
+ *  view (an address, a status, a path that was found). */
+export function Row({
+  label,
+  info,
+  desc,
+  children,
+  className,
+}: {
+  label: ComponentChildren
+  info?: ComponentChildren
+  desc?: ComponentChildren
+  children?: ComponentChildren
+  className?: string
+}) {
   return (
     // Wraps on narrow screens: the label keeps a readable width and a wide control (select, slider)
     // drops below it instead of squeezing the label into a sliver.
     <div className={cn("flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3.5", className)}>
       <div className="min-w-0 flex-1 basis-36">
-        <div className="text-sm font-medium">{label}</div>
+        <div className="flex items-center gap-1.5 text-sm font-medium">
+          {label}
+          {info && <InfoTip>{info}</InfoTip>}
+        </div>
         {desc && <div className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{desc}</div>}
       </div>
       {children && <div className="ml-auto flex shrink-0 items-center gap-2">{children}</div>}

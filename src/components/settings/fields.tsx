@@ -42,9 +42,9 @@ export function LinesEditor({ value, onCommit, placeholder, rows = 3 }: { value:
 
 /** A textarea that saves when it loses focus. */
 /** A model picker for a background task; an empty value means the `none` choice. */
-export function ModelRow({ label, desc, value, none, onChange }: { label: string; desc?: string; value: string; none: string; onChange: (v: string) => void }) {
+export function ModelRow({ label, info, value, none, onChange }: { label: string; info?: string; value: string; none: string; onChange: (v: string) => void }) {
   return (
-    <Row label={label} desc={desc}>
+    <Row label={label} info={info}>
       <Select value={value || "__none"} onValueChange={(v) => onChange(v === "__none" ? "" : v)}>
         <SelectTrigger size="sm" className="w-56">
           <SelectValue />

@@ -1,4 +1,4 @@
-// Settings > General: language, appearance, defaults for new sessions, sending, transcript view and cues.
+// Settings > General: language, appearance (theme, fonts, size, width), defaults for new sessions, sending and cues.
 import { Events, invoke } from "@/lib/application"
 import type { AppSettings } from "@shared/protocol"
 import { Switch } from "@/components/ui/switch"
@@ -10,19 +10,23 @@ import { VIEWS } from "@/components/chat/view-picker"
 import { shortPath } from "@/lib/format"
 import { t, type MessageKey } from "@/lib/i18n"
 import { appInfo, enabledModels } from "@/lib/application/state"
-import { isMobileApp, isTouch } from "@/lib/platform"
+import { isDesktopApp, isMobileApp, isTouch } from "@/lib/platform"
+import { UI_SCALES } from "@/lib/appearance"
 import { feedbackPrefs } from "@/lib/application/state"
-import { cn } from "@/lib/utils"
 import { save } from "./fields"
 
-export const ACCENTS: { value: AppSettings["accent"]; color: string }[] = [
-  { value: "neutral", color: "var(--foreground)" },
-  { value: "blue", color: "oklch(0.546 0.245 262.881)" },
-  { value: "violet", color: "oklch(0.541 0.281 293.009)" },
-  { value: "emerald", color: "oklch(0.596 0.145 163.225)" },
-  { value: "orange", color: "oklch(0.646 0.222 41.116)" },
-  { value: "rose", color: "oklch(0.586 0.253 17.585)" },
-]
+/** A row of choices; the value is one of `options`, labelled `${prefix}.${option}`. */
+function Choice<T extends string>({ value, options, prefix, onChange }: { value: T; options: readonly T[]; prefix: string; onChange: (v: T) => void }) {
+  return (
+    <ToggleGroup type="single" variant="outline" size="sm" value={value} onValueChange={(v) => v && onChange(v as T)}>
+      {options.map((o) => (
+        <ToggleGroupItem key={o} value={o} className="px-3">
+          {t(`${prefix}.${o}` as MessageKey)}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  )
+}
 
 export function General({ s }: { s: AppSettings }) {
   return (
@@ -41,32 +45,33 @@ export function General({ s }: { s: AppSettings }) {
             </Select>
           </Row>
           <Row label={t("settings.theme")}>
-            <ToggleGroup type="single" variant="outline" size="sm" value={s.theme} onValueChange={(v) => v && save({ theme: v as any })}>
-              <ToggleGroupItem value="system" className="px-3">
-                {t("settings.theme.system")}
-              </ToggleGroupItem>
-              <ToggleGroupItem value="light" className="px-3">
-                {t("settings.theme.light")}
-              </ToggleGroupItem>
-              <ToggleGroupItem value="dark" className="px-3">
-                {t("settings.theme.dark")}
-              </ToggleGroupItem>
-            </ToggleGroup>
+            <Choice value={s.theme} options={["system", "light", "dark"] as const} prefix="settings.theme" onChange={(v) => save({ theme: v })} />
           </Row>
-          <Row label={t("settings.accent")}>
-            <div className="flex gap-2">
-              {ACCENTS.map((a) => (
-                <button
-                  key={a.value}
-                  type="button"
-                  title={t(`accent.${a.value}` as MessageKey)}
-                  onClick={() => save({ accent: a.value })}
-                  className={cn("size-6 rounded-full ring-offset-2 ring-offset-card transition pointer-coarse:size-8", s.accent === a.value ? "ring-2 ring-ring" : "hover:scale-110")}
-                  style={{ background: a.color }}
-                />
-              ))}
-            </div>
+          <Row label={t("settings.font")}>
+            <Choice value={s.font} options={["google", "system", "serif"] as const} prefix="settings.font" onChange={(v) => save({ font: v })} />
           </Row>
+          <Row label={t("settings.codeFont")}>
+            <Choice value={s.codeFont} options={["google", "system"] as const} prefix="settings.codeFont" onChange={(v) => save({ codeFont: v })} />
+          </Row>
+          <Row label={t("settings.uiScale")} info={isDesktopApp ? t("settings.uiScaleDesc") : undefined}>
+            <Select value={String(s.uiScale)} onValueChange={(v) => save({ uiScale: Number(v) })}>
+              <SelectTrigger size="sm" className="w-28">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {UI_SCALES.map((z) => (
+                  <SelectItem key={z} value={String(z)}>
+                    {Math.round(z * 100)}%
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Row>
+          {!isMobileApp && (
+            <Row label={t("settings.transcriptWidth.label")}>
+              <Choice value={s.transcriptWidth} options={["narrow", "wide", "full"] as const} prefix="settings.transcriptWidth" onChange={(v) => save({ transcriptWidth: v })} />
+            </Row>
+          )}
         </Panel>
       </Section>
       <Section title={t("settings.defaults")} desc={t("settings.defaultsDesc")}>
@@ -77,7 +82,7 @@ export function General({ s }: { s: AppSettings }) {
           <Row label={t("settings.model")}>
             <ModelPicker providerId={s.defaultProviderId} modelId={s.defaultModelId} onChange={(p, m) => save({ defaultProviderId: p, defaultModelId: m })} />
           </Row>
-          <Row label={t("settings.thinking")} desc={t("settings.thinkingDesc")}>
+          <Row label={t("settings.thinking")}>
             <ThinkingPicker value={s.defaultThinking} choices={enabledModels.value.find((m) => m.providerId === s.defaultProviderId && m.id === s.defaultModelId)?.efforts ?? []} onChange={(v) => save({ defaultThinking: v })} />
           </Row>
           <Row label={t("settings.permission")}>
@@ -101,7 +106,7 @@ export function General({ s }: { s: AppSettings }) {
               </Select>
             </Row>
           )}
-          <Row label={t("settings.transcriptView")} desc={t("settings.transcriptViewDesc")}>
+          <Row label={t("settings.transcriptView")} info={t("settings.transcriptViewDesc")}>
             <Select value={s.transcriptView} onValueChange={(v) => save({ transcriptView: v as AppSettings["transcriptView"] })}>
               <SelectTrigger size="sm" className="w-44">
                 <SelectValue />
@@ -115,10 +120,10 @@ export function General({ s }: { s: AppSettings }) {
               </SelectContent>
             </Select>
           </Row>
-          <Row label={t("settings.notify")} desc={t("settings.notifyDesc")}>
+          <Row label={t("settings.notify")} info={t("settings.notifyDesc")}>
             <Switch checked={s.notifyOnFinish} onCheckedChange={(v) => save({ notifyOnFinish: v })} />
           </Row>
-          <Row label={t("settings.sounds")} desc={t("settings.soundsDesc")}>
+          <Row label={t("settings.sounds")} info={t("settings.soundsDesc")}>
             <Switch
               checked={feedbackPrefs.value.sound}
               onCheckedChange={(v) => {
@@ -128,7 +133,7 @@ export function General({ s }: { s: AppSettings }) {
             />
           </Row>
           {isMobileApp && (
-            <Row label={t("settings.haptics")} desc={t("settings.hapticsDesc")}>
+            <Row label={t("settings.haptics")} info={t("settings.hapticsDesc")}>
               <Switch checked={feedbackPrefs.value.haptics} onCheckedChange={(v) => invoke(Events["feedback.update"], { haptics: v })} />
             </Row>
           )}

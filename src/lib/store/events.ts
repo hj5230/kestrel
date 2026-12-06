@@ -7,7 +7,7 @@ import { onPairedMacChanged } from "../pairing"
 import { isMobileApp, isTauri } from "../platform"
 import { feedback } from "../feedback"
 import { loadUpdateStatus, updateStatus } from "../update"
-import { route, sessions, settings, mcpServers, memoryRev, connected, remoteStatus, pairedMac, pairedMacs, deviceRevoked, unseen, setUnseen, markSeen, details, loadDetail, patchDetail, refreshSessions, refreshProviders, upsertSession } from "../store"
+import { route, sessions, settings, mcpServers, memoryRev, connected, remoteStatus, pairedMac, pairedMacs, deviceRevoked, unseen, setUnseen, markSeen, details, loadDetail, patchDetail, refreshSessions, refreshProviders, reloadSettings, upsertSession } from "../store"
 
 export async function notify(title: string, body: string) {
   if (!isTauri || document.hasFocus()) return
@@ -121,6 +121,9 @@ export function handleEvents() {
         break
       case "models_updated":
         void refreshProviders()
+        break
+      case "settings_changed":
+        void reloadSettings().catch(() => {})
         break
       case "notice":
         if (e.level === "error") toast.error(e.text)

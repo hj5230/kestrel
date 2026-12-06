@@ -1,6 +1,6 @@
 import { Events, invoke } from "@/lib/application"
 import { useEffect, useMemo, useState } from "preact/hooks"
-import { BrainIcon, FolderOpenIcon, PlusIcon } from "lucide-react"
+import { ArrowRightIcon, BrainIcon, FolderOpenIcon, PlusIcon } from "lucide-react"
 import { toast } from "sonner"
 import type { AppSettings, MemorySummary } from "@shared/protocol"
 import { Button } from "@/components/ui/button"
@@ -8,7 +8,6 @@ import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import { Input } from "@/components/ui/input"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { MemoryModels } from "./memory-models"
 import { Panel, Row, Section } from "./layout"
 import { relativeTime } from "@/lib/format"
 import { t, type MessageKey } from "@/lib/i18n"
@@ -50,10 +49,10 @@ export function MemorySettings({ s }: { s: AppSettings }) {
     <div className="grid gap-8">
       <Section title={t("memory.title")} desc={t("memory.desc")}>
         <Panel>
-          <Row label={t("memory.enable")} desc={t("memory.enableDesc")}>
+          <Row label={t("memory.enable")} info={t("memory.enableDesc")}>
             <Switch checked={s.memoryEnabled} onCheckedChange={(v) => invoke(Events["settings.update"], { memoryEnabled: v }).catch((e) => toast.error(e.message))} />
           </Row>
-          <Row label={t("memory.autoSave")} desc={t("memory.autoSaveDesc")}>
+          <Row label={t("memory.autoSave")} info={t("memory.autoSaveDesc")}>
             <Switch
               checked={s.memoryAutoSave}
               disabled={!s.memoryEnabled}
@@ -63,7 +62,14 @@ export function MemorySettings({ s }: { s: AppSettings }) {
         </Panel>
       </Section>
 
-      <MemoryModels s={s} />
+      <Panel>
+        <Row label={t("memory.models")} info={t("memory.modelsElsewhere")}>
+          <Button variant="outline" size="sm" onClick={() => invoke(Events["navigation.go"], { name: "settings", tab: "plugins" })}>
+            {t("memory.configureModels")}
+            <ArrowRightIcon />
+          </Button>
+        </Row>
+      </Panel>
 
       <Section
         title={list ? t("memory.notesN", { n: list.length }) : t("memory.notes")}

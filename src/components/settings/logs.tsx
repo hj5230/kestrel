@@ -25,7 +25,7 @@ export function Logs() {
   return (
     <Section title={t("log.title")} desc={t("log.desc", { routine: info?.routineDays ?? 7, important: info?.importantDays ?? 90 })}>
       <Panel>
-        <Row label={t("log.level")} desc={t(level === "verbose" ? "log.levelVerboseDesc" : "log.levelNormalDesc")}>
+        <Row label={t("log.level")} info={t(level === "verbose" ? "log.levelVerboseDesc" : "log.levelNormalDesc")}>
           <ToggleGroup type="single" variant="outline" size="sm" value={level} onValueChange={(v) => v && invoke(Events["settings.update"], { logLevel: v as "normal" | "verbose" }).then(reload)}>
             <ToggleGroupItem value="normal">{t("log.normal")}</ToggleGroupItem>
             <ToggleGroupItem value="verbose">{t("log.verbose")}</ToggleGroupItem>

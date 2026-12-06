@@ -13,13 +13,25 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Settings → General picks the fonts (data-font, data-code-font on <html>) and the conversation width. */
+:root {
+    --app-font-sans: 'Google Sans Flex Variable', 'PingFang SC', 'Hiragino Sans GB', -apple-system, BlinkMacSystemFont, sans-serif;
+    --app-font-mono: 'Google Sans Code Variable', 'PingFang SC', 'Hiragino Sans GB', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --transcript-width: 48rem;
+}
+:root[data-font="system"] { --app-font-sans: 'PingFang SC', 'Hiragino Sans GB', -apple-system, BlinkMacSystemFont, sans-serif; }
+:root[data-font="serif"] { --app-font-sans: 'New York', ui-serif, Georgia, 'Songti SC', 'STSong', serif; }
+:root[data-code-font="system"] { --app-font-mono: ui-monospace, SFMono-Regular, Menlo, 'PingFang SC', monospace; }
+:root[data-transcript-width="narrow"] { --transcript-width: 40rem; }
+:root[data-transcript-width="full"] { --transcript-width: 100%; }
+
 @theme inline {
     --font-heading: var(--font-sans);
     /* CJK fonts go before the system-font keywords: WebKit treats -apple-system as covering every
        character and never falls through to later families, yet on iOS its cascade can lack Han
        glyphs, which then render as boxes. Google Sans still wins for Latin since it comes first. */
-    --font-sans: 'Google Sans Flex Variable', 'PingFang SC', 'Hiragino Sans GB', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-mono: 'Google Sans Code Variable', 'PingFang SC', 'Hiragino Sans GB', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-sans: var(--app-font-sans);
+    --font-mono: var(--app-font-mono);
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);

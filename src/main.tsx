@@ -4,6 +4,7 @@ import { Events, invoke } from "./lib/application"
 import { devicePreview, isDesktopApp, isMobileApp } from "./lib/platform"
 import { trackVisualViewport } from "./lib/viewport"
 import { routeExternalLinks } from "./lib/links"
+import { restoreAppearance } from "./lib/appearance"
 import { initFeedback } from "./lib/feedback"
 import { initLog } from "./lib/log"
 import { trackScrollbarWidth } from "./lib/scrollbar"
@@ -15,11 +16,7 @@ if (isMobileApp) {
   trackVisualViewport()
 }
 
-try {
-  const t = JSON.parse(localStorage.getItem("kestrel-theme") ?? "null")
-  if (t?.dark) document.documentElement.classList.add("dark")
-  if (t?.accent && t.accent !== "neutral") document.documentElement.dataset.accent = t.accent
-} catch {}
+restoreAppearance()
 
 if (devicePreview) void import("./lib/device-preview").then((m) => m.startDevicePreview())
 

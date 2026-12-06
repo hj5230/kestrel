@@ -6,35 +6,24 @@ import { appActions } from "./app-actions"
 import { lang, t } from "./i18n"
 import { logger } from "./log"
 import { Events, invoke as dispatch } from "./application"
+import { settings } from "./application/state"
+import { accelerator, keysFor } from "./shortcuts"
 
 const log = logger("menu")
 const REPO = "https://github.com/hj5230/kestrel"
-const ZOOM_STEPS = [0.75, 0.85, 1, 1.1, 1.25, 1.5]
-const ZOOM_KEY = "kestrel-zoom"
 
 export async function installAppMenu() {
-  const [{ Menu, Submenu, MenuItem, PredefinedMenuItem }, { getName }, { getCurrentWebview }, { invoke }, { openUrl }] = await Promise.all([
+  const [{ Menu, Submenu, MenuItem, PredefinedMenuItem }, { getName }, { invoke }, { openUrl }] = await Promise.all([
     import("@tauri-apps/api/menu"),
     import("@tauri-apps/api/app"),
-    import("@tauri-apps/api/webview"),
     import("@tauri-apps/api/core"),
     import("@tauri-apps/plugin-opener"),
   ])
   const app = await getName()
-  const webview = getCurrentWebview()
   const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : String(e))
 
-  let zoom = Number(localStorage.getItem(ZOOM_KEY)) || 1
-  const applyZoom = (next: number) => {
-    zoom = next
-    localStorage.setItem(ZOOM_KEY, String(zoom))
-    webview.setZoom(zoom).catch(fail)
-  }
-  const step = (dir: 1 | -1) => {
-    const i = ZOOM_STEPS.findIndex((z) => z >= zoom - 0.001)
-    applyZoom(ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, Math.max(0, (i < 0 ? ZOOM_STEPS.length - 1 : i) + dir))])
-  }
-  if (zoom !== 1) applyZoom(zoom)
+  // Accelerators come from the shortcut table, with the user's own keys from Settings → Shortcuts.
+  const keys = (id: string) => accelerator(keysFor(id, settings.value))
 
   const sep = () => PredefinedMenuItem.new({ item: "Separator" })
   const item = (text: string, action: () => unknown, accelerator?: string) => MenuItem.new({ text, accelerator, action: () => void action() })
@@ -52,7 +41,7 @@ export async function installAppMenu() {
           return dispatch(Events["update.check"]).catch(fail)
         }),
         await sep(),
-        await item(t("menu.settings"), appActions.settings, "CmdOrCtrl+,"),
+        await item(t("menu.settings"), appActions.settings, keys("settings")),
         await sep(),
         await native("Services", t("menu.services")),
         await sep(),
@@ -65,7 +54,7 @@ export async function installAppMenu() {
     })
     const file = await Submenu.new({
       text: t("menu.file"),
-      items: [await item(t("menu.newSession"), appActions.newSession, "CmdOrCtrl+N"), await sep(), await native("CloseWindow", t("menu.closeWindow"))],
+      items: [await item(t("menu.newSession"), appActions.newSession, keys("newSession")), await sep(), await native("CloseWindow", t("menu.closeWindow"))],
     })
     const edit = await Submenu.new({
       text: t("menu.edit"),
@@ -82,16 +71,16 @@ export async function installAppMenu() {
     const view = await Submenu.new({
       text: t("menu.view"),
       items: [
-        await item(t("menu.toggleSidebar"), appActions.toggleSidebar, "CmdOrCtrl+B"),
-        await item(t("menu.search"), appActions.search, "CmdOrCtrl+K"),
+        await item(t("menu.toggleSidebar"), appActions.toggleSidebar, keys("toggleSidebar")),
+        await item(t("menu.search"), appActions.search, keys("search")),
         await sep(),
-        await item(t("menu.actualSize"), () => applyZoom(1), "CmdOrCtrl+0"),
-        await item(t("menu.zoomIn"), () => step(1), "CmdOrCtrl+="),
-        await item(t("menu.zoomOut"), () => step(-1), "CmdOrCtrl+-"),
+        await item(t("menu.actualSize"), () => appActions.zoom(0).catch(fail), keys("actualSize")),
+        await item(t("menu.zoomIn"), () => appActions.zoom(1).catch(fail), keys("zoomIn")),
+        await item(t("menu.zoomOut"), () => appActions.zoom(-1).catch(fail), keys("zoomOut")),
         await sep(),
         await native("Fullscreen", t("menu.fullScreen")),
         await sep(),
-        await item(t("menu.devtools"), () => invoke("toggle_devtools").catch(fail), "Alt+CmdOrCtrl+I"),
+        await item(t("menu.devtools"), () => invoke("toggle_devtools").catch(fail), keys("devtools")),
       ],
     })
     const windowMenu = await Submenu.new({
@@ -116,9 +105,15 @@ export async function installAppMenu() {
   }
 
   await build()
-  let first = true
-  lang.subscribe(() => {
-    if (first) return void (first = false)
+  // Rebuilt when the labels' language or a shortcut changes.
+  let shown = ""
+  const rebuild = () => {
+    const next = lang.value + JSON.stringify(settings.value?.shortcuts ?? {})
+    if (next === shown) return
+    shown = next
     build().catch((e) => log.warn("menu could not be rebuilt", { error: e }))
-  })
+  }
+  shown = lang.value + JSON.stringify(settings.value?.shortcuts ?? {})
+  lang.subscribe(rebuild)
+  settings.subscribe(rebuild)
 }

@@ -7,6 +7,7 @@ export const systemQueries = {
   "settings.get": empty<AppSettings>("settings.get"),
   "history.status": empty<HistoryStatus>("history.status"),
   "media.status": empty<{ path: string | null; configured: boolean; version: string | null }>("media.status"),
+  "tools.status": empty<{ shell: string; ripgrep: string | null }>("tools.status"),
   "permissions.defaults": empty<{ bashWhitelist: string[] }>("permissions.defaults"),
   "usage.summary": wire<{ days?: number }, UsageSummary>("usage.summary"),
   "fs.complete": wire<{ cwd: string; query: string; limit?: number }, string[]>("fs.complete"),

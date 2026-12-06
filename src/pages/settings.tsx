@@ -1,5 +1,6 @@
 // Settings take the whole window, over the session list rather than inside it: a sidebar of sections styled like
 // the session sidebar, and the section itself. Back (or Escape) returns to the page underneath, which stays mounted.
+import type { JSX } from "preact"
 import { useEffect, useState } from "preact/hooks"
 import { ChevronLeftIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -9,37 +10,41 @@ import { HistorySettings, MemorySettings } from "@/components/settings/memory"
 import { MobileSettings } from "@/components/settings/mobile"
 import { ConnectionSettings } from "@/components/settings/connection"
 import { SettingsNav, sidebarRow } from "@/components/settings/settings-nav"
+import { settingsTab, type SettingsTab } from "@/components/settings/tabs"
 import { appActions } from "@/lib/app-actions"
 import { t, type MessageKey } from "@/lib/i18n"
 import { settings } from "@/lib/application/state"
-import { isDesktopApp } from "@/lib/platform"
+import { isDesktopApp, isMobileApp } from "@/lib/platform"
 import { cn } from "@/lib/utils"
 import type { AppSettings } from "@shared/protocol"
 import { About } from "../components/settings/about"
 import { Automation } from "../components/settings/automation"
-import { Execution } from "../components/settings/execution"
+import { Plugins } from "../components/settings/plugins"
 import { General } from "../components/settings/general"
 import { Permissions } from "../components/settings/permissions"
+import { Shortcuts } from "../components/settings/shortcuts"
 import { Skills, Instructions } from "../components/settings/skills"
 
-function Section({ tab, s }: { tab: string; s: AppSettings }) {
-  if (tab === "execution") return <Execution s={s} />
-  if (tab === "automation") return <Automation s={s} />
-  if (tab === "history") return <HistorySettings s={s} />
-  if (tab === "models") return <ModelsSettings />
-  if (tab === "mcp") return <McpSettings />
-  if (tab === "skills") return <Skills s={s} />
-  if (tab === "instructions") return <Instructions s={s} />
-  if (tab === "memory") return <MemorySettings s={s} />
-  if (tab === "permissions") return <Permissions s={s} />
-  if (tab === "mobile") return <MobileSettings />
-  if (tab === "connection") return <ConnectionSettings />
-  if (tab === "about") return <About />
-  return <General s={s} />
+/** What each section shows, top to bottom. Sections built from several former pages list them in order. */
+const SECTIONS: Record<SettingsTab, (s: AppSettings) => JSX.Element[]> = {
+  general: (s) => [<General s={s} />, <Automation s={s} />],
+  providers: () => [<ModelsSettings />],
+  permissions: (s) => [<Permissions s={s} />],
+  personalization: (s) => [<Instructions s={s} />],
+  capabilities: (s) => [<Skills s={s} />, <McpSettings />],
+  plugins: (s) => [<Plugins s={s} />],
+  memory: (s) => [<MemorySettings s={s} />, <HistorySettings s={s} />],
+  connectivity: () => [isMobileApp ? <ConnectionSettings /> : <MobileSettings />],
+  shortcuts: (s) => [<Shortcuts s={s} />],
+  about: () => [<About />],
+}
+
+function Section({ tab, s }: { tab: SettingsTab; s: AppSettings }) {
+  return <div className="grid gap-8">{SECTIONS[tab](s).map((el, i) => <div key={i}>{el}</div>)}</div>
 }
 
 export function SettingsPage({ tab }: { tab?: string }) {
-  const current = tab ?? "general"
+  const current = settingsTab(tab)
   const s = settings.value!
   const [query, setQuery] = useState("")
   // Escape leaves Settings, unless a dialog or menu took it first (Radix marks it handled) or a field has focus.

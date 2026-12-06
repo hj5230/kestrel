@@ -38,7 +38,7 @@ export function Permissions({ s }: { s: AppSettings }) {
       </Section>
       <Section title={t("settings.autoReview")} desc={t("settings.autoReviewDesc")}>
         <Panel>
-          <ModelRow label={t("settings.autoModel")} desc={t("settings.autoModelDesc")} value={s.autoModel} none={t("settings.autoModelNone")} onChange={(v) => save({ autoModel: v })} />
+          <ModelRow label={t("settings.autoModel")} info={t("settings.autoModelDesc")} value={s.autoModel} none={t("settings.autoModelNone")} onChange={(v) => save({ autoModel: v })} />
         </Panel>
         {(
           [

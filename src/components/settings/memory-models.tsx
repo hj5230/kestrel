@@ -2,6 +2,7 @@
 import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
 import { toast } from "sonner"
+import { ArrowRightIcon } from "lucide-react"
 import type { AppSettings, MemoryStatus } from "@shared/protocol"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -34,7 +35,16 @@ export function MemoryModels({ s }: { s: AppSettings }) {
     finally { setBusy(false) }
   }
   return (
-    <Section title={t("memory.models")} desc={t("memory.modelsDesc")}>
+    <Section
+      title={t("memory.models")}
+      desc={t("memory.modelsDesc")}
+      action={
+        <Button variant="outline" size="sm" onClick={() => invoke(Events["navigation.go"], { name: "settings", tab: "memory" })}>
+          {t("memory.openMemory")}
+          <ArrowRightIcon />
+        </Button>
+      }
+    >
       <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void action(() => invoke(Events["settings.update"], { memoryEmbedding: embedding, memoryReranker: reranker }), t("memory.configSaved")) }}>
         <div className="grid min-w-0 gap-4 lg:grid-cols-2">
           {(["embedding", "reranker"] as const).map((kind) => {

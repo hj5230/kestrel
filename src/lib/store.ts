@@ -4,6 +4,7 @@ import { computed, signal, type Signal } from "@preact/signals"
 import type { AppInfo, AppSettings, McpServerStatus, ModelConfig, ProviderConfig, RemoteStatus, SessionDetail, SessionInfo } from "@shared/protocol"
 import { connectEvents, disconnectEvents, rpc } from "./api"
 import { setLang } from "./i18n"
+import { applyAppearance } from "./appearance"
 import { connectionGeneration } from "./connection-generation"
 import { getPairedMac, listMacs, type PairedMac } from "./pairing"
 import { isMobileApp } from "./platform"
@@ -150,23 +151,17 @@ export async function updateSettings(patch: Partial<AppSettings>) {
   applyTheme()
 }
 
-const media = typeof window !== "undefined" ? window.matchMedia("(prefers-color-scheme: dark)") : null
-
 export function applyTheme() {
-  const s = settings.value
-  const root = document.documentElement
-  const theme = s?.theme ?? "system"
-  const dark = theme === "dark" || (theme === "system" && !!media?.matches)
-  root.classList.toggle("dark", dark)
-  root.style.colorScheme = dark ? "dark" : "light"
-  if (s && s.accent !== "neutral") root.dataset.accent = s.accent
-  else delete root.dataset.accent
-  try {
-    localStorage.setItem("kestrel-theme", JSON.stringify({ dark, accent: s?.accent ?? "neutral" }))
-  } catch {}
+  applyAppearance(settings.value)
 }
 
-media?.addEventListener("change", applyTheme)
+/** The settings changed somewhere else: another window, the phone, or an edit of the settings file. */
+export async function reloadSettings() {
+  settings.value = await rpc<AppSettings>("settings.get")
+  setLogVerbosity(settings.value.logLevel)
+  setLang(settings.value.language)
+  applyTheme()
+}
 
 export function openSession(id: string) {
   route.value = { name: "chat", sessionId: id }

@@ -64,7 +64,7 @@ export function HomeView() {
             <KeyRoundIcon className="size-6 text-muted-foreground" />
             <div className="text-sm font-medium">{t("home.noModels")}</div>
             <div className="max-w-sm text-xs text-muted-foreground">{t("home.noModelsDesc")}</div>
-            <Button onClick={() => (invoke(Events["navigation.go"], { name: "settings", tab: "models" }))}>
+            <Button onClick={() => (invoke(Events["navigation.go"], { name: "settings", tab: "providers" }))}>
               {t("home.addProvider")}
               <ArrowRightIcon />
             </Button>
@@ -72,7 +72,7 @@ export function HomeView() {
         )}
       </div>
       {!noModels && (
-        <div data-keyboard-dock className="mx-auto w-full max-w-3xl shrink-0 px-4 pb-[max(0px,calc(var(--safe-bottom)-1.25rem))] md:px-6">
+        <div data-keyboard-dock className="mx-auto w-full max-w-(--transcript-width) shrink-0 px-4 pb-[max(0px,calc(var(--safe-bottom)-1.25rem))] md:px-6">
           <Composer
             cwd={cwd}
             autoFocus

@@ -33,7 +33,7 @@ export type VizTheme = ReturnType<typeof vizTheme>
 export function EChart({ option, height = 280 }: { option: (t: VizTheme) => echarts.EChartsCoreOption; height?: number }) {
   const ref = useRef<HTMLDivElement>(null)
   const chart = useRef<echarts.ECharts | null>(null)
-  const themeKey = `${settings.value?.theme}-${settings.value?.accent}`
+  const themeKey = settings.value?.theme
 
   useEffect(() => {
     if (!ref.current) return

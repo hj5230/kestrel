@@ -1,4 +1,4 @@
-// Settings > Skills and Instructions: where skills, commands and instruction files are found, and which are on.
+// Settings > Capabilities (skills) and Personalization (instructions and slash commands): where they are found and which are on.
 import { Events, invoke } from "@/lib/application"
 import { useEffect, useMemo, useState } from "preact/hooks"
 import type { AppSettings, SkillInfo } from "@shared/protocol"
@@ -27,9 +27,6 @@ export function Skills({ s }: { s: AppSettings }) {
     <div className="grid gap-8">
       <Section title={t("settings.skillDirs")} desc={t("settings.skillDirsDesc")}>
         <LinesEditor value={s.skillDirs} onCommit={(v) => save({ skillDirs: v })} />
-      </Section>
-      <Section title={t("settings.commandDirs")} desc={t("settings.commandDirsDesc")}>
-        <LinesEditor value={s.commandDirs} onCommit={(v) => save({ commandDirs: v })} rows={2} />
       </Section>
       <Section
         title={skills ? t("settings.skillsFoundN", { on: enabledCount, all: skills.length }) : t("settings.skillsFound")}
@@ -85,12 +82,15 @@ export function Instructions({ s }: { s: AppSettings }) {
           onBlur={() => text !== s.systemPromptAppend && save({ systemPromptAppend: text })}
         />
       </Section>
+      <Section title={t("settings.commandDirs")} desc={t("settings.commandDirsDesc")}>
+        <LinesEditor value={s.commandDirs} onCommit={(v) => save({ commandDirs: v })} rows={2} />
+      </Section>
       <Section title={t("settings.instructionFiles")} desc={t("settings.instructionFilesDesc")}>
         <LinesEditor value={s.instructionFiles} onCommit={(v) => save({ instructionFiles: v })} />
       </Section>
       <Section title={t("settings.projectInstructions")}>
         <Panel>
-          <Row label={t("settings.loadProject")} desc={t("settings.loadProjectDesc")}>
+          <Row label={t("settings.loadProject")} info={t("settings.loadProjectDesc")}>
             <Switch checked={s.loadProjectInstructions} onCheckedChange={(v) => save({ loadProjectInstructions: v })} />
           </Row>
         </Panel>

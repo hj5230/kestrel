@@ -178,11 +178,11 @@ export function MobileSettings() {
     <div className="grid gap-8">
       <Section title={t("mobile.title")} desc={t("mobile.desc")}>
         <Panel>
-          <Row label={t("mobile.enable")} desc={t("mobile.enableDesc")}>
+          <Row label={t("mobile.enable")} info={t("mobile.enableDesc")}>
             <Switch checked={status.enabled} onCheckedChange={(v) => report(invoke(Events["remote.configure"], { enabled: v }))} />
           </Row>
           {status.enabled && (
-            <Row label={t("mobile.stayAwake")} desc={t("mobile.stayAwakeDesc")}>
+            <Row label={t("mobile.stayAwake")} info={t("mobile.stayAwakeDesc")}>
               <Switch checked={status.stayAwake} onCheckedChange={(v) => report(invoke(Events["remote.stayAwake"], { on: v }))} />
             </Row>
           )}

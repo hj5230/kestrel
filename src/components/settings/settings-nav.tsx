@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils"
 import { SETTINGS_TABS } from "./tabs"
 
 /** The session sidebar's row: same height, inset, type and fills. */
-export const sidebarRow = "flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2.5 text-left text-[13px] transition-colors pointer-coarse:min-h-11 [&_svg]:size-4 [&_svg]:shrink-0"
+// No colour transition: the session rows have none, and a 150ms fade made the hover fill trail the pointer.
+export const sidebarRow = "flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2.5 text-left text-[13px] pointer-coarse:min-h-11 [&_svg]:size-4 [&_svg]:shrink-0"
 const rowIdle = "text-muted-foreground hover:bg-sidebar-hover"
 const rowActive = "bg-sidebar-accent text-sidebar-accent-foreground"
 

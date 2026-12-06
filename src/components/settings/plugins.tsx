@@ -1,4 +1,5 @@
-// Settings > Execution: shell timeout, network proxy and web search, and the ffmpeg used to convert images.
+// Settings > Plugins: what the agent reaches outside the app. The shell and ripgrep it finds on this Mac, ffmpeg for
+// pictures, the network proxy, Tavily for web search, and the Embedding and Reranker models memory needs.
 import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
 import type { AppSettings } from "@shared/protocol"
@@ -7,13 +8,15 @@ import { Panel, Row, Section } from "@/components/settings/layout"
 import { t } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { save, BlurInput } from "./fields"
+import { MemoryModels } from "./memory-models"
 
-export function Execution({ s }: { s: AppSettings }) {
+export function Plugins({ s }: { s: AppSettings }) {
   return (
     <div className="grid gap-8">
       <Section title={t("settings.exec")}>
         <Panel>
-          <Row label={t("settings.bashTimeout")} desc={t("settings.bashTimeoutDesc")}>
+          <ToolRows />
+          <Row label={t("settings.bashTimeout")} info={t("settings.bashTimeoutDesc")}>
             <BlurInput
               type="number"
               className="w-24 text-right"
@@ -21,8 +24,13 @@ export function Execution({ s }: { s: AppSettings }) {
               onCommit={(v) => save({ bashTimeoutSec: Math.max(5, Math.min(600, Number(v) || 120)) })}
             />
           </Row>
-          <Row label={t("settings.proxy")} desc={t("settings.proxyDesc")}>
-            <Select value={s.proxyMode} onValueChange={(v) => save({ proxyMode: v as any })}>
+          <FfmpegRow s={s} />
+        </Panel>
+      </Section>
+      <Section title={t("settings.network")}>
+        <Panel>
+          <Row label={t("settings.proxy")} info={t("settings.proxyDesc")}>
+            <Select value={s.proxyMode} onValueChange={(v) => save({ proxyMode: v as AppSettings["proxyMode"] })}>
               <SelectTrigger size="sm" className="w-52">
                 <SelectValue />
               </SelectTrigger>
@@ -38,7 +46,11 @@ export function Execution({ s }: { s: AppSettings }) {
               <BlurInput className="w-64 font-mono text-xs" placeholder="http://127.0.0.1:7890" value={s.proxyUrl} onCommit={(v) => save({ proxyUrl: v.trim() })} />
             </Row>
           )}
-          <Row label={t("settings.tavilyKey")} desc={t("settings.tavilyKeyDesc")}>
+        </Panel>
+      </Section>
+      <Section title={t("settings.webSearch")}>
+        <Panel>
+          <Row label={t("settings.tavilyKey")} info={t("settings.tavilyKeyDesc")}>
             <BlurInput
               type="password"
               autoComplete="off"
@@ -51,12 +63,26 @@ export function Execution({ s }: { s: AppSettings }) {
           </Row>
         </Panel>
       </Section>
-      <Section title={t("settings.media")}>
-        <Panel>
-          <FfmpegRow s={s} />
-        </Panel>
-      </Section>
+      <MemoryModels s={s} />
     </div>
+  )
+}
+
+/** The shell and ripgrep are read from this Mac, not set here: a setting that names a program to run would let
+ *  whoever can change settings run anything. */
+function ToolRows() {
+  const [tools, setTools] = useState<{ shell: string; ripgrep: string | null } | null>(null)
+  useEffect(() => {
+    invoke(Events["tools.status"]).then(setTools).catch(() => setTools(null))
+  }, [])
+  const found = (path: string | null, missing: string) => (
+    <span className={cn("mt-1 block font-mono text-[11px] break-all", !path && "text-warning")}>{path ? t("settings.toolFound", { path }) : missing}</span>
+  )
+  return (
+    <>
+      <Row label={t("settings.shell")} info={t("settings.shellDesc")} desc={tools && found(tools.shell, "")} />
+      <Row label={t("settings.ripgrep")} info={t("settings.ripgrepDesc")} desc={tools && found(tools.ripgrep, t("settings.rgMissing"))} />
+    </>
   )
 }
 
@@ -69,12 +95,8 @@ export function FfmpegRow({ s }: { s: AppSettings }) {
   return (
     <Row
       label={t("settings.ffmpeg")}
-      desc={
-        <>
-          {t("settings.ffmpegDesc")}
-          {note && <span className={cn("mt-1 block font-mono text-[11px] break-all", !status?.path && "text-warning")}>{note}</span>}
-        </>
-      }
+      info={t("settings.ffmpegDesc")}
+      desc={note && <span className={cn("block font-mono text-[11px] break-all", !status?.path && "text-warning")}>{note}</span>}
     >
       <BlurInput className="w-64 font-mono text-xs" placeholder="/opt/homebrew/bin/ffmpeg" spellcheck={false} value={s.ffmpegPath} onCommit={(v) => save({ ffmpegPath: v.trim() })} />
     </Row>
