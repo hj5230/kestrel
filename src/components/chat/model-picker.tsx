@@ -1,14 +1,15 @@
 // Choosing the model and its reasoning effort: the searchable model list, and the toolbar control that shows both.
 import { Events, invoke } from "@/lib/application"
 import { useState } from "preact/hooks"
-import { CheckIcon, ChevronDownIcon, Settings2Icon } from "lucide-react"
+import { Settings2Icon } from "lucide-react"
+import { TriggerChevron, triggerClass } from "./picker-trigger"
 import { PREFERRED_EFFORTS, resolveThinking } from "@shared/effort"
 import type { ThinkingLevel } from "@shared/protocol"
 import { Button } from "@/components/ui/button"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { formatTokens } from "@/lib/format"
+import { ModelMeta } from "@/components/model-meta"
 import { enabledModels, findModel, providers } from "@/lib/application/state"
 import { cn } from "@/lib/utils"
 import { t, type MessageKey } from "@/lib/i18n"
@@ -38,20 +39,17 @@ export function ModelList({
         {groups.map(({ p, models }) => (
           <CommandGroup key={p.id} heading={p.name}>
             {models.map((m) => (
+              // The kit draws the check (right edge, centred) from data-checked; the id stays searchable.
               <CommandItem
                 key={m.id}
                 value={`${p.name} ${m.name} ${m.id}`}
+                data-checked={m.providerId === providerId && m.id === modelId}
                 onSelect={() => onChange(m.providerId, m.id)}
               >
                 <div className="min-w-0 flex-1">
                   <div className="truncate">{m.name}</div>
-                  <div className="truncate text-[11px] text-muted-foreground">
-                    {m.id} · {t("picker.context", { n: formatTokens(m.contextWindow) })}
-                    {m.reasoning ? ` · ${t("picker.reasoning")}` : ""}
-                    {m.vision ? ` · ${t("picker.vision")}` : ""}
-                  </div>
+                  <ModelMeta m={m} />
                 </div>
-                {m.providerId === providerId && m.id === modelId && <CheckIcon className="size-4" />}
               </CommandItem>
             ))}
           </CommandGroup>
@@ -76,10 +74,13 @@ export function ModelPicker({
   providerId,
   modelId,
   onChange,
+  field,
 }: {
   providerId: string
   modelId: string
   onChange: (providerId: string, modelId: string) => void
+  /** Draw the trigger as a bordered field (settings rows) rather than a toolbar chip. */
+  field?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const current = findModel(providerId, modelId)
@@ -88,9 +89,9 @@ export function ModelPicker({
       open={open}
       onOpenChange={setOpen}
       trigger={
-        <Button variant="ghost" size="sm" className="max-w-56 gap-1 px-2 text-muted-foreground hover:text-foreground">
+        <Button variant="ghost" size="sm" className={triggerClass(field, "max-w-56")}>
           <span className="truncate">{current?.name ?? (modelId || t("picker.selectModel"))}</span>
-          <ChevronDownIcon className="opacity-60" />
+          <TriggerChevron field={field} chip />
         </Button>
       }
     >
@@ -153,32 +154,40 @@ export function ModelControl({
           onChange(p, m)
         }}
       />
-      {/* Effort choices on the left, a quiet way to the provider settings on the right. */}
-      <div className="flex items-start justify-between gap-2 border-t p-2.5">
-        <div className="flex flex-wrap gap-1" role="group" aria-label={t("picker.thinking")}>
-          {choices?.map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => {
-                onThinking(v)
-                setOpen(false)
-              }}
-              className={cn(
-                "rounded-md px-2 py-1 text-xs pointer-coarse:min-h-10",
-                v === selected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {effortLabel(v)}
-            </button>
-          ))}
+      {/* One line, always: effort choices scroll sideways (fading at the edges, a wheel scrolls them too) and the
+          way to the provider settings sits at the end, the same size as the choices. */}
+      <div className="flex items-center gap-1 border-t py-2 pr-2">
+        <div
+          className="min-w-0 flex-1 overflow-x-auto [mask-image:linear-gradient(to_right,transparent,black_10px,black_calc(100%-10px),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          onWheel={(e) => {
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY
+          }}
+        >
+          <div className="flex w-max gap-1 px-2.5" role="group" aria-label={t("picker.thinking")}>
+            {choices?.map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => {
+                  onThinking(v)
+                  setOpen(false)
+                }}
+                className={cn(
+                  "h-7 shrink-0 rounded-md px-2.5 text-xs whitespace-nowrap pointer-coarse:h-10",
+                  v === selected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {effortLabel(v)}
+              </button>
+            ))}
+          </div>
         </div>
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
               variant="ghost"
-              size="icon-xs"
-              className="size-6 shrink-0 text-muted-foreground pointer-coarse:size-10"
+              size="icon-sm"
+              className="shrink-0 text-muted-foreground pointer-coarse:size-10"
               aria-label={t("picker.manage")}
               onClick={() => {
                 setOpen(false)
@@ -195,12 +204,13 @@ export function ModelControl({
   )
 }
 
-export function ThinkingPicker({ value, choices = PREFERRED_EFFORTS, onChange }: { value: ThinkingLevel; choices?: string[]; onChange: (v: ThinkingLevel) => void }) {
+export function ThinkingPicker({ value, choices = PREFERRED_EFFORTS, onChange, field }: { value: ThinkingLevel; choices?: string[]; onChange: (v: ThinkingLevel) => void; field?: boolean }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="gap-1 px-2 text-muted-foreground hover:text-foreground" title={t("picker.thinking")}>
+        <Button variant="ghost" size="sm" className={triggerClass(field)} title={t("picker.thinking")}>
           <span>{choices.includes(value) ? effortLabel(value) : t("picker.effortDefault")}</span>
+          <TriggerChevron field={field} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-40">

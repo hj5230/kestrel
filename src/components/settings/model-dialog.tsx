@@ -1,4 +1,4 @@
-// Editing one model: context window, output limit, prices, vision, reasoning efforts, and resetting to the catalog.
+// Editing one model: context window, output limit, prices, modalities, reasoning efforts, and resetting to the catalog.
 import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
 import { toast } from "sonner"
@@ -12,6 +12,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { formatTokens } from "@/lib/format"
+import { modalitiesOf } from "@/components/model-meta"
+import { ModalityField } from "./modality-field"
 import { t } from "@/lib/i18n"
 
 /**
@@ -147,16 +149,12 @@ export function ModelDialog({ model, onClose }: { model: ModelConfig | null; onC
                 </Field>
               ))}
             </div>
-            <div className="flex gap-6">
-              <Label className="flex items-center gap-2 font-normal">
-                <Checkbox checked={m.reasoning} onCheckedChange={(v) => set({ reasoning: !!v })} />
-                {t("models.reasoning")}
-              </Label>
-              <Label className="flex items-center gap-2 font-normal">
-                <Checkbox checked={m.vision} onCheckedChange={(v) => set({ vision: !!v })} />
-                {t("models.vision")}
-              </Label>
-            </div>
+            {/* vision stays in step with the image input: older code paths still read it. */}
+            <ModalityField value={modalitiesOf(m)} onChange={(modalities) => set({ modalities, vision: modalities.input.includes("image") })} />
+            <Label className="flex items-center gap-2 font-normal">
+              <Checkbox checked={m.reasoning} onCheckedChange={(v) => set({ reasoning: !!v })} />
+              {t("models.reasoning")}
+            </Label>
             <Field>
               <div className="flex items-center justify-between gap-2">
                 <FieldLabel>{t("models.efforts")}</FieldLabel>

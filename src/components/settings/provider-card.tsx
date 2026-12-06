@@ -1,14 +1,16 @@
-// One provider in Settings > Models: its header (kind, URL, on/off, menu) and its models, each with test, edit,
+// One provider in Settings > Models: its header (kind, URL, menu, on/off) and its models, each with test, edit,
+// remove and an on/off switch. Every switch sits in one column at the right edge, the provider's above its models';
+// adding models is the list's last row, next to what it adds to. Hover reveals a model's actions with a mouse;
+// touch gets one "…" menu.
 import { Events, invoke } from "@/lib/application"
-// remove and an on/off switch. Hover reveals a model's actions with a mouse; touch gets one "…" menu.
-import { BrainIcon, CloudDownloadIcon, ImageIcon, MoreHorizontalIcon, PencilIcon, PlayIcon, Trash2Icon } from "lucide-react"
+import { MoreHorizontalIcon, PencilIcon, PlayIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import type { ModelConfig, ProviderConfig } from "@shared/protocol"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import { Spinner } from "@/components/ui/spinner"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { formatTokens } from "@/lib/format"
+import { ModelMeta } from "@/components/model-meta"
 import { models } from "@/lib/application/state"
 import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
@@ -18,15 +20,10 @@ function ModelRow({ m, testing, onTest, onEdit }: { m: ModelConfig; testing: str
   return (
     <div className="group/model flex items-center gap-3 px-4 py-2.5">
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          <span className="truncate text-sm">{m.name}</span>
-          {m.reasoning && <BrainIcon className="size-3.5 text-muted-foreground" />}
-          {m.vision && <ImageIcon className="size-3.5 text-muted-foreground" />}
-        </div>
-        <div className="truncate font-mono text-[11px] text-muted-foreground select-text">
-          {m.id} · {t("models.contextN", { n: formatTokens(m.contextWindow) })}
-          {m.cost.input || m.cost.output ? t("models.perM", { in: +m.cost.input.toFixed(3), out: +m.cost.output.toFixed(3) }) : ""}
-        </div>
+        <div className="truncate text-sm">{m.name}</div>
+        <ModelMeta m={m}>
+          <span className="min-w-0 truncate font-mono select-text">{m.id}</span>
+        </ModelMeta>
       </div>
       {/* Mouse: hover reveals the actions. Touch: one ⋯ menu, so the model name keeps the row. */}
       <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover/model:opacity-100 pointer-coarse:hidden">
@@ -122,18 +119,6 @@ export function ProviderCard({
           </div>
           <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground select-text">{p.baseUrl || presets?.[p.kind]?.baseUrl}</div>
         </div>
-        {/* Phones: "add models" moves into the ⋯ menu so the name and URL keep their width. */}
-        <Button variant="outline" size="sm" className="max-sm:hidden" onClick={onFetch}>
-          <CloudDownloadIcon />
-          {t("models.addModels")}
-        </Button>
-        <Switch
-          checked={p.enabled}
-          onCheckedChange={async (v) => {
-            await invoke(Events["providers.upsert"], { ...p, enabled: v })
-            invoke(Events["catalog.refresh"])
-          }}
-        />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon-sm" aria-label={t("common.moreActions")}>
@@ -141,13 +126,9 @@ export function ProviderCard({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-48 max-w-[calc(100vw-1.5rem)] [&_[role=menuitem]]:whitespace-nowrap">
-            <DropdownMenuItem className="sm:hidden" onSelect={onFetch}>
-              <CloudDownloadIcon />
-              {t("models.addModels")}
-            </DropdownMenuItem>
             <DropdownMenuItem onSelect={onEdit}>
               <PencilIcon />
-              {t("common.edit")}
+              {t("models.editProvider")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
@@ -162,16 +143,30 @@ export function ProviderCard({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <Switch
+          aria-label={t("models.enableProvider")}
+          title={t("models.enableProvider")}
+          checked={p.enabled}
+          onCheckedChange={async (v) => {
+            await invoke(Events["providers.upsert"], { ...p, enabled: v })
+            invoke(Events["catalog.refresh"])
+          }}
+        />
       </div>
-      {list.length === 0 ? (
-        <div className="px-4 py-5 text-center text-xs text-muted-foreground">{t("models.noModelsYet")}</div>
-      ) : (
-        <div className="divide-y">
-          {list.map((m) => (
-            <ModelRow key={m.id} m={m} testing={testing} onTest={onTest} onEdit={() => onEditModel(m)} />
-          ))}
-        </div>
-      )}
+      <div className="divide-y">
+        {list.length === 0 && <div className="px-4 py-5 text-center text-xs text-muted-foreground">{t("models.noModelsYet")}</div>}
+        {list.map((m) => (
+          <ModelRow key={m.id} m={m} testing={testing} onTest={onTest} onEdit={() => onEditModel(m)} />
+        ))}
+        <button
+          type="button"
+          onClick={onFetch}
+          className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-muted-foreground outline-none hover:bg-muted/40 hover:text-foreground focus-visible:bg-muted/40 pointer-coarse:min-h-11"
+        >
+          <PlusIcon className="size-4" />
+          {t("models.addModels")}
+        </button>
+      </div>
     </div>
   )
 }
