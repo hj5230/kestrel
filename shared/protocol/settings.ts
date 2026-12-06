@@ -90,7 +90,16 @@ export interface SlashCommandInfo {
 export interface AppSettings {
   language: Language;
   theme: "system" | "light" | "dark";
-  accent: "neutral" | "blue" | "violet" | "emerald" | "orange" | "rose";
+  /** Text font: the bundled Google Sans Flex, the system font, or the system serif. */
+  font: "google" | "system" | "serif";
+  /** Code font: the bundled Google Sans Code or the system monospace. */
+  codeFont: "google" | "system";
+  /** Interface scale, applied as the window's zoom (1 = 100%). */
+  uiScale: number;
+  /** How wide the conversation column is: narrow, wide, or the whole window. */
+  transcriptWidth: "narrow" | "wide" | "full";
+  /** Keyboard shortcuts the user changed, by action id; actions not listed use their default. */
+  shortcuts: Record<string, string>;
   defaultCwd: string;
   defaultProviderId: string;
   defaultModelId: string;

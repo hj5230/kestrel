@@ -1,11 +1,11 @@
-// The store: one SQLite database for settings, providers, sessions and their messages, usage and paired
+// The store: settings in a JSON file without API keys (db/settings-file.ts), and one SQLite database for providers, sessions and their messages, usage and paired
 // devices. Callers use it as one namespace (`import * as store from "./db"`); each domain lives in db/.
 import { connect } from "./db/connection";
 import { recoverQuestions } from "./db/questions";
-import { mergeBashDefaults } from "./db/settings";
+import { loadSettings, mergeBashDefaults } from "./db/settings";
 
 export { db, dbPath } from "./db/connection";
-export { DEFAULT_SETTINGS, getSettings, saveSettings, listMcpServers, upsertMcpServer, deleteMcpServer } from "./db/settings";
+export { DEFAULT_SETTINGS, getSettings, saveSettings, onSettingsChanged, listMcpServers, upsertMcpServer, deleteMcpServer } from "./db/settings";
 export { listProviders, getProvider, upsertProvider, deleteProvider, listModels, getModel, upsertModel, backfillModels, deleteModel } from "./db/providers";
 export { listSessions, listForkTitles, getSession, insertSession, updateSession, addSessionUsage, setContextTokens, deleteSession } from "./db/sessions";
 export { loadMessages, appendMessage, truncateMessages, copyMessages, rewriteSessionPathPrefix, listCompactions, addCompaction, searchMessages } from "./db/messages";
@@ -14,6 +14,7 @@ export { listDevices, addDevice, deviceByTokenHash, touchDevice, deleteDevice, d
 
 export function openDb(dataDir: string, dev: boolean) {
   connect(dataDir, dev);
+  loadSettings(dataDir, dev);
   mergeBashDefaults();
   recoverQuestions();
 }

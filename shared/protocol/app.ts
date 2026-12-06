@@ -61,6 +61,8 @@ export interface AppInfo {
   version: string;
   dataDir: string;
   dbPath: string;
+  /** The settings file, editable by hand; the app picks up changes while it runs. */
+  settingsPath: string;
   home: string;
   platform: string;
   dev: boolean;
@@ -88,6 +90,8 @@ export type ServerEvent =
   | { type: "mcp_status"; servers: McpServerStatus[] }
   | { type: "memory_changed" }
   | { type: "models_updated" }
+  /** Carries no values: clients read them again with settings.get, so the event never holds API keys. */
+  | { type: "settings_changed" }
   | { type: "notice"; sessionId?: string; level: "info" | "warn" | "error"; text: string }
   | { type: "run_finished"; sessionId: string; title: string; ok: boolean }
   | { type: "remote_status"; status: RemoteStatus }

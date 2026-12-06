@@ -13,6 +13,7 @@ import { startMcp, stopAllMcp } from "./mcp";
 import { killAllShells } from "./tools/bash";
 import { initRemote, shutdownRemote } from "./remote";
 import { startServer } from "./server";
+import { watchSettingsFile } from "./rpc/app";
 import { cancelMemoryWork, initializeMemory, prepareMemory } from "./memory-retrieval";
 import { memoryConfigured } from "./memory-config";
 import { startMemoryJobs, stopMemoryJobs } from "./memory-jobs";
@@ -40,6 +41,7 @@ for (const k of ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_
 loadCatalogCache(dataDir);
 openDb(dataDir, dev);
 configureLog(getSettings().logLevel);
+watchSettingsFile();
 log.info("database ready", { dev });
 try { initializeMemory(); } catch (e) { log.error("memory initialization failed", e instanceof Error ? e : { e }); }
 const fillModels = () =>

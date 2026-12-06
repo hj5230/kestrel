@@ -5,6 +5,7 @@ import fs from "node:fs";
 import { localEventStream } from "./ipc/events";
 import * as store from "./db";
 import { HOME, SHELL, which } from "./env";
+import { settingsFilePath } from "./db/settings-file";
 import { subscribe } from "./hub";
 import { st } from "./i18n";
 import { mcpStatuses } from "./mcp";
@@ -142,6 +143,7 @@ export function startServer(opts: { port: number; token: string; dataDir: string
     version: VERSION,
     dataDir: opts.dataDir,
     dbPath: store.dbPath,
+    settingsPath: settingsFilePath(),
     home: HOME,
     platform: process.platform,
     dev: opts.dev,
