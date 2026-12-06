@@ -1,4 +1,4 @@
-// One conversation: header, transcript (kept at the bottom while the agent writes) and the dock under it. The parts are in session/; this holds what is open and sends messages.
+// One conversation: header, transcript (a sent prompt is held at the top while its reply grows below) and the dock under it. The parts are in session/; this holds what is open and sends messages.
 import { Events, invoke } from "@/lib/application"
 import { useEffect, useMemo, useState } from "preact/hooks"
 import { toast } from "sonner"
@@ -7,13 +7,12 @@ import { Spinner } from "@/components/ui/spinner"
 import { ConfirmDeleteDialog, MergeDialog, RenameDialog } from "@/components/session-dialogs"
 import { type StagedFile } from "@/lib/api"
 import { detailSignal, enabledModels, findModel, settings } from "@/lib/application/state"
-import { useStickToBottom } from "@/hooks/use-stick-to-bottom"
+import { useTurnScroll } from "@/hooks/use-turn-scroll"
 import { t } from "@/lib/i18n"
 import { editInput } from "./composer/edit-input"
 import type { Attachment } from "./composer"
 import { userText } from "./messages"
 import { Transcript } from "./transcript"
-import { pacingFrame } from "@/lib/pacing"
 import { sessionActions } from "./session/actions"
 import { ChatDock, type Editing } from "./session/dock"
 import { ForkList } from "./session/forks"
@@ -33,7 +32,7 @@ export function ChatView({ sessionId }: { sessionId: string }) {
     invoke(Events["sessions.loadDetail"], sessionId).catch((e) => toast.error(e.message))
   }, [sessionId])
 
-  const { ref, detached, jump, follow } = useStickToBottom([d?.messages.length, d?.streaming, pacingFrame.value, d?.runningTools, d?.approvals.length, d?.questions.length, d?.compacting, d?.session.todos])
+  const { ref, spacer, below, hold, jump } = useTurnScroll(sessionId)
 
   const history = useMemo(
     () => (d?.messages ?? []).filter((m) => m.message.role === "user").map((m) => userText(m.message as any)).filter(Boolean),
@@ -59,8 +58,8 @@ export function ChatView({ sessionId }: { sessionId: string }) {
       toast.error(t("chat.addProviderFirst"))
       return false
     }
+    hold()
     await invoke(Events["chat.sendDraft"], { sessionId: s.id, text, images, files, seq: editing?.seq, mode })
-    follow()
     if (editing) setEditing(current => current?.nonce === editing.nonce ? null : current)
   }
 
@@ -96,9 +95,10 @@ export function ChatView({ sessionId }: { sessionId: string }) {
                 />
               )}
               <ForkList s={s} onMerge={(fork) => setMerging({ source: fork, target: s })} />
+              <div ref={spacer} aria-hidden="true" />
             </div>
           </div>
-          <ChatDock d={d} vision={model ? model.vision : true} history={history} editing={editing} onCancelEdit={() => setEditing(null)} onSend={send} actions={actions} onJumpToLatest={detached ? jump : undefined} />
+          <ChatDock d={d} vision={model ? model.vision : true} history={history} editing={editing} onCancelEdit={() => setEditing(null)} onSend={send} actions={actions} onJumpToLatest={below ? jump : undefined} />
         </div>
       </div>
       <SubagentSheet id={subagent} onClose={() => setSubagent(null)} />

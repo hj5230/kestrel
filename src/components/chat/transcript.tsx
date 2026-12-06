@@ -141,7 +141,7 @@ export function Transcript({
     }
     if (el) {
       rendered.push(
-        <div key={`${view}:${row.key}`} className={cn(cls, (row.k === "text" || row.k === "meta") && "relative")}>
+        <div key={`${view}:${row.key}`} data-prompt={row.k === "user" ? "" : undefined} className={cn(cls, (row.k === "text" || row.k === "meta") && "relative")}>
           {el}
         </div>,
       )
