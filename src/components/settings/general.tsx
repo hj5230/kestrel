@@ -77,16 +77,16 @@ export function General({ s }: { s: AppSettings }) {
       <Section title={t("settings.defaults")} desc={t("settings.defaultsDesc")}>
         <Panel>
           <Row label={t("settings.cwd")}>
-            <CwdPicker value={shortPath(s.defaultCwd, appInfo.value?.home)} onChange={(v) => save({ defaultCwd: v })} />
+            <CwdPicker value={shortPath(s.defaultCwd, appInfo.value?.home)} onChange={(v) => save({ defaultCwd: v })} field />
           </Row>
           <Row label={t("settings.model")}>
-            <ModelPicker providerId={s.defaultProviderId} modelId={s.defaultModelId} onChange={(p, m) => save({ defaultProviderId: p, defaultModelId: m })} />
+            <ModelPicker providerId={s.defaultProviderId} modelId={s.defaultModelId} onChange={(p, m) => save({ defaultProviderId: p, defaultModelId: m })} field />
           </Row>
           <Row label={t("settings.thinking")}>
-            <ThinkingPicker value={s.defaultThinking} choices={enabledModels.value.find((m) => m.providerId === s.defaultProviderId && m.id === s.defaultModelId)?.efforts ?? []} onChange={(v) => save({ defaultThinking: v })} />
+            <ThinkingPicker value={s.defaultThinking} choices={enabledModels.value.find((m) => m.providerId === s.defaultProviderId && m.id === s.defaultModelId)?.efforts ?? []} onChange={(v) => save({ defaultThinking: v })} field />
           </Row>
           <Row label={t("settings.permission")}>
-            <PermissionPicker value={s.defaultPermissionMode} onChange={(v) => save({ defaultPermissionMode: v })} />
+            <PermissionPicker value={s.defaultPermissionMode} onChange={(v) => save({ defaultPermissionMode: v })} field />
           </Row>
         </Panel>
       </Section>

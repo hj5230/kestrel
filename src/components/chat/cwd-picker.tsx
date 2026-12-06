@@ -1,7 +1,8 @@
 // Choosing the working folder: typing a path with completion, recent folders, or the native folder dialog.
 import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
-import { ChevronDownIcon, FolderIcon, FolderOpenIcon, EyeIcon } from "lucide-react"
+import { FolderIcon, FolderOpenIcon, EyeIcon } from "lucide-react"
+import { TriggerChevron, triggerClass } from "./picker-trigger"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command"
@@ -89,15 +90,15 @@ export function CwdBrowser({ value, onChange, onDone }: { value: string; onChang
   )
 }
 
-export function CwdPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function CwdPicker({ value, onChange, field }: { value: string; onChange: (v: string) => void; field?: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" title={value} className="max-w-60 gap-1 px-2 text-muted-foreground hover:text-foreground">
-          <FolderIcon />
+        <Button variant="ghost" size="sm" title={value} className={triggerClass(field, "max-w-60")}>
+          <FolderIcon className={field ? "size-3.5 text-muted-foreground" : undefined} />
           <span className="truncate">{folderName(value, appInfo.value?.home)}</span>
-          <ChevronDownIcon className="opacity-60" />
+          <TriggerChevron field={field} chip />
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[min(24rem,calc(100vw-1.5rem))] p-0" align="start">

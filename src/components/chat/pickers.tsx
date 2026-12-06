@@ -7,6 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadio
 import { isTouch } from "@/lib/platform"
 import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
+import { TriggerChevron, triggerClass } from "./picker-trigger"
 export { ModelPicker, effortLabel, ModelControl, ThinkingPicker } from "./model-picker"
 export { CwdBrowser, CwdPicker } from "./cwd-picker"
 
@@ -73,7 +74,7 @@ export function permissionModes(): { value: PermissionMode; label: string; desc:
   ]
 }
 
-export function PermissionPicker({ value, onChange }: { value: PermissionMode; onChange: (v: PermissionMode) => void }) {
+export function PermissionPicker({ value, onChange, field }: { value: PermissionMode; onChange: (v: PermissionMode) => void; field?: boolean }) {
   const modes = permissionModes()
   const cur = modes.find((m) => m.value === value) ?? modes[2]
   return (
@@ -82,12 +83,10 @@ export function PermissionPicker({ value, onChange }: { value: PermissionMode; o
         <Button
           variant="ghost"
           size="sm"
-          className={cn(
-            "gap-1 px-2 text-muted-foreground hover:text-foreground pointer-coarse:min-h-10",
-            value === "bypass" && "text-destructive hover:text-destructive",
-          )}
+          className={triggerClass(field, "pointer-coarse:min-h-10", value === "bypass" && "text-destructive hover:text-destructive")}
         >
           <span>{cur.label}</span>
+          <TriggerChevron field={field} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-64">
