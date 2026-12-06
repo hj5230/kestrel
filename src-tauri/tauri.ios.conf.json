@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0",
+  "version": "0.2.1",
   "build": {
     "beforeBuildCommand": "npm run build"
   },
@@ -7,7 +7,7 @@
     "externalBin": [],
     "iOS": {
       "minimumSystemVersion": "16.0",
-      "bundleVersion": "19"
+      "bundleVersion": "20"
     }
   }
 }
