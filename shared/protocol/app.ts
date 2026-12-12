@@ -1,7 +1,7 @@
 // App-wide state: the phone remote, usage, search, history indexing, and the server's event stream.
 import type { AssistantMsg, StoredMessage } from "./messages";
 import type { ApprovalRequest, QuestionRequest } from "./requests";
-import type { RunPhase, SessionInfo, CompactionInfo, QueuedMessage } from "./sessions";
+import type { RunPhase, SessionInfo, CompactionInfo, MergeJob, QueuedMessage } from "./sessions";
 import type { McpServerStatus } from "./settings";
 import type { UpdateStatus } from "./update";
 
@@ -95,7 +95,11 @@ export type ServerEvent =
   | { type: "notice"; sessionId?: string; level: "info" | "warn" | "error"; text: string }
   | { type: "run_finished"; sessionId: string; title: string; ok: boolean }
   | { type: "remote_status"; status: RemoteStatus }
-  | { type: "update_status"; status: UpdateStatus };
+  | { type: "update_status"; status: UpdateStatus }
+  | { type: "merge_jobs_updated"; jobs: MergeJob[] }
+  | { type: "sync"; mode: "resumed" | "resync_required"; instanceId: string; seq: number; replayed?: number };
+
+export type SequencedServerEvent = ServerEvent & { _seq?: number };
 
 export interface HistorySourceStatus {
   id: string;

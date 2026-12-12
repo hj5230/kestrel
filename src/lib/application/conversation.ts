@@ -23,7 +23,7 @@ export const conversationCommands = {
   "sessions.fork": wire<Id & { seq: number }, SessionInfo>("sessions.fork"),
   "sessions.detach": wire<Id, SessionInfo>("sessions.detach"),
   "sessions.merge": wire<Id & { into: string; instructions?: string }, MergeJob>("sessions.merge"),
-  "chat.send": wire<SessionId & MessageInput & { mode?: "auto" | "steer" | "followUp" }, true>("chat.send"),
+  "chat.send": wire<SessionId & MessageInput & { mode?: "auto" | "steer" | "followUp"; clientMsgId?: string }, true>("chat.send"),
   "chat.edit": wire<SessionId & MessageInput & { seq: number }, true>("chat.edit"),
   "chat.abort": wire<SessionId, true>("chat.abort"),
   "chat.retry": wire<SessionId, true>("chat.retry"),

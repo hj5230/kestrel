@@ -1,5 +1,5 @@
 import { Events, invoke } from "@/lib/application"
-import { useState } from "preact/hooks"
+import { useEffect, useState } from "preact/hooks"
 import { PencilIcon, ShieldAlertIcon, ShieldQuestionIcon } from "lucide-react"
 import { toast } from "sonner"
 import type { ApprovalDecision, ApprovalNote, ApprovalRequest } from "@shared/protocol"
@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { DiffView, simpleDiff } from "./diff-view"
 import { shortPath } from "@/lib/format"
 import { t, type MessageKey } from "@/lib/i18n"
-import { appInfo } from "@/lib/application/state"
+import { appInfo, resyncEpoch } from "@/lib/application/state"
 
 function title(req: ApprovalRequest) {
   const path = shortPath(req.path ?? "", appInfo.value?.home)
@@ -45,6 +45,10 @@ export function ApprovalCard({ req }: { req: ApprovalRequest }) {
   const [busy, setBusy] = useState(false)
   const [reason, setReason] = useState("")
   const [pattern, setPattern] = useState(req.whitelistSuggestion ?? "")
+  const epoch = resyncEpoch.value
+  useEffect(() => {
+    if (epoch > 0) setBusy(false)
+  }, [epoch])
   const respond = async (decision: ApprovalDecision, extra: { reason?: string; pattern?: string } = {}) => {
     setBusy(true)
     try {

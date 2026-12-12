@@ -1,7 +1,7 @@
 // Live questions retain local selections across reloads, scoped to the paired host and request.
 import { Events, invoke } from "@/lib/application"
-import { useState } from "preact/hooks"
-import { draftKeyForHost } from "@/lib/application/state"
+import { useEffect, useState } from "preact/hooks"
+import { draftKeyForHost, resyncEpoch } from "@/lib/application/state"
 import { CheckIcon, CircleHelpIcon } from "lucide-react"
 import { toast } from "sonner"
 import type { AskDetails, Question, QuestionAnswer, QuestionRequest } from "@shared/protocol"
@@ -40,7 +40,7 @@ function OptionRow({ q, option, on, onToggle }: { q: Question; option: Question[
         {on && <CheckIcon className="size-3" />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
+        <span className="flex flex-wrap items-center gap-1.5 text-sm pointer-coarse:text-[15px] font-medium">
           {option.label}
           {option.recommended && (
             <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
@@ -57,6 +57,10 @@ function OptionRow({ q, option, on, onToggle }: { q: Question; option: Question[
 /** The live question, in place in the transcript. readOnly: a subagent's transcript, where nobody can answer. */
 export function QuestionCard({ req, readOnly }: { req: QuestionRequest; readOnly?: boolean }) {
   const [busy, setBusy] = useState(false)
+  const epoch = resyncEpoch.value
+  useEffect(() => {
+    if (epoch > 0) setBusy(false)
+  }, [epoch])
   const key = draftKeyForHost(`question:${req.sessionId}:${req.id}`)
   const [drafts, setDrafts] = useState<Record<string, Draft>>(() => {
     try {
@@ -105,14 +109,14 @@ export function QuestionCard({ req, readOnly }: { req: QuestionRequest; readOnly
     >
       <div className="flex items-center gap-3 px-3.5 pt-3 pb-1">
         <CircleHelpIcon className="size-4 shrink-0 text-primary" />
-        <span className="min-w-0 flex-1 truncate text-sm leading-snug font-medium">{req.title || t("ask.title")}</span>
+        <span className="min-w-0 flex-1 truncate text-sm pointer-coarse:text-[15px] leading-snug font-medium">{req.title || t("ask.title")}</span>
       </div>
       <div className="grid gap-4 px-3.5 pt-2 pb-3">
         {req.questions.map((q) => {
           const cur = draft(q)
           return (
             <fieldset key={q.id} className="grid gap-2" disabled={busy || readOnly}>
-              <legend className="mb-0.5 text-sm font-medium">
+              <legend className="mb-0.5 text-sm pointer-coarse:text-[15px] font-medium">
                 {q.prompt}
                 {q.allowMultiple && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{t("ask.multiple")}</span>}
               </legend>
@@ -163,7 +167,7 @@ export function QuestionSummary({ details, running }: { details?: AskDetails; ru
             ...(a?.other ? [a.other] : []),
           ]
           return (
-            <div key={q.id} className="text-[13px]">
+            <div key={q.id} className="text-[13px] pointer-coarse:text-sm">
               <dt className="text-muted-foreground">{q.prompt}</dt>
               <dd className={cn("font-medium", !parts.length && "font-normal text-muted-foreground")}>{parts.length ? parts.join(" · ") : "—"}</dd>
             </div>

@@ -79,6 +79,10 @@ export interface SessionDetail {
   phase: RunPhase | null;
   runningTools: Record<string, { toolName: string; args: any; partial: any; startedAt: number }>;
   queued: QueuedMessage[];
+  /** Authoritative compaction state on the Mac; prevents stuck compacting spinners across reconnects. */
+  compacting?: boolean;
+  /** Monotonic sidecar event sequence captured atomically when building this snapshot. */
+  eventSeq?: number;
 }
 
 export interface QueuedMessage {

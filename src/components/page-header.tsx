@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact"
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
+import { ConnectionPill } from "@/components/connection-pill"
 import { isDesktopApp } from "@/lib/platform"
 import { cn } from "@/lib/utils"
 
@@ -21,6 +22,7 @@ export function PageHeader({ children, bordered = true, className }: { children?
       )}
     >
       <SidebarTrigger className="text-muted-foreground" />
+      <ConnectionPill />
       {children}
     </header>
   )

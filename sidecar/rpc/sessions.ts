@@ -18,6 +18,21 @@ import { assertNoRecoveredQuestions, cancelRecoveredQuestions } from "../agent/p
 import { logger } from "../log";
 
 const log = logger("session");
+const CLIENT_MSG_TTL_MS = 5 * 60_000;
+const seenClientMsgs = new Map<string, number>();
+
+function isDuplicateClientMsg(sessionId: string, clientMsgId?: string): boolean {
+  if (!clientMsgId) return false;
+  const now = Date.now();
+  if (seenClientMsgs.size > 500) {
+    for (const [k, ts] of seenClientMsgs) if (now - ts > CLIENT_MSG_TTL_MS) seenClientMsgs.delete(k);
+  }
+  const key = `${sessionId}:${clientMsgId}`;
+  const prev = seenClientMsgs.get(key);
+  if (prev !== undefined && now - prev <= CLIENT_MSG_TTL_MS) return true;
+  seenClientMsgs.set(key, now);
+  return false;
+}
 
 export const sessionHandlers: Record<string, Handler> = {
   "sessions.list": ({ archived } = {}) => store.listSessions({ archived }),
@@ -83,9 +98,13 @@ export const sessionHandlers: Record<string, Handler> = {
       mcp: mcpStatuses().filter((m) => m.state === "connected").map((m) => ({ name: m.name, tools: m.tools.length })),
     };
   },
-  "chat.send": async ({ sessionId, text, images, files, mode }: { sessionId: string; text: string; images?: any[]; files?: FileAttachment[]; mode?: "auto" | "steer" | "followUp" }) => {
+  "chat.send": async ({ sessionId, text, images, files, mode, clientMsgId }: { sessionId: string; text: string; images?: any[]; files?: FileAttachment[]; mode?: "auto" | "steer" | "followUp"; clientMsgId?: string }) => {
     assertNotMerging(sessionId);
     assertNoRecoveredQuestions(sessionId);
+    if (isDuplicateClientMsg(sessionId, clientMsgId)) {
+      log.debug("duplicate chat.send ignored", { sessionId, clientMsgId });
+      return true;
+    }
     await getRunner(sessionId).send(text, images ?? [], files ?? [], mode ?? "auto");
     return true;
   },

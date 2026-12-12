@@ -6,7 +6,7 @@ import { localEventStream } from "./ipc/events";
 import * as store from "./db";
 import { HOME, SHELL, which } from "./env";
 import { settingsFilePath } from "./db/settings-file";
-import { subscribe } from "./hub";
+import { currentSeq, instanceId, replaySince, subscribe } from "./hub";
 import { st } from "./i18n";
 import { mcpStatuses } from "./mcp";
 import { storeUpload, UploadError } from "./uploads";
@@ -35,6 +35,7 @@ const SLOW_MS = 1500;
 export interface SocketData {
   caller: Caller;
   unsub?: () => void;
+  resume?: { afterSeq: number; instanceId: string | null };
 }
 
 export function registerHandlers(extra: Record<string, Handler>) {
@@ -107,7 +108,11 @@ export async function handleApi(
 ): Promise<Response | undefined> {
   const url = new URL(req.url);
   if (url.pathname === "/events") {
-    if (server.upgrade(req, { data: { caller } })) return undefined;
+    const wantsResume = url.searchParams.get("resume") === "1";
+    const afterSeq = Number(url.searchParams.get("afterSeq") ?? "0") || 0;
+    const clientInstance = url.searchParams.get("instance") || null;
+    const resume = wantsResume ? { afterSeq, instanceId: clientInstance } : undefined;
+    if (server.upgrade(req, { data: { caller, resume } })) return undefined;
     return new Response("upgrade failed", { status: 400, headers });
   }
   if (url.pathname === "/rpc" && req.method === "POST") {
@@ -126,12 +131,37 @@ export async function handleApi(
 }
 
 export const socketHandlers: WebSocketHandler<SocketData> = {
+  idleTimeout: 120,
+  sendPings: true,
   open(ws) {
-    log.info("event stream opened", { remote: ws.data.caller.remote, deviceId: ws.data.caller.deviceId });
-    ws.data.unsub = subscribe((e) => ws.send(JSON.stringify(e)));
-    ws.send(JSON.stringify({ type: "mcp_status", servers: mcpStatuses() }));
+    log.info("event stream opened", { remote: ws.data.caller.remote, deviceId: ws.data.caller.deviceId, resume: !!ws.data.resume });
+    if (ws.data.resume) {
+      const res = replaySince(ws.data.resume.instanceId, ws.data.resume.afterSeq);
+      ws.send(JSON.stringify({
+        type: "sync",
+        mode: res.mode,
+        instanceId,
+        seq: res.seq,
+        replayed: res.mode === "resumed" ? res.events.length : undefined,
+      }));
+      if (res.mode === "resumed") {
+        for (const item of res.events) ws.send(JSON.stringify({ ...item.event, _seq: item.seq }));
+      } else {
+        ws.send(JSON.stringify({ type: "mcp_status", servers: mcpStatuses(), _seq: res.seq }));
+      }
+      ws.data.unsub = subscribe((e, s) => ws.send(JSON.stringify({ ...e, _seq: s })));
+    } else {
+      ws.data.unsub = subscribe((e) => ws.send(JSON.stringify(e)));
+      ws.send(JSON.stringify({ type: "mcp_status", servers: mcpStatuses() }));
+    }
   },
-  message() {},
+  message(ws, raw) {
+    if (typeof raw !== "string") return;
+    try {
+      const msg = JSON.parse(raw);
+      if (msg?.type === "ping") ws.send(JSON.stringify({ type: "pong", seq: currentSeq(), instanceId }));
+    } catch {}
+  },
   close(ws, code) {
     log.info("event stream closed", { remote: ws.data.caller.remote, deviceId: ws.data.caller.deviceId, code });
     ws.data.unsub?.();

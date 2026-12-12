@@ -21,6 +21,10 @@ export function listMergeJobs(): MergeJob[] {
     (SELECT id FROM merge_jobs ORDER BY created_at DESC LIMIT 100) ORDER BY created_at DESC`).all() as MergeJob[];
 }
 
+function emitJobs() {
+  emit({ type: "merge_jobs_updated", jobs: listMergeJobs() });
+}
+
 function busy(id: string) {
   const r = peekRunner(id);
   const s = store.getSession(id);
@@ -54,6 +58,7 @@ export function queueMerge(sourceId: string, targetId: string, instructions?: st
   const now = Date.now();
   store.db.run("INSERT INTO merge_jobs (id, source_id, target_id, state, instructions, created_at, updated_at) VALUES (?, ?, ?, 'queued', ?, ?, ?)", [id, sourceId, targetId, instructions ?? null, now, now]);
   log.info("merge queued", { jobId: id, sourceId, targetId });
+  emitJobs();
   void drainMergeJobs();
   return { id, sourceId, targetId, state: "queued", error: null, createdAt: now };
 }
@@ -70,8 +75,10 @@ async function run(job: MergeJob) {
   } else {
     snapshot = JSON.stringify({ messages: store.loadMessages(job.sourceId), compactions: store.listCompactions(job.sourceId) });
     store.db.run("UPDATE merge_jobs SET state = 'running', snapshot = ?, updated_at = ? WHERE id = ?", [snapshot, Date.now(), job.id]);
+    emitJobs();
     note = await prepareMerge(job.sourceId, job.targetId, row.instructions ?? undefined);
     store.db.run("UPDATE merge_jobs SET state = 'ready', summary = ?, updated_at = ? WHERE id = ?", [JSON.stringify(note), Date.now(), job.id]);
+    emitJobs();
   }
   if (busy(job.targetId) || busy(job.sourceId)) return;
   if (snapshot !== JSON.stringify({ messages: store.loadMessages(job.sourceId), compactions: store.listCompactions(job.sourceId) })) throw new Error(st("mergeChanged"));
@@ -88,6 +95,7 @@ async function run(job: MergeJob) {
   peekRunner(job.targetId)?.reloadFromDb();
   if (stored) emit({ type: "message_appended", sessionId: job.targetId, stored });
   for (const id of [job.sourceId, job.targetId]) emit({ type: "session_updated", session: store.getSession(id)! });
+  emitJobs();
 }
 
 export async function drainMergeJobs() {
@@ -99,13 +107,17 @@ export async function drainMergeJobs() {
     void run(job).catch((e) => {
       log.error("merge failed", { jobId: job.id, sourceId: job.sourceId, targetId: job.targetId, error: e });
       store.db.run("UPDATE merge_jobs SET state = 'failed', error = ?, updated_at = ? WHERE id = ?", [e?.message ?? String(e), Date.now(), job.id]);
+      emitJobs();
     }).finally(() => active.delete(job.id));
   }
 }
 
 export function startMergeJobs() {
   const interrupted = store.db.run("UPDATE merge_jobs SET state = 'failed', error = ? WHERE state = 'running'", [st("mergeInterrupted")]);
-  if (interrupted.changes) log.warn("merges interrupted by the last shutdown", { count: interrupted.changes });
+  if (interrupted.changes) {
+    log.warn("merges interrupted by the last shutdown", { count: interrupted.changes });
+    emitJobs();
+  }
   if (timer) clearInterval(timer);
   timer = setInterval(() => void drainMergeJobs(), 1000);
   timer.unref();

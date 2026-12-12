@@ -1,48 +1,40 @@
-// A merge belongs to the sidecar, not the dialog. Poll its durable status while either session is open.
+// A merge belongs to the sidecar, not the dialog. Driven by server-pushed `merge_jobs_updated`
+// events (no 1.5s polling loop that would spam mobile connections when offline or idle).
 import { Events, invoke } from "@/lib/application"
-import { useEffect, useState } from "preact/hooks"
+import { useEffect, useRef } from "preact/hooks"
 import { GitMergeIcon } from "lucide-react"
 import { toast } from "sonner"
-import { sessions } from "@/lib/application/state"
+import { connected, mergeJobs, sessions } from "@/lib/application/state"
 import { t } from "@/lib/i18n"
 import { Button } from "@/components/ui/button"
 
-import type { MergeJob as Job } from "@shared/protocol"
-
 export function MergeStatus({ sessionId }: { sessionId: string }) {
-  const [jobs, setJobs] = useState<Job[]>([])
+  const known = useRef(new Map<string, string>())
+
   useEffect(() => {
-    let stopped = false
-    let fetching = false
-    const known = new Map<string, string>()
-    const refresh = async () => {
-      if (fetching) return
-      fetching = true
-      try {
-        const all = await invoke(Events["sessions.mergeJobs"])
-        if (stopped) return
-        const relevant = all.filter((j) => j.sourceId === sessionId || j.targetId === sessionId)
-        for (const j of relevant) {
-          const before = known.get(j.id)
-          if (before && before !== j.state && j.state === "succeeded") {
-            toast.success(t("merge.finished"))
-            await Promise.all([invoke(Events["sessions.refresh"]), invoke(Events["sessions.loadDetail"], sessionId)])
-          }
-          known.set(j.id, j.state)
-        }
-        setJobs(relevant.filter((j) => j.state !== "succeeded"))
-      } catch {} finally { fetching = false }
-    }
-    void refresh()
-    const timer = setInterval(refresh, 1500)
-    return () => { stopped = true; clearInterval(timer) }
+    known.current.clear()
+    if (connected.value) void invoke(Events["sessions.refreshMergeJobs"]).catch(() => {})
   }, [sessionId])
-  if (!jobs.length) return null
+
+  const all = mergeJobs.value
+  const relevant = all.filter((j) => j.sourceId === sessionId || j.targetId === sessionId)
+
+  useEffect(() => {
+    for (const j of relevant) {
+      const before = known.current.get(j.id)
+      if (before && before !== j.state && j.state === "succeeded") {
+        toast.success(t("merge.finished"))
+        void Promise.all([invoke(Events["sessions.refresh"]), invoke(Events["sessions.loadDetail"], sessionId)]).catch(() => {})
+      }
+      known.current.set(j.id, j.state)
+    }
+  }, [all, sessionId])
+
+  const visible = relevant.filter((j) => j.state !== "succeeded")
+  if (!visible.length) return null
   return (
     <div className="grid gap-2">
-      {jobs.map((j) => {
-        // Name the other session, so the line says where this one is going (or what is arriving);
-        // the name opens it.
+      {visible.map((j) => {
         const outgoing = j.sourceId === sessionId
         const otherId = outgoing ? j.targetId : j.sourceId
         const other = sessions.value.find((s) => s.id === otherId)
@@ -56,7 +48,15 @@ export function MergeStatus({ sessionId }: { sessionId: string }) {
               {other ? <button type="button" className="underline-offset-2 hover:text-foreground hover:underline" onClick={() => invoke(Events["navigation.openSession"], otherId)}>{name}</button> : name}
               {j.error && <span className="mt-1 block break-words text-destructive">{j.error}</span>}
             </span>
-            {j.state === "failed" && <Button size="xs" variant="ghost" onClick={() => invoke(Events["sessions.merge"], { id: j.sourceId, into: j.targetId }).then(() => setJobs((old) => old.filter((x) => x.id !== j.id)), (e) => toast.error(e.message))}>{t("merge.retry")}</Button>}
+            {j.state === "failed" && (
+              <Button
+                size="xs"
+                variant="ghost"
+                onClick={() => invoke(Events["sessions.merge"], { id: j.sourceId, into: j.targetId }).catch((e) => toast.error(e.message))}
+              >
+                {t("merge.retry")}
+              </Button>
+            )}
           </div>
         )
       })}

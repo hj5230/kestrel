@@ -10,7 +10,9 @@ import { Transcript } from "../transcript"
 export function SubagentSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
   const sig = id ? detailSignal(id) : null
   useEffect(() => {
+    invoke(Events["ui.setActiveSubagent"], id)
     if (id) invoke(Events["sessions.loadDetail"], id).catch(() => {})
+    return () => { invoke(Events["ui.setActiveSubagent"], null) }
   }, [id])
   const d = sig?.value
   return (

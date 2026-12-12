@@ -1,14 +1,17 @@
 // The app's state as signals: route, sessions and their transcripts, settings, providers and models, and the
 // phone's paired Macs. boot() loads it; server events (store/events.ts) keep it current.
 import { computed, signal, type Signal } from "@preact/signals"
-import type { AppInfo, AppSettings, McpServerStatus, ModelConfig, ProviderConfig, RemoteStatus, SessionDetail, SessionInfo } from "@shared/protocol"
-import { connectEvents, disconnectEvents, rpc } from "./api"
+import type { AppInfo, AppSettings, McpServerStatus, MergeJob, ModelConfig, ProviderConfig, RemoteStatus, SessionDetail, SessionInfo } from "@shared/protocol"
+import { connectEvents, disconnectEvents, fetchRouteInfo, rpc } from "./api"
 import { setLang } from "./i18n"
 import { applyAppearance } from "./appearance"
 import { connectionGeneration } from "./connection-generation"
+import { resetConnectionState, setConnectionRoute } from "./connection-state"
 import { getPairedMac, listMacs, type PairedMac } from "./pairing"
 import { isMobileApp } from "./platform"
+import { buildDetailFromCache, readMacCache, scheduleCacheWrite, writeMacCache } from "./store/cache"
 import { handleEvents } from "./store/events"
+import { resetReconciler, touchDetailLru } from "./store/reconcile"
 import { logger, setLogVerbosity } from "./log"
 export { adoptPairedMac, switchMac, forgetPairedMac, unpairMac } from "./store/macs"
 
@@ -53,6 +56,8 @@ export const settings = signal<AppSettings | null>(null)
 export const providers = signal<ProviderConfig[]>([])
 export const models = signal<ModelConfig[]>([])
 export const mcpServers = signal<McpServerStatus[]>([])
+export const mergeJobs = signal<MergeJob[]>([])
+export const activeSubagentId = signal<string | null>(null)
 /** Bumped whenever a memory note is added, changed or deleted, so the Memory settings reload. */
 export const memoryRev = signal(0)
 export const connected = signal(false)
@@ -77,16 +82,12 @@ function loadUnseen(): Set<string> {
   try {
     const raw = JSON.parse(localStorage.getItem(unseenKey()) ?? "[]")
     return new Set(Array.isArray(raw) ? raw.filter((x) => typeof x === "string") : [])
-  } catch {
-    return new Set()
-  }
+  } catch { return new Set() }
 }
 export const unseen = signal<Set<string>>(new Set())
 export function setUnseen(next: Set<string>) {
   unseen.value = next
-  try {
-    localStorage.setItem(unseenKey(), JSON.stringify([...next]))
-  } catch {}
+  try { localStorage.setItem(unseenKey(), JSON.stringify([...next])) } catch {}
 }
 export function markSeen(id: string) {
   if (!unseen.value.has(id)) return
@@ -112,8 +113,25 @@ export function detailSignal(id: string): Signal<DetailState | null> {
 export async function loadDetail(id: string) {
   const d = await rpc<SessionDetail>("sessions.get", { id })
   const sig = detailSignal(id)
-  sig.value = { ...d, compacting: sig.value?.compacting ?? false }
+  sig.value = { ...d, compacting: d.compacting ?? false }
+  touchDetailLru(id)
+  persistCurrentMacCache()
   return sig.value
+}
+
+export function persistCurrentMacCache() {
+  const fp = pairedMac.value?.fingerprint
+  if (!isMobileApp || !fp || !settings.value) return
+  scheduleCacheWrite(() => {
+    const s = settings.value
+    if (pairedMac.value?.fingerprint !== fp || !s) return
+    const r = route.value.name === "settings" ? backRoute.value : route.value
+    const active = r.name === "chat" ? details.get(r.sessionId)?.value : null
+    writeMacCache(fp, {
+      savedAt: Date.now(), appInfo: appInfo.value, settings: s, sessions: sessions.value, providers: providers.value, models: models.value,
+      activeDetail: active ? { id: active.session.id, session: active.session, messages: active.messages, compactions: active.compactions } : undefined,
+    })
+  })
 }
 
 export function patchDetail(id: string, fn: (d: DetailState) => DetailState) {
@@ -191,6 +209,7 @@ export async function boot() {
   handleEvents()
   bootError.value = null
   try {
+    let hydrated = false
     if (isMobileApp) {
       const [active, all] = await Promise.all([getPairedMac(), listMacs().catch(() => null)])
       if (!connectionGeneration.current(generation)) return
@@ -202,8 +221,26 @@ export async function boot() {
         const saved = localStorage.getItem(routeKey())
         route.value = saved ? JSON.parse(saved) : { name: "home" }
       } catch { route.value = { name: "home" } }
+      const cached = readMacCache(pairedMac.value.fingerprint)
+      if (cached) {
+        appInfo.value = cached.appInfo; settings.value = cached.settings; sessions.value = cached.sessions
+        providers.value = cached.providers; models.value = cached.models
+        setLogVerbosity(cached.settings.logLevel); setLang(cached.settings.language); applyTheme()
+        if (cached.activeDetail) {
+          detailSignal(cached.activeDetail.id).value = buildDetailFromCache(cached.activeDetail)
+          touchDetailLru(cached.activeDetail.id)
+        }
+        hydrated = true
+      }
     }
     unseen.value = loadUnseen()
+    if (hydrated) {
+      if (connectionGeneration.current(generation)) {
+        connectEvents()
+        void fetchRouteInfo().then((r) => r && setConnectionRoute(r.route))
+      }
+      return
+    }
     const [info, s] = await Promise.all([rpc<AppInfo>("app.info"), rpc<AppSettings>("settings.get")])
     if (!connectionGeneration.current(generation)) return
     appInfo.value = info
@@ -212,40 +249,34 @@ export async function boot() {
     logger("boot").info("loaded", { version: info.version, dev: info.dev, platform: info.platform })
     setLang(s.language)
     applyTheme()
-    await Promise.all([refreshSessions(), refreshProviders()])
-    const r = route.value
-    if (r.name === "chat" && !sessions.value.some((x) => x.id === r.sessionId)) {
-      await rpc("sessions.get", { id: r.sessionId }).catch(() => (route.value = { name: "home" }))
+    try {
+      await Promise.all([refreshSessions(), refreshProviders()])
+      const r = route.value
+      if (r.name === "chat" && !sessions.value.some((x) => x.id === r.sessionId)) {
+        await rpc("sessions.get", { id: r.sessionId }).catch(() => (route.value = { name: "home" }))
+      }
+    } catch (e) {
+      // Settings already loaded; keep the app interactive and let the event stream reconciler recover.
+      logger("boot").warn("initial list load failed, deferring to event reconciler", { error: e })
     }
+    persistCurrentMacCache()
     if (connectionGeneration.current(generation)) connectEvents()
   } catch (e: any) {
     if (!connectionGeneration.current(generation)) return
     const msg = e?.message ?? String(e)
     logger("boot").error("start-up failed", { error: e })
-    if (isMobileApp && msg === "unauthorized") deviceRevoked.value = true
-    else bootError.value = msg
+    if (isMobileApp && /unauthorized/i.test(msg)) deviceRevoked.value = true
+    else if (!settings.value) bootError.value = msg
   }
 }
 
 /** Forget everything shown for the previous Mac; the next one loads from scratch. */
 export function resetForMacChange() {
-  disconnectEvents()
-  connected.value = false
-  settings.value = null
-  sessions.value = []
-  providers.value = []
-  models.value = []
-  mcpServers.value = []
-  appInfo.value = null
-  remoteStatus.value = null
-  paletteOpen.value = false
-  details.clear()
-  routeHost = ""
-  unseen.value = new Set()
-  pairedMac.value = undefined
-  route.value = { name: "home" }
-  deviceRevoked.value = false
-  bootError.value = null
+  disconnectEvents(); resetReconciler(); resetConnectionState()
+  connected.value = false; settings.value = null; sessions.value = []; providers.value = []; models.value = []
+  mcpServers.value = []; mergeJobs.value = []; activeSubagentId.value = null; appInfo.value = null
+  remoteStatus.value = null; paletteOpen.value = false; details.clear(); routeHost = ""; unseen.value = new Set()
+  pairedMac.value = undefined; route.value = { name: "home" }; deviceRevoked.value = false; bootError.value = null
 }
 
 /** Host-local drafts must never appear on another paired Mac. */

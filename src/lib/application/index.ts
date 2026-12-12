@@ -1,11 +1,14 @@
 // Public application API. Views dispatch typed operations; only handlers can mutate app-owned state.
 import type { AppSettings, RemoteStatus } from "@shared/protocol"
 import { downloadText, pickDirectory } from "../download"
+import { reprobeRoute } from "../api"
+import { reprobing, setConnectionRoute } from "../connection-state"
+import { pokeReconnect } from "../events"
 import { previewSound, setFeedbackPrefs } from "../feedback"
 import { prepareImage } from "../images"
 import { logExport, logInfo, logQuery, logReveal } from "../log-view"
 import { pairWithMac, scanPairingCode } from "../pairing"
-import { addingMac, adoptPairedMac, backRoute, boot, createSession, forgetPairedMac, loadDetail, mcpServers, openSession, paletteOpen, refreshProviders, refreshSessions, remoteStatus, route, switchMac, updateSettings, type Route } from "../store"
+import { activeSubagentId, addingMac, adoptPairedMac, backRoute, boot, createSession, forgetPairedMac, loadDetail, mcpServers, mergeJobs, openSession, paletteOpen, refreshProviders, refreshSessions, remoteStatus, route, switchMac, updateSettings, type Route } from "../store"
 import { checkForUpdate, installUpdate } from "../update"
 import { catalogCommands, catalogQueries } from "./catalog"
 import { conversationCommands, conversationQueries } from "./conversation"
@@ -47,6 +50,24 @@ export const { invoke, Events } = createRegistry({
   "files.pick": () => pickFilePaths(),
   "sessions.loadDetail": (id: string) => loadDetail(id),
   "sessions.refresh": () => refreshSessions(),
+  "sessions.refreshMergeJobs": async () => {
+    const jobs = await conversationQueries["sessions.mergeJobs"]()
+    mergeJobs.value = jobs
+    return jobs
+  },
+  "ui.setActiveSubagent": (id: string | null) => { activeSubagentId.value = id },
+  "connection.reprobe": async () => {
+    if (reprobing.value) return
+    reprobing.value = true
+    try {
+      const next = await reprobeRoute()
+      if (next) setConnectionRoute(next)
+      pokeReconnect(true)
+    } finally {
+      reprobing.value = false
+    }
+  },
+  "connection.retry": () => { pokeReconnect(true) },
   "catalog.refresh": () => refreshProviders(),
   "settings.update": (patch: Partial<AppSettings>) => updateSettings(patch),
   "mcp.refresh": async () => {

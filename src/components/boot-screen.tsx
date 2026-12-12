@@ -1,4 +1,5 @@
 import { Events, invoke } from "@/lib/application"
+import { useEffect, useRef } from "preact/hooks"
 import { LaptopIcon, RefreshCwIcon, TriangleAlertIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
@@ -10,6 +11,34 @@ import { pairedMac } from "@/lib/application/state"
 
 export function BootScreen({ error }: { error: string | null }) {
   const mac = isMobileApp ? pairedMac.value : null
+  const attempt = useRef(0)
+
+  // Automatically retry in the background when cold-boot fails on mobile, and immediately on foreground/online.
+  useEffect(() => {
+    if (!error || !mac) {
+      attempt.current = 0
+      return
+    }
+    const delays = [2000, 4000, 8000, 15000]
+    const delay = delays[Math.min(attempt.current++, delays.length - 1)]
+    let timer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+      timer = null
+      if (document.visibilityState === "visible") void invoke(Events["app.boot"])
+    }, delay)
+    const wake = () => {
+      if (document.visibilityState !== "visible") return
+      if (timer) { clearTimeout(timer); timer = null }
+      attempt.current = 0
+      void invoke(Events["app.boot"])
+    }
+    document.addEventListener("visibilitychange", wake)
+    window.addEventListener("online", wake)
+    return () => {
+      if (timer) clearTimeout(timer)
+      document.removeEventListener("visibilitychange", wake)
+      window.removeEventListener("online", wake)
+    }
+  }, [error, mac?.deviceId])
   return (
     <div data-tauri-drag-region={isDesktopApp || undefined} className="flex h-full items-center justify-center bg-background px-6">
       {error ? (
@@ -32,11 +61,15 @@ export function BootScreen({ error }: { error: string | null }) {
           </EmptyHeader>
           <EmptyContent>
             {mac ? (
-              <div className="flex flex-col gap-2">
-                <Button onClick={() => void invoke(Events["app.boot"])}>
+              <div className="flex flex-col items-center gap-2">
+                <Button onClick={() => { attempt.current = 0; void invoke(Events["app.boot"]) }}>
                   <RefreshCwIcon />
                   {t("common.retry")}
                 </Button>
+                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Spinner className="size-3" />
+                  {t("boot.autoRetrying")}
+                </p>
                 <Button variant="ghost" className="text-muted-foreground" onClick={() => (invoke(Events["pairing.setAddingMac"], true))}>
                   {t("boot.switchMac")}
                 </Button>

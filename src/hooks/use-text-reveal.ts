@@ -24,6 +24,14 @@ interface Reveal { length: number; steps: Step[] }
 
 const reveals = new Map<string, Reveal>()
 
+/** Clears stale fade-in steps for messages that completed while disconnected. */
+export function clearRevealsForStored(timestamps: Set<number>) {
+  for (const id of reveals.keys()) {
+    const ts = Number(id.split(":")[0])
+    if (timestamps.has(ts)) reveals.delete(id)
+  }
+}
+
 /** When the character at `offset` starts to fade in. */
 function birth(step: Step, offset: number): number {
   const span = Math.max(1, step.to - step.from)

@@ -5,6 +5,7 @@ import { st } from "../i18n";
 import { SessionRunner } from "./session-runner";
 import { approvals } from "./pending";
 import { listQuestions } from "../db/questions";
+import { currentSeq } from "../hub";
 
 export const runners = new Map<string, SessionRunner>();
 
@@ -45,6 +46,8 @@ export function sessionDetail(id: string): SessionDetail {
     phase: r?.phase ?? null,
     runningTools: r?.runningTools ?? {},
     queued: r?.queued.snapshot() ?? [],
+    compacting: r?.compacting ?? false,
+    eventSeq: currentSeq(),
   };
 }
 

@@ -18,7 +18,7 @@ const PIN_MS = 3000
 
 const offsetIn = (el: HTMLElement, child: Element) => child.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop
 
-export function useTurnScroll(sessionId: string) {
+export function useTurnScroll(sessionId: string, resyncEpoch = 0) {
   const [node, setNode] = useState<HTMLDivElement | null>(null)
   const spacer = useRef<HTMLDivElement>(null)
   const [below, setBelow] = useState(false)
@@ -60,6 +60,15 @@ export function useTurnScroll(sessionId: string) {
     if (spacer.current) spacer.current.style.height = "0px"
     measure()
   }, [sessionId, measure])
+
+  useEffect(() => {
+    if (!resyncEpoch || !node) return
+    const gap = spacer.current
+    const end = gap ? offsetIn(node, gap) : node.scrollHeight
+    const nearBottom = end - (node.scrollTop + node.clientHeight) <= 48
+    if (nearBottom || pin.current) settleUntil.current = performance.now() + 400
+    measure()
+  }, [resyncEpoch, node, measure])
 
   useEffect(() => {
     const el = node

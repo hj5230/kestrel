@@ -1,8 +1,9 @@
 // Mobile: which Mac this phone drives (Settings → Connection).
 import { Events, invoke } from "@/lib/application"
 import { useState } from "preact/hooks"
-import { LaptopIcon, LogOutIcon, PlusIcon } from "lucide-react"
+import { LaptopIcon, LogOutIcon, PlusIcon, RefreshCwIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,7 +18,7 @@ import { HostList, Panel, Row, Section } from "@/components/settings/layout"
 import { relativeTime } from "@/lib/format"
 import { t } from "@/lib/i18n"
 import type { PairedMac } from "@/lib/pairing"
-import { connected, pairedMac, pairedMacs } from "@/lib/application/state"
+import { connected, connectionRoute, pairedMac, pairedMacs, reprobing } from "@/lib/application/state"
 import { cn } from "@/lib/utils"
 
 export function ConnectionSettings() {
@@ -67,6 +68,20 @@ export function ConnectionSettings() {
 
       <Section title={t("connection.details")}>
         <Panel>
+          <Row
+            label={t("connection.route")}
+            desc={t(`connection.route.${connectionRoute.value ?? "unknown"}` as any)}
+          >
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={reprobing.value}
+              onClick={() => void invoke(Events["connection.reprobe"])}
+            >
+              {reprobing.value ? <Spinner className="size-3.5" /> : <RefreshCwIcon className="size-3.5" />}
+              {t("connection.reprobe")}
+            </Button>
+          </Row>
           <Row label={t("connection.addresses")} desc={<HostList hosts={mac.hosts} port={mac.port} />} />
           <Row label={t("connection.pairedAt")} desc={relativeTime(mac.pairedAt)} />
           <Row label={t("mobile.fingerprint")} desc={<span className="font-mono text-[11px] select-text">{mac.fingerprint.match(/.{4}/g)?.join(" ")}</span>} />

@@ -2,6 +2,7 @@
 import { toast } from "sonner"
 import { forgetMac, selectMac, type PairedMac } from "../pairing"
 import { pairedMac, pairedMacs, addingMac, deviceRevoked, boot, resetForMacChange } from "../store"
+import { clearMacCache } from "./cache"
 import { logger } from "../log"
 
 /** Mobile: start using a freshly paired Mac. */
@@ -39,9 +40,11 @@ export async function switchMac(deviceId: string) {
 
 /** Mobile: forget one paired Mac. If it was the one in use, the phone moves to another, or to the pairing screen. */
 export async function forgetPairedMac(deviceId: string) {
+  const target = pairedMacs.value.find((m) => m.deviceId === deviceId) ?? (pairedMac.value?.deviceId === deviceId ? pairedMac.value : null)
   const wasActive = pairedMac.value?.deviceId === deviceId
   const left = await forgetMac(deviceId).catch((e) => (logger("pairing").warn("forgetting a Mac failed", { error: e }), null))
   if (!left) return
+  clearMacCache(target?.fingerprint)
   pairedMacs.value = left.macs
   if (!wasActive) return
   resetForMacChange()

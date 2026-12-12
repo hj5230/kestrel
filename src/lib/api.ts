@@ -1,5 +1,6 @@
 // Select the agent transport: native desktop IPC, native mobile pinned TLS, or browser preview.
-import type { FileAttachment, ServerEvent } from "@shared/protocol"
+import type { FileAttachment, SequencedServerEvent } from "@shared/protocol"
+import type { ConnectionRoute } from "./connection-state"
 import { isDesktopApp, isMobileApp, isTauri } from "./platform"
 import { connectionGeneration } from "./connection-generation"
 import { logger } from "./log"
@@ -15,10 +16,19 @@ export const REVOKED_CLOSE_CODE = 4401
 /**
  * How the application layer reaches the agent backend, independently of the platform.
  */
+export interface OpenEventsOptions {
+  afterSeq?: number
+  instanceId?: string | null
+}
+
 interface Transport {
   rpc(method: string, params: unknown): Promise<unknown>
   /** Resolves once the event stream is live; `onClose` fires when it drops. */
-  openEvents(onEvent: (e: ServerEvent) => void, onClose: (code?: number) => void): Promise<() => void>
+  openEvents(
+    onEvent: (e: SequencedServerEvent) => void,
+    onClose: (code?: number) => void,
+    opts?: OpenEventsOptions,
+  ): Promise<() => void>
   upload?(sessionId: string, file: File): Promise<FileAttachment>
 }
 
@@ -38,20 +48,29 @@ function httpTransport(): Transport {
       if (body.error) throw new RpcError(body.error)
       return body.result
     },
-    async openEvents(onEvent, onClose) {
-      const ws = new WebSocket(`${base.replace(/^http/, "ws")}/events?token=${encodeURIComponent(token)}`)
+    async openEvents(onEvent, onClose, opts) {
+      const q = new URLSearchParams({ token, resume: "1" })
+      if (opts?.afterSeq && opts.afterSeq > 0) q.set("afterSeq", String(opts.afterSeq))
+      if (opts?.instanceId) q.set("instance", opts.instanceId)
+      const ws = new WebSocket(`${base.replace(/^http/, "ws")}/events?${q}`)
+      const early: SequencedServerEvent[] = []
+      let ready = false
+      ws.onmessage = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.data) as SequencedServerEvent
+          if (ready) onEvent(parsed)
+          else early.push(parsed)
+        } catch {}
+      }
       await new Promise<void>((ok, fail) => {
         ws.onopen = () => ok()
         ws.onerror = () => fail(new Error("event stream failed"))
       })
-      ws.onmessage = (ev) => {
-        try {
-          onEvent(JSON.parse(ev.data))
-        } catch {}
-      }
       ws.onclose = (ev) => {
         onClose(ev.code)
       }
+      ready = true
+      for (const item of early) onEvent(item)
       return () => {
         ws.onclose = null
         ws.close()
@@ -81,7 +100,7 @@ function nativeTransport(): Transport {
         throw new RpcError(String(e))
       }
     },
-    async openEvents(onEvent, onClose) {
+    async openEvents(onEvent, onClose, opts) {
       const [{ invoke }, { listen }] = await Promise.all([core, events])
       const streamId = crypto.randomUUID()
       const unEvent = await listen<{ streamId: string; event: string }>("remote://event", (e) => {
@@ -97,7 +116,11 @@ function nativeTransport(): Transport {
         onClose(e.payload.code ?? undefined)
       })
       try {
-        await invoke("remote_events_connect", { streamId })
+        await invoke("remote_events_connect", {
+          streamId,
+          afterSeq: opts?.afterSeq ?? 0,
+          instanceId: opts?.instanceId ?? null,
+        })
       } catch (e) {
         unEvent()
         unStatus()
@@ -122,7 +145,7 @@ function desktopTransport(): Transport {
     async openEvents(onEvent, onClose) {
       const { Channel } = await import("@tauri-apps/api/core")
       const streamId = crypto.randomUUID()
-      const channel = new Channel<{ event: ServerEvent } | { closed: true }>()
+      const channel = new Channel<{ event: SequencedServerEvent } | { closed: true }>()
       let active = true
       let ready = false
       let earlyClose = false
@@ -214,4 +237,32 @@ export async function stageAttachments(sessionId: string, files: StagedFile[]): 
   return out
 }
 
-// ---------- event stream ----------
+// ---------- mobile route & liveness helpers ----------
+
+export async function fetchRouteInfo(): Promise<{ route: ConnectionRoute; host: string | null; lastError: string | null } | null> {
+  if (!isMobileApp) return null
+  try {
+    const { invoke } = await import("@tauri-apps/api/core")
+    return await invoke("remote_route_info")
+  } catch {
+    return null
+  }
+}
+
+export async function reprobeRoute(): Promise<ConnectionRoute> {
+  if (!isMobileApp) return null
+  try {
+    const { invoke } = await import("@tauri-apps/api/core")
+    const res = await invoke<{ routes?: Record<string, ConnectionRoute> }>("aviary_reprobe", { appId: "kestrel" })
+    return res?.routes?.kestrel ?? null
+  } catch {
+    return null
+  }
+}
+
+export function checkStreamLiveness() {
+  if (!isMobileApp) return
+  void import("@tauri-apps/api/core")
+    .then(({ invoke }) => invoke("remote_events_check_liveness"))
+    .catch(() => {})
+}

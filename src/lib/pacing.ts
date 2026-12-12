@@ -66,3 +66,17 @@ const paces = new Map<string, Pace>()
 export const paceOf = (id: string) => paces.get(id)
 export const setPace = (id: string, p: Pace) => paces.set(id, p)
 export const endPace = (id: string) => paces.delete(id)
+
+/** Clears stale typewriter progress for messages that finished while the phone was disconnected. */
+export function clearPacesForStored(timestamps: Set<number>) {
+  for (const id of paces.keys()) {
+    const ts = Number(id.split(":")[0])
+    if (timestamps.has(ts)) paces.delete(id)
+  }
+}
+
+/** Fast-forwards an active streaming block's reveal cursor after a full resync. */
+export function snapPaceTo(id: string, len: number) {
+  const cur = paces.get(id)
+  if (cur && cur.shown < len) paces.set(id, { shown: len, rate: cur.rate })
+}

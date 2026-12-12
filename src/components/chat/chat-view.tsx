@@ -6,7 +6,7 @@ import type { SessionInfo } from "@shared/protocol"
 import { Spinner } from "@/components/ui/spinner"
 import { ConfirmDeleteDialog, MergeDialog, RenameDialog } from "@/components/session-dialogs"
 import { type StagedFile } from "@/lib/api"
-import { detailSignal, enabledModels, findModel, settings } from "@/lib/application/state"
+import { detailSignal, enabledModels, findModel, resyncEpoch, settings } from "@/lib/application/state"
 import { useTurnScroll } from "@/hooks/use-turn-scroll"
 import { t } from "@/lib/i18n"
 import { editInput } from "./composer/edit-input"
@@ -32,7 +32,7 @@ export function ChatView({ sessionId }: { sessionId: string }) {
     invoke(Events["sessions.loadDetail"], sessionId).catch((e) => toast.error(e.message))
   }, [sessionId])
 
-  const { ref, spacer, below, hold, jump } = useTurnScroll(sessionId)
+  const { ref, spacer, below, hold, jump } = useTurnScroll(sessionId, resyncEpoch.value)
 
   const history = useMemo(
     () => (d?.messages ?? []).filter((m) => m.message.role === "user").map((m) => userText(m.message as any)).filter(Boolean),

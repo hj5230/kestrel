@@ -12,7 +12,9 @@ export async function sendDraft({ sessionId, text, images, files, seq, mode }: D
     images: images.map(({ data, mimeType }) => ({ type: "image" as const, data, mimeType })),
     files: await stageAttachments(sessionId, files),
   }
-  return seq === undefined ? actions["chat.send"]({ ...input, mode }) : actions["chat.edit"]({ ...input, seq })
+  return seq === undefined
+    ? actions["chat.send"]({ ...input, mode, clientMsgId: crypto.randomUUID() })
+    : actions["chat.edit"]({ ...input, seq })
 }
 
 export async function startSession(input: Partial<SessionInfo>, draft: Draft) {
