@@ -916,4 +916,10 @@ export const zhCN: Record<MessageKey, string> = {
   "link.copied": "已拷贝链接",
   "settings.rgFound": "已安装",
   "link.openFailed": "无法打开链接",
+  "sources.label": "来源",
+  "sources.count": "{n} 个来源",
+  "sources.images": "相关图片",
+  "sources.openOriginal": "打开原图",
+  "settings.webMediaBeta": "搜索图文展示",
+  "settings.webMediaBetaDesc": "Beta：联网搜索时附带获取相关图片，在回复中按需图文并茂展示，并在回复下方显示来源汇总。",
 }

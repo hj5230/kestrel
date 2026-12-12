@@ -148,6 +148,8 @@ export interface AppSettings {
   notifyOnFinish: boolean;
   sendKey: "enter" | "mod-enter";
   transcriptView: TranscriptView;
+  /** Beta: include web images in search/fetch results, allow inline verified images, and show turn Sources. */
+  webMediaBeta: boolean;
   remoteEnabled: boolean;
   remotePort: number;
   /** Look for a new version at launch and every few hours, and download it in the background. */

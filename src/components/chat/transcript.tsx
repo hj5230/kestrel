@@ -5,9 +5,11 @@ import { Spinner } from "@/components/ui/spinner"
 import { Markdown } from "./markdown"
 import { InlinePlan, placePlans } from "./inline-plan"
 import { AssistantMeta, CompactionDivider, ErrorCard, MergeNote, UserMessage } from "./messages"
+import { ReplySources } from "./reply-sources"
 import { QuestionCard, QuestionSummary } from "./question-card"
+import { collectAllowedImageUrls, collectTurnMedia } from "./web-media"
 import { t, type MessageKey } from "@/lib/i18n"
-import type { DetailState } from "@/lib/application/state"
+import { settings, type DetailState } from "@/lib/application/state"
 import { cn } from "@/lib/utils"
 import { StepView, ProcessGroup } from "./process-group"
 import { buildItems, isDisplayRow, toRows, type Runtime, type Row } from "./transcript-rows"
@@ -48,6 +50,9 @@ export function Transcript({
     for (const s of d.messages) if (s.message.role === "toolResult") map.set(s.message.toolCallId, s.message)
     return map
   }, [d.messages])
+  const webMedia = !!settings.value?.webMediaBeta
+  const allowedImages = useMemo(() => (webMedia ? collectAllowedImageUrls(d.messages) : undefined), [d.messages, webMedia])
+  const turnMedia = useMemo(() => (webMedia ? collectTurnMedia(d.messages) : null), [d.messages, webMedia])
   const running = d.session.status === "running" || d.session.status === "waiting"
   const rt: Runtime = { results, running: d.runningTools, runActive: running }
   const rows = useMemo(() => toRows(buildItems(d), view), [d.messages, d.streaming, d.compactions, view])
@@ -93,27 +98,33 @@ export function Transcript({
       case "compaction":
         el = <CompactionDivider c={row.c} />
         break
-      case "text":
+      case "text": {
+        const media = row.meta ? turnMedia?.get(row.meta.seq) : undefined
         el = row.meta ? (
           <div className="group/assistant">
             <div data-quotable>
-              <Markdown text={row.text} streaming={row.streaming} pace={row.pace} />
+              <Markdown text={row.text} streaming={row.streaming} pace={row.pace} allowedImages={allowedImages} />
             </div>
+            {media && <ReplySources sources={media.sources} images={media.images} />}
             <AssistantMeta meta={row.meta} hover onFork={readOnly ? undefined : onFork} />
           </div>
         ) : (
           <div data-quotable>
-            <Markdown text={row.text} streaming={row.streaming} pace={row.pace} />
+            <Markdown text={row.text} streaming={row.streaming} pace={row.pace} allowedImages={allowedImages} />
           </div>
         )
         break
-      case "meta":
+      }
+      case "meta": {
+        const media = turnMedia?.get(row.meta.seq)
         el = (
           <div className="group/assistant">
+            {media && <ReplySources sources={media.sources} images={media.images} />}
             <AssistantMeta meta={row.meta} hover onFork={readOnly ? undefined : onFork} />
           </div>
         )
         break
+      }
       case "ask": {
         const pending = d.questions.find((q) => q.toolCallId === row.block.id)
         const result = results.get(row.block.id)

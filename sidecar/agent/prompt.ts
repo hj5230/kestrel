@@ -94,6 +94,12 @@ const BASE = `You are Kestrel, a capable general-purpose agent running locally o
 - Reference files as path:line so they are easy to locate.
 - After finishing a task that changed files, briefly state what changed and where.`;
 
+/** Opt-in Beta guidance when rich web media is enabled in settings. */
+const WEB_MEDIA = `# Rich web media
+- Kestrel renders Markdown links and inline images (![short caption](url)) directly in your reply.
+- When answering from web_search or web_fetch results, cite key facts with inline Markdown links like [Source](url).
+- When web_search or web_fetch returns relevant images for visual or tangible topics (products, hardware, places, food, people, news, diagrams, comparisons), embed 1–3 of the best-matching images inline with ![short caption](url) (placed beside the relevant section, or on consecutive lines to form a compact gallery). Skip images for code, debugging, or purely abstract topics, and only use exact image URLs returned by tools in this session — never guess or fabricate URLs.`;
+
 /** Only the main agent can reach the user; subagents report back instead. */
 const ASK = `# Asking the user
 Use the ask_user tool whenever you need an answer or a decision from the user. It shows clickable options in a card above their input and waits, which is much easier to answer than a question buried in prose.
@@ -115,6 +121,7 @@ export function buildSystemPrompt(opts: { cwd: string; permissionMode: Permissio
   const now = new Date();
   const date = now.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", weekday: "long" });
   const parts: string[] = [BASE];
+  if (!opts.subagent && settings.webMediaBeta) parts.push(WEB_MEDIA);
   if (!opts.subagent) parts.push(ASK);
 
   parts.push(

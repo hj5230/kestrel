@@ -914,6 +914,12 @@ export const en = {
   "link.copied": "Link copied",
   "settings.rgFound": "Found",
   "link.openFailed": "The link could not be opened",
+  "sources.label": "Sources",
+  "sources.count": "{n} sources",
+  "sources.images": "Related images",
+  "sources.openOriginal": "Open original",
+  "settings.webMediaBeta": "Rich web media",
+  "settings.webMediaBetaDesc": "Beta: fetch related web images with search results, embed relevant visuals inline, and show a Sources summary under replies.",
 }
 
 export type MessageKey = keyof typeof en

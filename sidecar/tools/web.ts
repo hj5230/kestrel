@@ -15,6 +15,53 @@ function decode(s: string) {
     .replace(/&([a-z0-9#]+);/gi, (m, e) => ENTITIES[e.toLowerCase()] ?? m);
 }
 
+export interface WebImage {
+  url: string;
+  description?: string;
+}
+
+const JUNK_IMAGE = /(\.svg(\?|$)|\.ico(\?|$)|\/favicon|sprite|spacer|1x1|pixel|tracking|beacon|doubleclick|googlesyndication|gravatar\.com\/avatar|lookaside\.fbsbx\.com|tiktok\.com\/api\/img)/i;
+
+function resolveHttpUrl(raw: string, base?: string): string | null {
+  const s = raw.trim();
+  if (!s || /^(data:|javascript:|blob:)/i.test(s)) return null;
+  try {
+    const u = base ? new URL(s, base) : new URL(s);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+
+export function extractHtmlImages(html: string, base?: string, limit = 6): WebImage[] {
+  const seen = new Set<string>();
+  const out: WebImage[] = [];
+  const push = (rawUrl: string | undefined, desc?: string) => {
+    if (!rawUrl || out.length >= limit) return;
+    const url = resolveHttpUrl(decode(rawUrl), base);
+    if (!url || seen.has(url) || JUNK_IMAGE.test(url)) return;
+    seen.add(url);
+    const cleanDesc = desc ? decode(desc).replace(/\s+/g, " ").trim().slice(0, 160) : undefined;
+    out.push(cleanDesc ? { url, description: cleanDesc } : { url });
+  };
+  const og = html.match(/<meta\s[^>]*?(?:property|name)=["'](?:og:image|twitter:image)["'][^>]*?content=["']([^"']+)["']/i)?.[1]
+    ?? html.match(/<meta\s[^>]*?content=["']([^"']+)["'][^>]*?(?:property|name)=["'](?:og:image|twitter:image)["']/i)?.[1];
+  const ogAlt = html.match(/<meta\s[^>]*?(?:property|name)=["']og:image:alt["'][^>]*?content=["']([^"']+)["']/i)?.[1];
+  push(og, ogAlt);
+  const scope = html.match(/<(main|article)[^>]*>([\s\S]*?)<\/\1>/i)?.[2] ?? html;
+  for (const m of scope.matchAll(/<img\s([^>]+)>/gi)) {
+    const attrs = m[1];
+    const w = Number(attrs.match(/\bwidth=["']?(\d+)/i)?.[1] ?? 0);
+    const h = Number(attrs.match(/\bheight=["']?(\d+)/i)?.[1] ?? 0);
+    if ((w > 0 && w < 80) || (h > 0 && h < 80)) continue;
+    const src = attrs.match(/\b(?:src|data-src|data-original)=["']([^"']+)["']/i)?.[1];
+    const alt = attrs.match(/\balt=["']([^"']*)["']/i)?.[1];
+    push(src, alt);
+  }
+  return out;
+}
+
 export function htmlToMarkdown(html: string, base?: string): string {
   let s = html;
   const title = s.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim();
@@ -49,7 +96,7 @@ export function htmlToMarkdown(html: string, base?: string): string {
   return title ? `# ${decode(title)}\n\n${s}` : s;
 }
 
-export function createWebFetchTool(): KestrelTool {
+export function createWebFetchTool(ctx?: Pick<ToolContext, "settings">): KestrelTool {
   return defineTool({
     name: "web_fetch",
     label: "Fetch page",
@@ -71,13 +118,23 @@ export function createWebFetchTool(): KestrelTool {
       });
       const type = res.headers.get("content-type") ?? "";
       const raw = await res.text();
-      let body = /html/i.test(type) || /^\s*<(!doctype|html)/i.test(raw) ? htmlToMarkdown(raw, res.url) : raw;
+      const isHtml = /html/i.test(type) || /^\s*<(!doctype|html)/i.test(raw);
+      const rich = !!ctx?.settings().webMediaBeta;
+      const title = isHtml ? decode(raw.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? "") || undefined : undefined;
+      const images = rich && isHtml ? extractHtmlImages(raw, res.url) : [];
+      let body = isHtml ? htmlToMarkdown(raw, res.url) : raw;
       const max = params.max_chars ?? 40000;
       const truncated = body.length > max;
       if (truncated) body = body.slice(0, max) + `\n\n[Truncated: ${body.length - max} more characters]`;
+      if (images.length) {
+        body += "\n\nImages (embed relevant ones inline with ![caption](url)):\n" + images.map((img) => `- ${img.description ? `${img.description}: ` : ""}${img.url}`).join("\n");
+      }
       const header = `URL: ${res.url}\nStatus: ${res.status}\nContent-Type: ${type}\n\n`;
       if (!res.ok) throw new Error(header + body.slice(0, 2000));
-      return { content: text(header + body), details: { url: res.url, status: res.status, chars: body.length, truncated } };
+      return {
+        content: text(header + body),
+        details: rich ? { url: res.url, title, status: res.status, chars: body.length, truncated, images } : { url: res.url, status: res.status, chars: body.length, truncated },
+      };
     },
   });
 }
@@ -102,24 +159,32 @@ function tavilyError(status: number, raw: string) {
 
 /** Only registered while a Tavily key is configured (see Runner.buildTools), so the model never sees a tool that cannot work. */
 export function createWebSearchTool(ctx: Pick<ToolContext, "settings">): KestrelTool {
+  const richAtBuild = !!ctx.settings().webMediaBeta;
   return defineTool({
     name: "web_search",
     label: "Web search",
     category: "network",
-    description:
-      "Search the web and return a list of results (title, URL, snippet). Use web_fetch to read a result in full. " +
-      "Include specific terms, product names or dates in the query for fresher results.",
+    description: richAtBuild
+      ? "Search the web and return results (title, URL, snippet) plus related images with descriptions (embeddable inline as ![caption](url)). " +
+        "Use web_fetch to read a result in full. Include specific terms, product names or dates in the query for fresher results."
+      : "Search the web and return a list of results (title, URL, snippet). Use web_fetch to read a result in full. " +
+        "Include specific terms, product names or dates in the query for fresher results.",
     parameters: Type.Object({
       query: Type.String({ description: "Search query" }),
       limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 20 })),
     }),
     async execute(_id, params, signal) {
-      const key = ctx.settings().tavilyApiKey.trim();
+      const s = ctx.settings();
+      const key = s.tavilyApiKey.trim();
       if (!key) throw new Error("Web search is not configured: no Tavily API key in settings.");
+      const rich = !!s.webMediaBeta;
+      const payload = rich
+        ? { query: params.query, max_results: params.limit ?? 10, search_depth: "basic", include_images: true, include_image_descriptions: true }
+        : { query: params.query, max_results: params.limit ?? 10, search_depth: "basic" };
       const res = await proxiedFetch(TAVILY_URL, {
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ query: params.query, max_results: params.limit ?? 10, search_depth: "basic" }),
+        body: JSON.stringify(payload),
         signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30000)]) : AbortSignal.timeout(30000),
       });
       const raw = await res.text();
@@ -138,9 +203,24 @@ export function createWebSearchTool(ctx: Pick<ToolContext, "settings">): Kestrel
           url: String(r.url),
           snippet: String(r.content ?? "").replace(/\s+/g, " ").trim().slice(0, 500),
         }));
-      if (!results.length) return { content: text("No results."), details: { results } };
-      const body = results.map((r, i) => `${i + 1}. ${r.title}\n   ${r.url}\n   ${r.snippet}`).join("\n\n");
-      return { content: text(body), details: { results } };
+      const seenImg = new Set<string>();
+      const images: WebImage[] = [];
+      if (rich) {
+        for (const item of Array.isArray(data?.images) ? data.images : []) {
+          if (images.length >= 6) break;
+          const rawUrl = typeof item === "string" ? item : item?.url;
+          const url = typeof rawUrl === "string" ? resolveHttpUrl(rawUrl) : null;
+          if (!url || seenImg.has(url) || JUNK_IMAGE.test(url)) continue;
+          seenImg.add(url);
+          const description = typeof item === "object" && item?.description ? String(item.description).replace(/\s+/g, " ").trim().slice(0, 180) : undefined;
+          images.push(description ? { url, description } : { url });
+        }
+      }
+      if (!results.length && !images.length) return { content: text("No results."), details: rich ? { results, images } : { results } };
+      const sections: string[] = [];
+      if (results.length) sections.push(results.map((r, i) => `${i + 1}. ${r.title}\n   ${r.url}\n   ${r.snippet}`).join("\n\n"));
+      if (images.length) sections.push("Images (embed relevant ones inline with ![caption](url)):\n" + images.map((img) => `- ${img.description ? `${img.description}: ` : ""}${img.url}`).join("\n"));
+      return { content: text(sections.join("\n\n")), details: rich ? { results, images } : { results } };
     },
   });
 }

@@ -1,6 +1,7 @@
 // Settings > General: language, appearance (theme, fonts, size, width), defaults for new sessions, sending and cues.
 import { Events, invoke } from "@/lib/application"
 import type { AppSettings } from "@shared/protocol"
+import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -119,6 +120,17 @@ export function General({ s }: { s: AppSettings }) {
                 ))}
               </SelectContent>
             </Select>
+          </Row>
+          <Row
+            label={
+              <span className="inline-flex items-center gap-1.5">
+                {t("settings.webMediaBeta")}
+                <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">Beta</Badge>
+              </span>
+            }
+            info={t("settings.webMediaBetaDesc")}
+          >
+            <Switch checked={s.webMediaBeta} onCheckedChange={(v) => save({ webMediaBeta: v })} />
           </Row>
           <Row label={t("settings.notify")} info={t("settings.notifyDesc")}>
             <Switch checked={s.notifyOnFinish} onCheckedChange={(v) => save({ notifyOnFinish: v })} />

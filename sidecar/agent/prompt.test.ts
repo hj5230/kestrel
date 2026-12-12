@@ -62,3 +62,14 @@ describe("memory", () => {
     expect((tools[1].parameters as any).required).toEqual(["ids"]);
   });
 });
+
+describe("rich web media beta", () => {
+  test("off by default; only injects inline media instructions when webMediaBeta is enabled", () => {
+    store.saveSettings({ webMediaBeta: false });
+    expect(prompt()).not.toContain("# Rich web media");
+    store.saveSettings({ webMediaBeta: true });
+    expect(prompt()).toContain("# Rich web media");
+    expect(prompt({ subagent: true })).not.toContain("# Rich web media");
+    store.saveSettings({ webMediaBeta: false });
+  });
+});

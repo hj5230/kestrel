@@ -63,6 +63,61 @@
 .markdown th:first-child, .markdown td:first-child { white-space: nowrap; }
 .markdown th { background: var(--muted); font-weight: 600; }
 .markdown img { max-width: 100%; border-radius: var(--radius); }
+.markdown .md-figure {
+    margin: 0.85em 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    max-width: min(100%, 420px);
+}
+.markdown .md-figure[data-broken="true"] { display: none; }
+.markdown .md-img-btn {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) * 1.25);
+    overflow: hidden;
+    background: color-mix(in oklch, var(--muted) 45%, transparent);
+    cursor: zoom-in;
+    transition: opacity 150ms ease;
+}
+.markdown .md-img-btn:hover { opacity: 0.92; }
+.markdown .md-figure img {
+    display: block;
+    width: 100%;
+    max-height: 280px;
+    object-fit: cover;
+    border-radius: 0;
+}
+.markdown .md-figure figcaption {
+    font-size: 0.78em;
+    line-height: 1.4;
+    color: var(--muted-foreground);
+    padding: 0 0.15rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.markdown .md-gallery {
+    display: flex;
+    gap: 0.625rem;
+    margin: 0.85em 0;
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+    scroll-snap-type: x proximity;
+}
+.markdown .md-gallery:not(:has(.md-figure:not([data-broken="true"]))) { display: none; }
+.markdown .md-gallery .md-figure {
+    margin: 0;
+    flex: 0 0 216px;
+    max-width: 216px;
+    scroll-snap-align: start;
+}
+.markdown .md-gallery .md-figure img {
+    aspect-ratio: 4 / 3;
+    max-height: none;
+}
 /* In a user bubble (already muted) inline code needs its own tint to stand out. */
 .markdown-bubble :not(pre) > code { background: color-mix(in oklch, var(--foreground) 9%, transparent); }
 

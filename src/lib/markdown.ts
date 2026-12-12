@@ -11,9 +11,39 @@ function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!)
 }
 
+function normalizeHttpUrl(raw: string): string | null {
+  try {
+    const u = new URL(raw.trim())
+    return u.protocol === "http:" || u.protocol === "https:" ? u.href : null
+  } catch {
+    return null
+  }
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "")
+  } catch {
+    return url
+  }
+}
+
 /** lucide external-link, drawn in the text colour. */
 const LINK_ICON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>'
+
+/** Scoped during synchronous marked.parse: only URLs in this set render as live <img> elements. */
+let activeAllowedImages: ReadonlySet<string> | undefined
+
+function renderWebLink(href: string, innerHtml: string, title?: string | null) {
+  const tAttr = title ? ` title="${escapeHtml(title)}"` : ""
+  const link = `<a href="${escapeHtml(href)}"${tAttr} target="_blank" rel="noreferrer">${innerHtml}</a>`
+  if (!/^(https?:|mailto:)/i.test(href)) return link
+  const label = escapeHtml(t_("link.open"))
+  // An inline icon, not a CSS mask: WebKit paints every masked element on its own, which slowed scrolling
+  // through replies with many links.
+  return `${link}<button type="button" class="link-open" data-open-link="${escapeHtml(href)}" aria-label="${label}" title="${label}">${LINK_ICON}</button>`
+}
 
 const extension: MarkedExtension = {
   renderer: {
@@ -29,15 +59,19 @@ const extension: MarkedExtension = {
       return `<pre><div class="code-head"><span>${label}</span><button type="button" class="copy-code" data-copy>${t("common.copy")}</button></div><code class="hljs">${html}</code></pre>`
     },
     link({ href, title, tokens }) {
-      const text = this.parser.parseInline(tokens)
-      const t = title ? ` title="${escapeHtml(title)}"` : ""
-      const link = `<a href="${escapeHtml(href)}"${t} target="_blank" rel="noreferrer">${text}</a>`
-      // Web links get an icon after them that opens the page in the browser (handled in links.ts).
-      if (!/^(https?:|mailto:)/i.test(href)) return link
-      const label = escapeHtml(t_("link.open"))
-      // An inline icon, not a CSS mask: WebKit paints every masked element on its own, which slowed scrolling
-      // through replies with many links.
-      return `${link}<button type="button" class="link-open" data-open-link="${escapeHtml(href)}" aria-label="${label}" title="${label}">${LINK_ICON}</button>`
+      return renderWebLink(href, this.parser.parseInline(tokens), title)
+    },
+    image({ href, title, text }) {
+      const normalized = normalizeHttpUrl(href)
+      const alt = (text || title || "").trim()
+      if (!normalized) return escapeHtml(alt)
+      if (!activeAllowedImages?.has(normalized)) {
+        return renderWebLink(normalized, escapeHtml(alt || hostOf(normalized)), title)
+      }
+      const escUrl = escapeHtml(normalized)
+      const escAlt = escapeHtml(alt)
+      const caption = alt ? `<figcaption>${escAlt}</figcaption>` : ""
+      return `<figure class="md-figure"><button type="button" class="md-img-btn" data-img-src="${escUrl}" data-img-alt="${escAlt}"><img src="${escUrl}" alt="${escAlt}" loading="lazy" referrerpolicy="no-referrer" /></button>${caption}</figure>`
     },
   },
 }
@@ -46,16 +80,42 @@ typed.use(extension)
 // A pasted snippet of HTML is something the user is showing, not markup to render.
 typed.use({ renderer: { html: ({ text }) => escapeHtml(text) } })
 
+const FIGURE_ONLY_P = /<p>((?:\s*(?:<figure class="md-figure">[\s\S]*?<\/figure>)\s*(?:<br\s*\/?>)?\s*)+)<\/p>/g
+const ADJACENT_FIGURES = /(?:<figure class="md-figure">[\s\S]*?<\/figure>(?:\s*<br\s*\/?>\s*|\s+)){1,}<figure class="md-figure">[\s\S]*?<\/figure>/g
+
+/** Unwraps image-only paragraphs and groups consecutive figures into a horizontal gallery. */
+function groupFigures(html: string): string {
+  if (!html.includes('class="md-figure"')) return html
+  const unwrapped = html.replace(FIGURE_ONLY_P, (_, inner: string) => inner.replace(/<br\s*\/?>/g, ""))
+  return unwrapped.replace(ADJACENT_FIGURES, (run) => `<div class="md-gallery">${run.replace(/<br\s*\/?>/g, "")}</div>`)
+}
+
 const cache = new Map<string, string>()
 
-export function renderMarkdown(src: string, opts: { breaks?: boolean; partial?: boolean } = {}): string {
+export function renderMarkdown(
+  src: string,
+  opts: { breaks?: boolean; partial?: boolean; allowedImages?: ReadonlySet<string> } = {},
+): string {
+  const hasImageSyntax = src.includes("![")
+  const canCache = !opts.partial && (!hasImageSyntax || !opts.allowedImages?.size)
   const key = lang.value + (opts.breaks ? "\u0001" : "\u0000") + src
-  const hit = cache.get(key)
-  if (hit) return hit
-  const raw = (opts.breaks ? typed : marked).parse(src, { async: false }) as string
-  const html = DOMPurify.sanitize(raw, { ADD_ATTR: ["target", "data-copy", "data-open-link"] })
+  if (canCache) {
+    const hit = cache.get(key)
+    if (hit) return hit
+  }
+  activeAllowedImages = opts.allowedImages
+  let raw: string
+  try {
+    raw = (opts.breaks ? typed : marked).parse(src, { async: false }) as string
+  } finally {
+    activeAllowedImages = undefined
+  }
+  const clean = DOMPurify.sanitize(raw, {
+    ADD_ATTR: ["target", "data-copy", "data-open-link", "data-img-src", "data-img-alt", "referrerpolicy", "loading"],
+  })
+  const html = groupFigures(clean)
   // Text still being revealed changes every frame; caching it would only push finished replies out.
-  if (opts.partial) return html
+  if (!canCache) return html
   if (cache.size > 400) cache.clear()
   cache.set(key, html)
   return html

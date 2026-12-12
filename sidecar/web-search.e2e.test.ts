@@ -64,7 +64,7 @@ afterAll(() => {
 beforeEach(() => {
   toolLists.length = 0;
   tavilyCalls.length = 0;
-  store.saveSettings({ tavilyApiKey: "" });
+  store.saveSettings({ tavilyApiKey: "", webMediaBeta: false });
 });
 
 async function run() {
@@ -130,5 +130,39 @@ describe("web_search", () => {
     tavilyReply = () => Response.json({ results: [] });
     const r = await run();
     expect(r.toolText).toBe("No results.");
+  }, 60000);
+
+  test("does not request images by default when webMediaBeta is off", async () => {
+    store.saveSettings({ tavilyApiKey: "tvly-test", webMediaBeta: false });
+    tavilyReply = () =>
+      Response.json({
+        results: [{ title: "Kyoto", url: "https://example.com/kyoto", content: "Temples and shrines" }],
+        images: [{ url: "https://cdn.example.com/kyoto-1.jpg", description: "Fushimi Inari" }],
+      });
+    const r = await run();
+    expect(tavilyCalls[0].body.include_images).toBeUndefined();
+    expect(r.details.images).toBeUndefined();
+    expect(r.toolText).not.toContain("Images");
+  }, 60000);
+
+  test("requests and returns cleaned Tavily images when webMediaBeta is enabled", async () => {
+    store.saveSettings({ tavilyApiKey: "tvly-test", webMediaBeta: true });
+    tavilyReply = () =>
+      Response.json({
+        results: [{ title: "Kyoto", url: "https://example.com/kyoto", content: "Temples and shrines" }],
+        images: [
+          { url: "https://cdn.example.com/kyoto-1.jpg", description: "Fushimi Inari torii gates" },
+          { url: "https://cdn.example.com/icon.svg", description: "ignored svg" },
+          { url: "https://cdn.example.com/kyoto-1.jpg", description: "duplicate" },
+          "https://cdn.example.com/kyoto-2.png",
+        ],
+      });
+    const r = await run();
+    expect(tavilyCalls[0].body).toMatchObject({ include_images: true, include_image_descriptions: true });
+    expect(r.details.images).toEqual([
+      { url: "https://cdn.example.com/kyoto-1.jpg", description: "Fushimi Inari torii gates" },
+      { url: "https://cdn.example.com/kyoto-2.png" },
+    ]);
+    expect(r.toolText).toContain("Images (embed relevant ones inline with ![caption](url)):\n- Fushimi Inari torii gates: https://cdn.example.com/kyoto-1.jpg\n- https://cdn.example.com/kyoto-2.png");
   }, 60000);
 });
