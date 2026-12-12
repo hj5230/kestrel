@@ -332,6 +332,7 @@ export const zhCN: Record<MessageKey, string> = {
   "chat.editing": "正在编辑消息，发送后将从这里重新生成",
 
   "msg.editResend": "编辑并重新发送",
+  "msg.quote": "引用",
   "msg.showMore": "展开",
   "msg.showLess": "收起",
   "msg.fork": "从这里分叉新会话",

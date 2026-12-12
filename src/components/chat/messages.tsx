@@ -155,6 +155,7 @@ export function UserMessage({
       )}
       {text && (
         <div
+          data-quotable
           onClick={isTouch ? () => { if (!window.getSelection()?.toString()) setShown(!shown) } : undefined}
           className={cn(
             "max-w-[85%] min-w-0 rounded-2xl bg-muted px-4 py-2.5 text-[0.875rem] pointer-coarse:text-base leading-relaxed break-words select-text",

@@ -1,4 +1,5 @@
 // Everything under the transcript: approvals waiting for the user, queued messages, the edit banner and the composer.
+import type { RefObject } from "preact"
 import { Events, invoke } from "@/lib/application"
 import { ArrowDownIcon, PencilIcon } from "lucide-react"
 import type { PermissionMode, ThinkingLevel } from "@shared/protocol"
@@ -26,6 +27,7 @@ export function ChatDock({
   onSend,
   actions,
   onJumpToLatest,
+  quoteRef,
 }: {
   d: DetailState
   vision: boolean
@@ -35,6 +37,7 @@ export function ChatDock({
   onSend: (text: string, images: Attachment[], files: StagedFile[], mode?: "followUp") => Promise<boolean | void>
   actions: SessionActions
   onJumpToLatest?: () => void
+  quoteRef?: RefObject<((text: string) => void) | null>
 }) {
   const s = d.session
   const running = s.status === "running" || s.status === "waiting"
@@ -47,6 +50,7 @@ export function ChatDock({
       history={history}
       autoFocus
       initial={initial}
+      quoteRef={initial ? quoteRef : editing ? undefined : quoteRef}
       key={initial?.nonce ?? "draft"}
       onSubmit={onSend}
       onAbort={() => invoke(Events["chat.abort"], { sessionId: s.id })}

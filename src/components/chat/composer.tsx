@@ -2,7 +2,7 @@
 // and a toolbar under it (add, then whatever the page puts there: permission mode, model). The pieces live
 // in composer/; this wires them together and owns sending.
 import { useEffect, useRef, useState } from "preact/hooks"
-import type { ComponentChildren } from "preact"
+import type { ComponentChildren, RefObject } from "preact"
 import { toast } from "sonner"
 import type { StagedFile } from "@/lib/api"
 import { settings } from "@/lib/application/state"
@@ -15,6 +15,7 @@ import { Editor, replaceText } from "./composer/editor"
 import { ExpandButton, composerGutter, useMultiline } from "./composer/expand-button"
 import { handleComposerKey } from "./composer/keys"
 import { MdToolbar } from "./composer/md-toolbar"
+import { insertQuote } from "./composer/quote-command"
 import { SendButtons } from "./composer/send-buttons"
 import { useAttachments, type Attachment } from "./composer/use-attachments"
 import type { EditInput } from "./composer/edit-input"
@@ -45,6 +46,8 @@ export interface ComposerProps {
   menuBelow?: boolean
   /** The selected model reads images. Off: pictures can't be attached, and pasted or dropped ones are refused. */
   vision?: boolean
+  /** Imperative quote handler so Quote taps insert and focus synchronously inside iOS user gestures. */
+  quoteRef?: RefObject<((text: string) => void) | null>
 }
 
 export function Composer(props: ComposerProps) {
@@ -65,6 +68,14 @@ export function Composer(props: ComposerProps) {
     setExpanded(next)
     requestAnimationFrame(() => editor.current?.focus())
   }
+
+  useEffect(() => {
+    const ref = props.quoteRef
+    if (!ref) return
+    const handler = (raw: string) => { if (editor.current) { insertQuote(editor.current, raw); editor.current.focus() } }
+    ref.current = handler
+    return () => { if (ref.current === handler) ref.current = null }
+  }, [props.quoteRef])
 
   const syncEditor = (value: string, pos?: number, undoable = false) => {
     if (editor.current) replaceText(editor.current, value, pos, undoable)

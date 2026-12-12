@@ -1,6 +1,6 @@
 // One conversation: header, transcript (a sent prompt is held at the top while its reply grows below) and the dock under it. The parts are in session/; this holds what is open and sends messages.
 import { Events, invoke } from "@/lib/application"
-import { useEffect, useMemo, useState } from "preact/hooks"
+import { useEffect, useMemo, useRef, useState } from "preact/hooks"
 import { toast } from "sonner"
 import type { SessionInfo } from "@shared/protocol"
 import { Spinner } from "@/components/ui/spinner"
@@ -13,6 +13,7 @@ import { editInput } from "./composer/edit-input"
 import type { Attachment } from "./composer"
 import { userText } from "./messages"
 import { Transcript } from "./transcript"
+import { SelectionToolbar } from "./selection-toolbar"
 import { sessionActions } from "./session/actions"
 import { ChatDock, type Editing } from "./session/dock"
 import { ForkList } from "./session/forks"
@@ -33,6 +34,8 @@ export function ChatView({ sessionId }: { sessionId: string }) {
   }, [sessionId])
 
   const { ref, spacer, below, hold, jump } = useTurnScroll(sessionId, resyncEpoch.value)
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  const quoteRef = useRef<((text: string) => void) | null>(null)
 
   const history = useMemo(
     () => (d?.messages ?? []).filter((m) => m.message.role === "user").map((m) => userText(m.message as any)).filter(Boolean),
@@ -77,7 +80,7 @@ export function ChatView({ sessionId }: { sessionId: string }) {
 
       <div className="flex min-h-0 flex-1">
         <div data-composer-pane className="relative flex min-w-0 flex-1 flex-col">
-          <div ref={ref} data-transcript-scroll className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
+          <div ref={(el) => { scrollRef.current = el; ref(el) }} data-transcript-scroll className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
             <div className="mx-auto w-full max-w-(--transcript-width) px-4 pt-5 pb-[max(4rem,calc(var(--app-height,100dvh)*0.2))] md:px-6 md:pt-8">
               {d.messages.length === 0 && !d.streaming ? (
                 <div className="py-16 text-center text-sm text-muted-foreground">{t("chat.empty")}</div>
@@ -98,7 +101,8 @@ export function ChatView({ sessionId }: { sessionId: string }) {
               <div ref={spacer} aria-hidden="true" />
             </div>
           </div>
-          <ChatDock d={d} vision={model ? model.vision : true} history={history} editing={editing} onCancelEdit={() => setEditing(null)} onSend={send} actions={actions} onJumpToLatest={below ? jump : undefined} />
+          <SelectionToolbar containerRef={scrollRef} onQuote={(text) => quoteRef.current?.(text)} />
+          <ChatDock d={d} vision={model ? model.vision : true} history={history} editing={editing} onCancelEdit={() => setEditing(null)} onSend={send} actions={actions} onJumpToLatest={below ? jump : undefined} quoteRef={quoteRef} />
         </div>
       </div>
       <SubagentSheet id={subagent} onClose={() => setSubagent(null)} />

@@ -96,11 +96,15 @@ export function Transcript({
       case "text":
         el = row.meta ? (
           <div className="group/assistant">
-            <Markdown text={row.text} streaming={row.streaming} pace={row.pace} />
+            <div data-quotable>
+              <Markdown text={row.text} streaming={row.streaming} pace={row.pace} />
+            </div>
             <AssistantMeta meta={row.meta} hover onFork={readOnly ? undefined : onFork} />
           </div>
         ) : (
-          <Markdown text={row.text} streaming={row.streaming} pace={row.pace} />
+          <div data-quotable>
+            <Markdown text={row.text} streaming={row.streaming} pace={row.pace} />
+          </div>
         )
         break
       case "meta":

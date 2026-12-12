@@ -330,6 +330,7 @@ export const en = {
   "chat.editing": "Editing a message — sending will regenerate from here",
 
   "msg.editResend": "Edit and resend",
+  "msg.quote": "Quote",
   "msg.showMore": "Show more",
   "msg.showLess": "Show less",
   "msg.fork": "Fork a new session from here",
