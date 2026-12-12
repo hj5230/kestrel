@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks"
 import { CheckIcon, ChevronRightIcon, CircleDashedIcon, ListChecksIcon, XIcon, BanIcon } from "lucide-react"
-import type { AskDetails, EditDetails, ToolCallBlock, ToolResultMsg } from "@shared/protocol"
+import type { AskDetails, ToolCallBlock, ToolResultMsg } from "@shared/protocol"
 import { Spinner } from "@/components/ui/spinner"
 import { Badge } from "@/components/ui/badge"
 import { QuestionSummary } from "./question-card"
@@ -28,10 +28,7 @@ export function ToolCallView({
   expand?: boolean
 }) {
   const isEdit = call.name === "edit" || call.name === "write"
-  const editLines = isEdit ? ((result?.details as EditDetails | undefined)?.added ?? 0) + ((result?.details as EditDetails | undefined)?.removed ?? 0) : 0
-  const [open, setOpen] = useState(
-    expand || (state === "running" && call.name === "bash") || (isEdit && state === "done" && editLines > 0 && editLines <= 30),
-  )
+  const [open, setOpen] = useState(!!expand)
 
   if (call.name === "task") return <SubagentCard call={call} result={result} partial={partial} state={state} onOpen={onOpenSubagent} expand={expand} />
   if (call.name === "ask_user" && (result?.details as AskDetails | undefined)?.questions) {
