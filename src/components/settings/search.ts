@@ -27,6 +27,7 @@ const ENTRIES: Entry[] = [
   { tab: "general", label: "settings.sendKey", also: "enter shortcut 快捷键" },
   { tab: "general", label: "settings.transcriptView", desc: "settings.transcriptViewDesc" },
   { tab: "general", label: "settings.webMediaBeta", desc: "settings.webMediaBetaDesc", also: "beta image sources gallery 图文 图片 来源" },
+  { tab: "general", label: "settings.visualBeta", desc: "settings.visualBetaDesc", also: "beta visual chart diagram echarts mermaid html 可视化 图表" },
   { tab: "general", label: "settings.notify", desc: "settings.notifyDesc" },
   { tab: "general", label: "settings.sounds", desc: "settings.soundsDesc", also: "audio chime 提示音 音效" },
   { tab: "general", label: "settings.haptics", desc: "settings.hapticsDesc", also: "vibration taptic 震动 振动" },

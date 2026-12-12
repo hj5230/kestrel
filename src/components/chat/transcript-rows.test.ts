@@ -48,3 +48,12 @@ test("separate stopped turns each keep their marker and errors aren't stops", ()
   expect(rendered.map((row) => row.k)).toEqual(["user", "aborted", "user", "aborted", "user", "text"])
   expect(rendered.at(-1)).toMatchObject({ k: "text", meta: { msg: error } })
 })
+
+test("render_visual stays visible inline across all transcript views", () => {
+  const vis = { type: "toolCall", name: "render_visual", id: "vis-1", arguments: { title: "Chart", html: "<div/>" } } as const
+  const reply = assistant([vis, { type: "text", text: "Key takeaways" }], "stop")
+  for (const view of views) {
+    const rendered = rows([prompt, reply], view)
+    expect(rendered.map((r) => r.k)).toEqual(["user", "visual", "text"])
+  }
+})

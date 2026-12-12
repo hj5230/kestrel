@@ -150,6 +150,8 @@ export interface AppSettings {
   transcriptView: TranscriptView;
   /** Beta: include web images in search/fetch results, allow inline verified images, and show turn Sources. */
   webMediaBeta: boolean;
+  /** Beta: allow the agent to call render_visual for inline charts, diagrams, and interactive HTML widgets. */
+  visualBeta: boolean;
   remoteEnabled: boolean;
   remotePort: number;
   /** Look for a new version at launch and every few hours, and download it in the background. */

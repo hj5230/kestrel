@@ -57,6 +57,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   sendKey: "enter",
   transcriptView: "compact",
   webMediaBeta: false,
+  visualBeta: false,
   remoteEnabled: false,
   remotePort: 47830,
   updateAutoCheck: true,

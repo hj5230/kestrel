@@ -106,3 +106,12 @@ export interface SubagentDetails {
   lastActivity: string;
   toolCalls: number;
 }
+
+export type VisualLib = "tailwind" | "echarts" | "mermaid";
+
+export interface VisualDetails {
+  title: string;
+  html: string;
+  libs: VisualLib[];
+  height?: number;
+}

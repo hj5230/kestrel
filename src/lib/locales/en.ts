@@ -918,8 +918,18 @@ export const en = {
   "sources.count": "{n} sources",
   "sources.images": "Related images",
   "sources.openOriginal": "Open original",
+  "settings.beta": "Experimental",
+  "settings.betaDesc": "Optional capabilities still being refined. Off by default.",
   "settings.webMediaBeta": "Rich web media",
   "settings.webMediaBetaDesc": "Beta: fetch related web images with search results, embed relevant visuals inline, and show a Sources summary under replies.",
+  "settings.visualBeta": "Inline visualizations",
+  "settings.visualBetaDesc": "Beta: let the agent render interactive HTML charts, diagrams, and widgets inline (offline Tailwind, ECharts, Mermaid).",
+  "tool.render_visual": "Visual",
+  "visual.rendering": "Rendering visual",
+  "visual.source": "View HTML",
+  "visual.preview": "Preview",
+  "visual.expand": "Expand",
+  "visual.error": "Visual error",
 }
 
 export type MessageKey = keyof typeof en

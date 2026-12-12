@@ -18,6 +18,8 @@ export type Step =
 
 /** Questions to the user are part of the conversation, not process: they stay in place in every view. */
 export type Ask = { k: "ask"; key: string; block: ToolCallBlock }
+/** Inline visualizations are part of the reply and stay visible in every view. */
+export type Visual = { k: "visual"; key: string; block: ToolCallBlock; streaming: boolean }
 
 export type Item =
   | { k: "user"; key: string; stored: StoredMessage }
@@ -27,6 +29,7 @@ export type Item =
   | { k: "meta"; key: string; meta: ReplyMeta }
   | { k: "aborted"; key: string }
   | Ask
+  | Visual
   | { k: "plan"; key: string; block: ToolCallBlock }
   | Step
 
@@ -72,6 +75,7 @@ export function assistantItems(msg: AssistantMsg, keyBase: string, streaming: bo
       }
     } else if (c.type === "toolCall") {
       if (c.name === "ask_user") out.push({ k: "ask", key: c.id || key, block: c })
+      else if (c.name === "render_visual") out.push({ k: "visual", key: c.id || key, block: c, streaming })
       else if (c.name === "todo_write") out.push({ k: "plan", key: c.id || key, block: c })
       else out.push({ k: "tool", key: c.id || key, block: c, msg, streaming })
     }

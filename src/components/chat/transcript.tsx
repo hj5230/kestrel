@@ -1,12 +1,13 @@
 // Render transcript rows, keeping status distinct from assistant output and controls.
 import { useMemo } from "preact/hooks"
-import type { AskDetails, AssistantMsg, ToolResultMsg, TranscriptView } from "@shared/protocol"
+import type { AskDetails, AssistantMsg, ToolResultMsg, TranscriptView, VisualDetails } from "@shared/protocol"
 import { Spinner } from "@/components/ui/spinner"
 import { Markdown } from "./markdown"
 import { InlinePlan, placePlans } from "./inline-plan"
 import { AssistantMeta, CompactionDivider, ErrorCard, MergeNote, UserMessage } from "./messages"
 import { ReplySources } from "./reply-sources"
 import { QuestionCard, QuestionSummary } from "./question-card"
+import { VisualCard } from "./visual-card"
 import { collectAllowedImageUrls, collectTurnMedia } from "./web-media"
 import { t, type MessageKey } from "@/lib/i18n"
 import { settings, type DetailState } from "@/lib/application/state"
@@ -23,7 +24,7 @@ function spacing(row: Row, prev: Row | undefined) {
   if (!prev) return ""
   if (row.k === "user" || row.k === "compaction" || endsTurn(prev)) return TURN
   if (row.k === "meta") return "mt-1"
-  if (row.k === "ask" || prev.k === "ask") return "mt-3"
+  if (row.k === "ask" || prev.k === "ask" || row.k === "visual" || prev.k === "visual") return "mt-3"
   if (row.k === "text" || prev.k === "text") return "mt-3"
   return "mt-1"
 }
@@ -133,6 +134,12 @@ export function Transcript({
         else if (Array.isArray((result?.details as AskDetails | undefined)?.questions)) el = <QuestionSummary details={result!.details as AskDetails} />
         // Still streaming the call, or it failed before asking: the process row shows those states.
         else el = <ProcessGroup steps={[{ k: "tool", key: row.key, block: row.block, msg: d.streaming ?? ({} as AssistantMsg), streaming: !result }]} rt={rt} waiting={false} expandable={view !== "answer"} />
+        break
+      }
+      case "visual": {
+        const result = results.get(row.block.id)
+        const error = result?.isError ? result.content.map((c) => (c.type === "text" ? c.text : "")).join("\n") : undefined
+        el = <VisualCard block={row.block} details={result?.isError ? undefined : (result?.details as VisualDetails | undefined)} error={error} streaming={!result && row.streaming} />
         break
       }
       // One plan per turn: a finished turn's last update stays here, folded; the current one is at the end.

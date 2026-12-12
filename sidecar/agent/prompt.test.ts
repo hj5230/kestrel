@@ -73,3 +73,15 @@ describe("rich web media beta", () => {
     store.saveSettings({ webMediaBeta: false });
   });
 });
+
+describe("visualizations", () => {
+  test("off by default; only injects render_visual guidance for main agent when visualBeta is enabled", () => {
+    store.saveSettings({ visualBeta: false });
+    expect(prompt()).not.toContain("# Visualizations");
+    store.saveSettings({ visualBeta: true });
+    expect(prompt()).toContain("# Visualizations");
+    expect(prompt()).toContain("render_visual");
+    expect(prompt({ subagent: true })).not.toContain("# Visualizations");
+    store.saveSettings({ visualBeta: false });
+  });
+});

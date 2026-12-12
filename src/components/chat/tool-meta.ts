@@ -1,6 +1,6 @@
 // How a tool call is named and summarized in one line: its icon, label and the argument worth showing.
 import type { ComponentType } from "preact"
-import { BotIcon, BrainIcon, CircleHelpIcon, FileTextIcon, FilePenLineIcon, FilePlusIcon, FolderOpenIcon, FolderSearchIcon, GlobeIcon, HistoryIcon, ListChecksIcon, MessagesSquareIcon, PlugIcon, ScrollTextIcon, SearchIcon, SparklesIcon, SquareIcon, TerminalIcon, WrenchIcon } from "lucide-react"
+import { BotIcon, BrainIcon, ChartColumnIcon, CircleHelpIcon, FileTextIcon, FilePenLineIcon, FilePlusIcon, FolderOpenIcon, FolderSearchIcon, GlobeIcon, HistoryIcon, ListChecksIcon, MessagesSquareIcon, PlugIcon, ScrollTextIcon, SearchIcon, SparklesIcon, SquareIcon, TerminalIcon, WrenchIcon } from "lucide-react"
 import type { Todo, ToolCallBlock, ToolResultMsg } from "@shared/protocol"
 import { shortPath } from "@/lib/format"
 import { appInfo } from "@/lib/application/state"
@@ -23,6 +23,7 @@ export const ICONS: Record<string, ComponentType<{ className?: string }>> = {
   todo_write: ListChecksIcon,
   task: BotIcon,
   ask_user: CircleHelpIcon,
+  render_visual: ChartColumnIcon,
   search_sessions: HistoryIcon,
   read_session: MessagesSquareIcon,
   skill: SparklesIcon,
@@ -77,6 +78,8 @@ export function summary(call: ToolCallBlock): string {
       return a.description ?? ""
     case "ask_user":
       return a.questions?.[0]?.question ?? a.title ?? ""
+    case "render_visual":
+      return String(a.title ?? "")
     case "skill":
       return a.name ?? ""
     case "memory_write":

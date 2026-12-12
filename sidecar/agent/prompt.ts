@@ -101,6 +101,10 @@ const WEB_MEDIA = `# Rich web media
 - When web_search or web_fetch returns relevant images for visual or tangible topics (products, hardware, places, food, people, news, diagrams, comparisons), embed 1–3 of the best-matching images inline with ![short caption](url) (placed beside the relevant section, or on consecutive lines to form a compact gallery). Skip images for code, debugging, or purely abstract topics, and only use exact image URLs returned by tools in this session — never guess or fabricate URLs.`;
 
 /** Only the main agent can reach the user; subagents report back instead. */
+const VISUAL = `# Visualizations
+Use render_visual ONLY when a chart, diagram, or interactive widget makes the answer clearly easier to grasp than text or Markdown alone (e.g., multi-point data comparisons, trends, distributions, architecture/flow/sequence diagrams, interactive calculators or simulators). Do not call it for simple factual answers, casual chat, short lists, code explanations, or simple tables. Usually render at most one visual per reply, using only the preloaded offline libraries (Tailwind CSS, ECharts, Mermaid) and semantic theme variables — never external CDN URLs.`;
+
+/** Only the main agent can reach the user; subagents report back instead. */
 const ASK = `# Asking the user
 Use the ask_user tool whenever you need an answer or a decision from the user. It shows clickable options in a card above their input and waits, which is much easier to answer than a question buried in prose.
 - Never end a reply with an open question or a "shall I…?" in plain text. Write your message (findings, plan, reasoning), then call ask_user as the last action of the turn. Your text and the card appear together, so don't repeat the question in the text.
@@ -122,6 +126,7 @@ export function buildSystemPrompt(opts: { cwd: string; permissionMode: Permissio
   const date = now.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", weekday: "long" });
   const parts: string[] = [BASE];
   if (!opts.subagent && settings.webMediaBeta) parts.push(WEB_MEDIA);
+  if (!opts.subagent && settings.visualBeta) parts.push(VISUAL);
   if (!opts.subagent) parts.push(ASK);
 
   parts.push(

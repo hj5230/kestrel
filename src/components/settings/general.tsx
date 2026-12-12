@@ -29,6 +29,22 @@ function Choice<T extends string>({ value, options, prefix, onChange }: { value:
   )
 }
 
+function BetaRow({ label, info, checked, onChange }: { label: MessageKey; info: MessageKey; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <Row
+      label={
+        <span className="inline-flex items-center gap-1.5">
+          {t(label)}
+          <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">Beta</Badge>
+        </span>
+      }
+      info={t(info)}
+    >
+      <Switch checked={checked} onCheckedChange={onChange} />
+    </Row>
+  )
+}
+
 export function General({ s }: { s: AppSettings }) {
   return (
     <div className="grid gap-8">
@@ -121,17 +137,6 @@ export function General({ s }: { s: AppSettings }) {
               </SelectContent>
             </Select>
           </Row>
-          <Row
-            label={
-              <span className="inline-flex items-center gap-1.5">
-                {t("settings.webMediaBeta")}
-                <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">Beta</Badge>
-              </span>
-            }
-            info={t("settings.webMediaBetaDesc")}
-          >
-            <Switch checked={s.webMediaBeta} onCheckedChange={(v) => save({ webMediaBeta: v })} />
-          </Row>
           <Row label={t("settings.notify")} info={t("settings.notifyDesc")}>
             <Switch checked={s.notifyOnFinish} onCheckedChange={(v) => save({ notifyOnFinish: v })} />
           </Row>
@@ -149,6 +154,12 @@ export function General({ s }: { s: AppSettings }) {
               <Switch checked={feedbackPrefs.value.haptics} onCheckedChange={(v) => invoke(Events["feedback.update"], { haptics: v })} />
             </Row>
           )}
+        </Panel>
+      </Section>
+      <Section title={t("settings.beta")} desc={t("settings.betaDesc")}>
+        <Panel>
+          <BetaRow label="settings.webMediaBeta" info="settings.webMediaBetaDesc" checked={s.webMediaBeta} onChange={(v) => save({ webMediaBeta: v })} />
+          <BetaRow label="settings.visualBeta" info="settings.visualBetaDesc" checked={s.visualBeta} onChange={(v) => save({ visualBeta: v })} />
         </Panel>
       </Section>
     </div>
