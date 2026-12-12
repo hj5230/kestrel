@@ -8,6 +8,7 @@ import pkg from "./package.json" with { type: "json" };
 const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig(() => ({
+  base: process.env.VITE_BASE || "/",
   plugins: [preact(), tailwindcss()],
   // The version this front end was built as. On the phone it is the app's own version, not the Mac's.
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
