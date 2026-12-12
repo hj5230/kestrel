@@ -23,7 +23,10 @@ export function trackVisualViewport() {
   let commit: ReturnType<typeof setTimeout> | undefined
   let reveal: ReturnType<typeof setTimeout> | undefined
   let slides: Animation[] = []
-  const movers = () => [...document.querySelectorAll<HTMLElement>("[data-keyboard-dock], [data-keyboard-follow]")]
+  const movers = () =>
+    [...document.querySelectorAll<HTMLElement>("[data-keyboard-dock], [data-keyboard-follow]")].filter(
+      (el) => !el.querySelector('[data-composer-expanded="fullscreen"]'),
+    )
 
   const revealFocused = () => {
     const el = document.activeElement

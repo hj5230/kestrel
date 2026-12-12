@@ -11,7 +11,9 @@ import { t } from "@/lib/i18n"
 import { logger } from "@/lib/log"
 import { markdown, codeColors } from "./markdown"
 import { livePreview, composingSource } from "./live-preview"
+import { createCompositionSync } from "./composition-sync"
 import { newline } from "./commands"
+import { mdFormatKeymap } from "./md-commands"
 import { isImageFile } from "./use-attachments"
 
 const external = Annotation.define<boolean>()
@@ -32,7 +34,8 @@ export function replaceText(view: EditorView, text: string, caret?: number, undo
 
 interface Props {
   editor: RefObject<EditorView | null>
-  text: string
+  /** Seed text on mount only. Subsequent external updates must call `replaceText` explicitly. */
+  initialText: string
   placeholder?: string
   onText: (text: string, caret: number) => void
   onCaret: (caret: number) => void
@@ -47,22 +50,27 @@ export function Editor(props: Props) {
   const placeholderConfig = useRef(new Compartment())
   const label = props.placeholder ?? t("composer.placeholder")
   useLayoutEffect(() => {
-    let alive = true
-    const view = new EditorView({
+    let view!: EditorView
+    const comp = createCompositionSync({
+      get composing() { return view.composing },
+      get compositionStarted() { return view.compositionStarted },
+      get doc() { return view.state.doc.toString() },
+      get head() { return view.state.selection.main.head },
+      setComposing: (active) => view.dispatch({ effects: composingSource.of(active) }),
+      onText: (value, head) => latest.current.onText(value, head),
+      onCaret: (head) => latest.current.onCaret(head),
+    }, latest.current.initialText)
+    view = new EditorView({
       parent: host.current!,
-      state: EditorState.create({ doc: latest.current.text, extensions: [
+      state: EditorState.create({ doc: latest.current.initialText, extensions: [
         markdown(), codeColors, livePreview, history(), drawSelection(), EditorView.lineWrapping,
         indentUnit.of("  "), placeholderConfig.current.of(hint(label)),
         EditorView.contentAttributes.of({ "aria-label": label, "data-slot": "composer-input", spellcheck: "false", autocapitalize: "sentences" }),
         EditorView.exceptionSink.of((error) => logger("composer").error("editor extension failed", { error })),
         Prec.highest(EditorView.domEventHandlers({
           keydown: (event, editor) => latest.current.onKeyDown(event, editor),
-          compositionstart: (_event, editor) => { editor.dispatch({ effects: composingSource.of(true) }); return false },
-          compositionend: (_event, editor) => {
-            // Let CM6 finish reading the browser's composition DOM before rebuilding decorations.
-            setTimeout(() => { if (alive) editor.dispatch({ effects: composingSource.of(false) }) }, 0)
-            return false
-          },
+          compositionstart: () => { comp.onStart(); return false },
+          compositionend: () => { comp.onEnd(); return false },
           paste(event) {
             const images = [...(event.clipboardData?.files ?? [])].filter(isImageFile)
             if (!images.length) return false
@@ -76,10 +84,9 @@ export function Editor(props: Props) {
           if (text !== "\n" || editor.composing || _from !== editor.state.selection.main.from || _to !== editor.state.selection.main.to) return false
           return newline(editor)
         }),
-        keymap.of([{ key: "Backspace", run: deleteMarkupBackward }, ...defaultKeymap, ...historyKeymap]),
+        keymap.of([{ key: "Backspace", run: deleteMarkupBackward }, ...mdFormatKeymap, ...defaultKeymap, ...historyKeymap]),
         EditorView.updateListener.of((update) => {
-          if (update.docChanged && !update.transactions.some((tr) => tr.annotation(external))) latest.current.onText(update.state.doc.toString(), update.state.selection.main.head)
-          if (update.selectionSet || update.docChanged) latest.current.onCaret(update.state.selection.main.head)
+          comp.onUpdate(update.docChanged, update.selectionSet, update.transactions.some((tr) => tr.annotation(external)))
         }),
       ] }),
     })
@@ -91,16 +98,12 @@ export function Editor(props: Props) {
     view.contentDOM.addEventListener("keydown", compositionKey, true)
     props.editor.current = view
     return () => {
-      alive = false
+      comp.dispose()
       view.contentDOM.removeEventListener("keydown", compositionKey, true)
       props.editor.current = null
       view.destroy()
     }
   }, [])
-  useLayoutEffect(() => {
-    const view = props.editor.current
-    if (view && view.state.doc.toString() !== props.text) replaceText(view, props.text)
-  }, [props.text])
   useLayoutEffect(() => {
     props.editor.current?.dispatch({ effects: placeholderConfig.current.reconfigure(hint(label)) })
   }, [label])

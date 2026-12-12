@@ -12,7 +12,9 @@ import { AddMenu } from "./composer/add-menu"
 import { AttachmentStrip } from "./composer/attachment-strip"
 import { CompletionMenu, useCompletions, type MenuItem } from "./composer/completions"
 import { Editor, replaceText } from "./composer/editor"
+import { ExpandButton, composerGutter, useMultiline } from "./composer/expand-button"
 import { handleComposerKey } from "./composer/keys"
+import { MdToolbar } from "./composer/md-toolbar"
 import { SendButtons } from "./composer/send-buttons"
 import { useAttachments, type Attachment } from "./composer/use-attachments"
 import type { EditInput } from "./composer/edit-input"
@@ -52,9 +54,22 @@ export function Composer(props: ComposerProps) {
   const [caret, setCaret] = useState(0)
   const [historyIndex, setHistoryIndex] = useState(-1)
   const [dragging, setDragging] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const editor = useRef<EditorView | null>(null)
+  const toolbarImageInput = useRef<HTMLInputElement>(null)
   const sendKey = settings.value?.sendKey ?? "enter"
   const menu = useCompletions(cwd, text, caret)
+  const { stageRef, multiline } = useMultiline(isTouch, expanded)
+
+  const setExpand = (next: boolean) => {
+    setExpanded(next)
+    requestAnimationFrame(() => editor.current?.focus())
+  }
+
+  const syncEditor = (value: string, pos?: number, undoable = false) => {
+    if (editor.current) replaceText(editor.current, value, pos, undoable)
+    if (pos !== undefined) setCaret(pos)
+  }
 
   const placeCaret = (pos: number, value: string, undoable = false) => {
     const view = editor.current
@@ -88,15 +103,21 @@ export function Composer(props: ComposerProps) {
     const value = current.trim()
     if ((!value && !att.images.length && !att.files.length) || disabled || submitting.current || att.converting > 0) return
     const builtin = /^\/(\S+)\s*([\s\S]*)$/.exec(value)
-    if (builtin && onBuiltin?.(builtin[1], builtin[2])) return clear()
+    const clearAll = () => {
+      clear()
+      syncEditor("", 0)
+      setExpanded(false)
+    }
+    if (builtin && onBuiltin?.(builtin[1], builtin[2])) return clearAll()
     submitting.current = true
     const previous = current
     const taken = att.take()
-    clear()
+    clearAll()
     setHistoryIndex(-1)
     const restore = () => {
       setText(previous)
       persist(previous)
+      syncEditor(previous, previous.length)
       att.restore(taken)
     }
     try {
@@ -112,19 +133,30 @@ export function Composer(props: ComposerProps) {
   const onKeyDown = (e: KeyboardEvent, view: EditorView) =>
     handleComposerKey(e, view, {
       menu: { open: menu.open, items: menu.items, index: menu.index, setIndex: menu.setIndex, pick, dismiss: menu.dismiss },
-      running, onAbort, history, historyIndex, setHistoryIndex,
+      running, onAbort, expanded, onCollapse: () => setExpand(false), history, historyIndex, setHistoryIndex,
       setText: (value) => { setText(value); replaceText(view, value, 0) },
       sendKey, touch: isTouch, submit,
     })
 
   const canSend = (text.trim().length > 0 || att.images.length > 0 || att.files.length > 0) && !disabled && att.converting === 0
+  const gutter = composerGutter({ expanded, touch: isTouch, multiline, running, canSend })
 
   return (
-    <div className="relative">
-      {menu.open && <CompletionMenu items={menu.items} index={menu.index} below={props.menuBelow} onHover={menu.setIndex} onPick={pick} />}
+    <div data-composer-expanded={expanded ? (isTouch ? "fullscreen" : "full-height") : undefined} className="relative">
+      {menu.open && <CompletionMenu items={menu.items} index={menu.index} below={props.menuBelow && !expanded} onHover={menu.setIndex} onPick={pick} />}
+      <AttachmentStrip
+        images={att.images}
+        files={att.files}
+        converting={att.converting}
+        onRemoveImage={att.removeImage}
+        onRemoveFile={att.removeFile}
+        className={expanded && isTouch ? "flex shrink-0 flex-wrap gap-2 px-3 pt-2 pb-1" : "flex shrink-0 flex-wrap gap-2 px-1 pb-2"}
+      />
       <div
         className={cn(
-          "rounded-2xl border bg-card shadow-sm transition-[border-color,box-shadow] focus-within:border-ring/60 focus-within:shadow-md",
+          "border bg-card shadow-sm transition-[border-color,box-shadow] focus-within:border-ring/60 focus-within:shadow-md",
+          expanded && isTouch ? "flex min-h-0 flex-1 flex-col rounded-none border-0 bg-background shadow-none focus-within:shadow-none" : "rounded-2xl",
+          expanded && !isTouch && "flex min-h-0 flex-1 flex-col overflow-hidden",
           dragging && "border-primary ring-4 ring-primary/15",
         )}
         onDragOver={(e) => {
@@ -142,11 +174,17 @@ export function Composer(props: ComposerProps) {
           if (!isMobileApp) att.addFiles(e.dataTransfer.files)
         }}
       >
-        <AttachmentStrip images={att.images} files={att.files} converting={att.converting} onRemoveImage={att.removeImage} onRemoveFile={att.removeFile} />
-        <div className="flex items-end gap-1.5">
+        {expanded && !isTouch && (
+          <MdToolbar editor={editor} vision={vision} onPickImage={() => toolbarImageInput.current?.click()} />
+        )}
+        <div
+          ref={stageRef}
+          className={cn("relative", expanded && "flex min-h-0 flex-1 flex-col")}
+          style={{ "--composer-pad-r": `${gutter.padRight}px` } as any}
+        >
           <Editor
             editor={editor}
-            text={text}
+            initialText={text}
             placeholder={props.placeholder}
             onText={(value, pos) => {
               setText(value)
@@ -158,16 +196,45 @@ export function Composer(props: ComposerProps) {
             onKeyDown={onKeyDown}
             onPasteImages={att.addImages}
           />
-          <SendButtons running={running} canSend={canSend} preparing={att.converting > 0} sendKey={sendKey} onSend={() => submit()} onFollowUp={running ? () => submit("followUp") : undefined} onStop={onAbort} />
+          <div className="composer-actions" data-stacked={gutter.showExpand ? "true" : "false"}>
+            <ExpandButton visible={gutter.showExpand} expanded={expanded} onToggle={() => setExpand(!expanded)} />
+            <SendButtons
+              running={running}
+              canSend={canSend}
+              preparing={att.converting > 0}
+              sendKey={sendKey}
+              onSend={() => submit()}
+              onFollowUp={running ? () => submit("followUp") : undefined}
+              onStop={onAbort}
+            />
+          </div>
         </div>
       </div>
-      <div data-slot="composer-toolbar" className="flex min-w-0 items-center gap-0.5 pr-[2px] pl-[11px] pointer-coarse:pl-[6px]">
+      <div
+        data-slot="composer-toolbar"
+        className={cn(
+          "flex min-w-0 shrink-0 items-center gap-0.5 px-2 pointer-coarse:pr-2 pointer-coarse:pl-[2px]",
+          expanded && isTouch && "border-t py-1.5",
+          expanded && !isTouch && "pt-1.5",
+        )}
+      >
         <AddMenu vision={vision} folder={folder} onImages={att.addImages} onFiles={att.addFiles} onStage={att.stage} />
         {props.toolbarStart}
         <div className="min-w-2 flex-1" />
         {props.toolbarEnd}
       </div>
-      {props.footer}
+      {!expanded && props.footer}
+      <input
+        ref={toolbarImageInput}
+        type="file"
+        accept="image/*,.heic,.heif"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          if (e.currentTarget.files) att.addImages(e.currentTarget.files)
+          e.currentTarget.value = ""
+        }}
+      />
     </div>
   )
 }

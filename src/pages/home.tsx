@@ -57,43 +57,45 @@ export function HomeView() {
   return (
     <div className="flex h-full flex-col">
       <PageHeader bordered={false} />
-      <div data-keyboard-follow className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-y-auto px-6 text-center">
-        <Greeting />
-        {noModels && (
-          <div className="mt-6 flex flex-col items-center gap-3 rounded-2xl border border-dashed p-8 text-center">
-            <KeyRoundIcon className="size-6 text-muted-foreground" />
-            <div className="text-sm font-medium">{t("home.noModels")}</div>
-            <div className="max-w-sm text-xs text-muted-foreground">{t("home.noModelsDesc")}</div>
-            <Button onClick={() => (invoke(Events["navigation.go"], { name: "settings", tab: "providers" }))}>
-              {t("home.addProvider")}
-              <ArrowRightIcon />
-            </Button>
+      <div data-composer-pane className="relative flex min-h-0 flex-1 flex-col">
+        <div data-keyboard-follow className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-y-auto px-6 text-center">
+          <Greeting />
+          {noModels && (
+            <div className="mt-6 flex flex-col items-center gap-3 rounded-2xl border border-dashed p-8 text-center">
+              <KeyRoundIcon className="size-6 text-muted-foreground" />
+              <div className="text-sm font-medium">{t("home.noModels")}</div>
+              <div className="max-w-sm text-xs text-muted-foreground">{t("home.noModelsDesc")}</div>
+              <Button onClick={() => (invoke(Events["navigation.go"], { name: "settings", tab: "providers" }))}>
+                {t("home.addProvider")}
+                <ArrowRightIcon />
+              </Button>
+            </div>
+          )}
+        </div>
+        {!noModels && (
+          <div data-keyboard-dock className="mx-auto w-full max-w-(--transcript-width) shrink-0 px-4 pb-[max(0px,calc(var(--safe-bottom)-1.25rem))] md:px-6">
+            <Composer
+              cwd={cwd}
+              autoFocus
+              draftKey={draftKeyForHost("home")}
+              vision={findModel(model.providerId, model.modelId)?.vision ?? true}
+              onSubmit={start}
+              placeholder={t("home.placeholder")}
+              folder={{ value: cwd, onChange: setCwd }}
+              toolbarStart={<PermissionPicker value={perm} onChange={setPerm} />}
+              toolbarEnd={
+                <ModelControl
+                  providerId={model.providerId}
+                  modelId={model.modelId}
+                  onChange={(providerId, modelId) => setModel({ providerId, modelId })}
+                  thinking={thinking}
+                  onThinking={setThinking}
+                />
+              }
+            />
           </div>
         )}
       </div>
-      {!noModels && (
-        <div data-keyboard-dock className="mx-auto w-full max-w-(--transcript-width) shrink-0 px-4 pb-[max(0px,calc(var(--safe-bottom)-1.25rem))] md:px-6">
-          <Composer
-            cwd={cwd}
-            autoFocus
-            draftKey={draftKeyForHost("home")}
-            vision={findModel(model.providerId, model.modelId)?.vision ?? true}
-            onSubmit={start}
-            placeholder={t("home.placeholder")}
-            folder={{ value: cwd, onChange: setCwd }}
-            toolbarStart={<PermissionPicker value={perm} onChange={setPerm} />}
-            toolbarEnd={
-              <ModelControl
-                providerId={model.providerId}
-                modelId={model.modelId}
-                onChange={(providerId, modelId) => setModel({ providerId, modelId })}
-                thinking={thinking}
-                onThinking={setThinking}
-              />
-            }
-          />
-        </div>
-      )}
     </div>
   )
 }

@@ -11,6 +11,8 @@ export interface KeyContext {
   menu: { open: boolean; items: MenuItem[]; index: number; setIndex: (f: (i: number) => number) => void; pick: (item: MenuItem) => void; dismiss: () => void }
   running?: boolean
   onAbort?: () => void
+  expanded?: boolean
+  onCollapse?: () => void
   history: string[]
   historyIndex: number
   setHistoryIndex: (i: number) => void
@@ -36,6 +38,7 @@ export function handleComposerKey(e: KeyboardEvent, view: EditorView, c: KeyCont
     if (e.key === "Escape") return take(menu.dismiss)
   }
   if (e.key === "Escape" && c.running && c.onAbort) return take(c.onAbort)
+  if (e.key === "Escape" && c.expanded && c.onCollapse) return take(c.onCollapse)
   if (e.key === "ArrowUp" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && c.history.length && (text === "" || c.historyIndex >= 0) && from === 0 && to === 0) {
     return take(() => {
       const next = Math.min(c.historyIndex + 1, c.history.length - 1)

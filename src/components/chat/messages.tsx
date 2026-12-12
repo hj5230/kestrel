@@ -61,6 +61,13 @@ function userImages(m: UserMsg) {
   return m.content.filter((c) => c.type === "image") as { data: string; mimeType: string }[]
 }
 
+function fileExt(name: string): string | null {
+  const dot = name.lastIndexOf(".")
+  if (dot <= 0 || dot === name.length - 1) return null
+  const ext = name.slice(dot + 1).toUpperCase()
+  return ext.length <= 5 ? ext : null
+}
+
 /** Taller than this and a message folds, showing a fade and "Show more". */
 const FOLD_PX = 240
 /** Folding is skipped when it would hide less than this: a button to reveal two lines isn't worth it. */
@@ -122,34 +129,36 @@ export function UserMessage({
   const [shown, setShown] = useState(false)
   return (
     <div className="group/user relative flex flex-col items-end gap-1">
-      {images.length > 0 && (
-        <div className="flex flex-wrap justify-end gap-2">
+      {(images.length > 0 || (m.files && m.files.length > 0)) && (
+        <div className="flex max-w-[85%] flex-wrap justify-end gap-2">
           {images.map((img, i) => {
             const src = `data:${img.mimeType};base64,${img.data}`
             return (
-              <button key={i} type="button" onClick={() => setPreview(src)} className="overflow-hidden rounded-lg border">
-                <img src={src} className="h-24 max-w-48 object-cover" />
+              <button key={`img-${i}`} type="button" onClick={() => setPreview(src)} className="size-20 shrink-0 overflow-hidden rounded-xl border bg-muted/40 transition-opacity hover:opacity-90">
+                <img src={src} className="size-full object-cover" />
               </button>
+            )
+          })}
+          {m.files?.map((f, i) => {
+            const ext = fileExt(f.name)
+            return (
+              <div key={`file-${i}`} title={f.name} className="flex size-20 shrink-0 flex-col justify-between overflow-hidden rounded-xl border bg-muted/40 p-2 text-left">
+                <div className="flex items-center justify-between gap-1">
+                  <FileIcon className="size-4 shrink-0 text-muted-foreground" />
+                  {ext && <span className="rounded bg-muted px-1 py-0.5 font-mono text-[9px] leading-none font-medium text-muted-foreground">{ext}</span>}
+                </div>
+                <span className="line-clamp-2 break-all text-[11px] leading-tight text-foreground/90">{f.name}</span>
+              </div>
             )
           })}
         </div>
       )}
-      {m.files && m.files.length > 0 && (
-        <div className="flex flex-wrap justify-end gap-2">
-          {m.files.map((f, i) => (
-            <div key={i} className="flex max-w-64 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs">
-              <FileIcon className="size-3.5 shrink-0 text-muted-foreground" />
-              <span className="truncate">{f.name}</span>
-            </div>
-          ))}
-        </div>
-      )}
       {text && (
         <div
-          onClick={isTouch ? () => setShown(!shown) : undefined}
+          onClick={isTouch ? () => { if (!window.getSelection()?.toString()) setShown(!shown) } : undefined}
           className={cn(
-            "max-w-[85%] min-w-0 rounded-2xl bg-muted px-4 py-2.5 text-[0.875rem] leading-relaxed break-words select-text",
-            isCommand && "font-mono text-[13px] whitespace-pre-wrap",
+            "max-w-[85%] min-w-0 rounded-2xl bg-muted px-4 py-2.5 text-[0.875rem] pointer-coarse:text-base leading-relaxed break-words select-text",
+            isCommand && "font-mono text-[13px] pointer-coarse:text-sm whitespace-pre-wrap",
           )}
         >
           {/* The same Markdown as replies, keeping the line breaks the user typed. Commands stay literal. */}
@@ -212,7 +221,7 @@ export function Thinking({ text, streaming, defaultOpen = false }: { text: strin
         {!open && streaming && <span className="min-w-0 truncate text-xs opacity-70">{firstLine}</span>}
       </button>
       <Fold open={open} className={cn("mt-1 mb-1", stepGuide)}>
-        <RevealedText text={text} streaming={streaming} className="text-[13px] leading-relaxed whitespace-pre-wrap text-muted-foreground select-text" />
+        <RevealedText text={text} streaming={streaming} className="text-[13px] pointer-coarse:text-sm leading-relaxed whitespace-pre-wrap text-muted-foreground select-text" />
       </Fold>
     </div>
   )

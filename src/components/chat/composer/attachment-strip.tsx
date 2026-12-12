@@ -1,15 +1,19 @@
-// The row of pending pictures and files above the input, each removable.
+// The row of pending pictures and files above the input, all equal-sized square tiles side by side.
 import { FileIcon, XIcon } from "lucide-react"
 import type { StagedFile } from "@/lib/api"
 import { Spinner } from "@/components/ui/spinner"
 import { t } from "@/lib/i18n"
 import type { Attachment } from "./use-attachments"
 
-function formatSize(n: number): string {
-  if (n < 1024) return `${n} B`
-  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`
-  return `${Math.round((n / (1024 * 1024)) * 10) / 10} MB`
+function fileExt(name: string): string | null {
+  const dot = name.lastIndexOf(".")
+  if (dot <= 0 || dot === name.length - 1) return null
+  const ext = name.slice(dot + 1).toUpperCase()
+  return ext.length <= 5 ? ext : null
 }
+
+const REMOVE =
+  "absolute -top-1.5 -right-1.5 hidden size-5 items-center justify-center rounded-full border bg-background shadow group-hover/tile:flex pointer-coarse:-top-2.5 pointer-coarse:-right-2.5 pointer-coarse:flex pointer-coarse:size-7"
 
 export function AttachmentStrip({
   images,
@@ -17,44 +21,48 @@ export function AttachmentStrip({
   converting,
   onRemoveImage,
   onRemoveFile,
+  className,
 }: {
   images: Attachment[]
   files: StagedFile[]
   converting: number
   onRemoveImage: (i: number) => void
   onRemoveFile: (i: number) => void
+  className?: string
 }) {
   if (!images.length && !files.length && !converting) return null
   return (
-    <div className="flex flex-wrap gap-2 px-4 pt-3">
+    <div className={className ?? "flex flex-wrap gap-2 px-1 pb-2"}>
       {converting > 0 && (
-        <div className="flex size-16 items-center justify-center rounded-lg border text-muted-foreground" aria-label={t("composer.preparing")}>
+        <div className="flex size-16 shrink-0 items-center justify-center rounded-xl border bg-muted/40 text-muted-foreground" aria-label={t("composer.preparing")}>
           <Spinner />
         </div>
       )}
       {images.map((img, i) => (
-        <div key={i} className="group/img relative">
-          <img src={`data:${img.mimeType};base64,${img.data}`} className="size-16 rounded-lg border object-cover" />
-          <button
-            type="button"
-            aria-label={t("common.remove")}
-            onClick={() => onRemoveImage(i)}
-            className="absolute -top-1.5 -right-1.5 hidden size-5 items-center justify-center rounded-full border bg-background shadow group-hover/img:flex pointer-coarse:-top-2.5 pointer-coarse:-right-2.5 pointer-coarse:flex pointer-coarse:size-7"
-          >
+        <div key={`img-${i}`} className="group/tile relative size-16 shrink-0">
+          <img src={`data:${img.mimeType};base64,${img.data}`} className="size-full rounded-xl border object-cover" />
+          <button type="button" aria-label={t("common.remove")} onClick={() => onRemoveImage(i)} className={REMOVE}>
             <XIcon className="size-3" />
           </button>
         </div>
       ))}
-      {files.map((file, i) => (
-        <div key={`${file.name}-${i}`} className="flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs">
-          <FileIcon className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="max-w-40 truncate">{file.name}</span>
-          {file.size != null && <span className="shrink-0 text-muted-foreground">{formatSize(file.size)}</span>}
-          <button type="button" aria-label={t("common.remove")} onClick={() => onRemoveFile(i)} className="text-muted-foreground hover:text-foreground pointer-coarse:-m-1 pointer-coarse:p-1">
-            <XIcon className="size-3" />
-          </button>
-        </div>
-      ))}
+      {files.map((file, i) => {
+        const ext = fileExt(file.name)
+        return (
+          <div key={`file-${file.name}-${i}`} title={file.name} className="group/tile relative size-16 shrink-0">
+            <div className="flex size-full flex-col justify-between overflow-hidden rounded-xl border bg-muted/40 p-1.5 text-left">
+              <div className="flex items-center justify-between gap-1">
+                <FileIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                {ext && <span className="rounded bg-muted px-1 py-0.5 font-mono text-[8px] leading-none font-medium text-muted-foreground">{ext}</span>}
+              </div>
+              <span className="line-clamp-2 break-all text-[10px] leading-tight text-foreground/90">{file.name}</span>
+            </div>
+            <button type="button" aria-label={t("common.remove")} onClick={() => onRemoveFile(i)} className={REMOVE}>
+              <XIcon className="size-3" />
+            </button>
+          </div>
+        )
+      })}
     </div>
   )
 }

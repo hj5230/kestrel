@@ -22,7 +22,7 @@ export const Markdown = memo(function Markdown({ text, className, streaming, bre
   return (
     <div
       ref={ref}
-      className={cn("markdown text-[0.875rem]", className)}
+      className={cn("markdown text-[0.875rem] pointer-coarse:text-base", className)}
       onClick={onClick as any}
       dangerouslySetInnerHTML={{ __html: renderMarkdown(shown.text, { breaks, partial: shown.active }) }}
     />

@@ -18,6 +18,7 @@ export function SendButtons({
   onSend,
   onFollowUp,
   onStop,
+  className,
 }: {
   running?: boolean
   canSend: boolean
@@ -27,9 +28,10 @@ export function SendButtons({
   onSend: () => void
   onFollowUp?: () => void
   onStop?: () => void
+  className?: string
 }) {
   return (
-    <div className="mr-2.5 mb-2.5 flex shrink-0 items-center gap-1.5 pointer-coarse:mr-1.5 pointer-coarse:mb-2">
+    <div className={cn("flex shrink-0 items-center gap-1.5", className)}>
       {running && (
         <Tooltip>
           <TooltipTrigger asChild>

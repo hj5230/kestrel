@@ -3,8 +3,11 @@
 .composer-editor .cm-editor { background: transparent; color: var(--foreground); font-size: 0.94rem; }
 .composer-editor .cm-editor.cm-focused { outline: none; }
 .composer-editor .cm-scroller { max-height: 320px; overflow: auto; font-family: var(--font-sans); line-height: 1.65; overscroll-behavior: contain; }
-.composer-editor .cm-content { padding: 12px 0; min-height: 48px; caret-color: var(--foreground); overflow-wrap: anywhere; }
-.composer-editor .cm-line { padding: 0 16px; }
+/* Full-width scroller keeps the scrollbar on the card's outer right edge (to the right of Send).
+   Use margin-right (never padding-right) on .cm-content so CM6's native contentDOMWidth and
+   line-end cursor movement stay exact while prose and fenced code blocks clear Send/Expand. */
+.composer-editor .cm-content { padding: 13px 0; margin-right: var(--composer-pad-r, 44px); min-height: 48px; caret-color: var(--foreground); overflow-wrap: anywhere; }
+.composer-editor .cm-line { padding: 0 8px 0 16px; }
 .composer-editor .cm-cursor, .composer-editor .cm-dropCursor { border-left-color: var(--foreground); }
 .composer-editor .cm-selectionBackground, .composer-editor .cm-editor.cm-focused .cm-selectionBackground { background: color-mix(in oklch, var(--primary) 25%, transparent); }
 .composer-editor .cm-placeholder { color: var(--muted-foreground); opacity: 0.7; }
@@ -28,7 +31,121 @@
 .composer-editor .cm-md-task-checked { color: var(--success); }
 .composer-editor .cm-md-rule { color: var(--muted-foreground); }
 .composer-editor .cm-md-table { font-family: var(--font-mono); background: var(--muted); }
+
+/* Floating Send + Expand/Collapse anchor: dead-centered on 1 line, symmetric pair on 2+ lines and expanded. */
+.composer-actions {
+    position: absolute;
+    right: 12px;
+    bottom: 11px;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    transition: bottom 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.composer-actions[data-stacked="true"] {
+    bottom: 8px;
+}
+
+/* Expand/collapse toggle anchored directly to Send's container so both discs share the exact right axis. */
+.composer-expand {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 4px);
+    display: flex;
+    transform: scale(1);
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease-out;
+    will-change: transform, opacity;
+}
+.composer-expand[data-visible="false"] {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(4px) scale(0.84);
+}
+@media (prefers-reduced-motion: reduce) {
+    .composer-actions, .composer-expand { transition: none; }
+}
+
+/* Desktop full-height: composer stays in the transcript column and fills the pane vertically. */
+[data-composer-pane]:has([data-composer-expanded="full-height"]) [data-keyboard-dock] {
+    position: absolute;
+    inset: 0;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    padding-top: 12px;
+    padding-bottom: 10px;
+    background: var(--background);
+    animation: composer-expand-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-composer-pane]:has([data-composer-expanded="full-height"]) [data-keyboard-dock] > [aria-hidden="true"],
+[data-composer-pane]:has([data-composer-expanded="full-height"]) [data-keyboard-dock] > button {
+    display: none;
+}
+[data-composer-pane]:has([data-composer-expanded="full-height"]) [data-keyboard-dock] :has(> [data-composer-expanded="full-height"]),
+[data-composer-pane]:has([data-composer-expanded="full-height"]) [data-keyboard-dock] :has(> * > [data-composer-expanded="full-height"]) {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+}
+[data-composer-expanded="full-height"] {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+}
+
+/* Mobile fullscreen: covers the full visible viewport above the keyboard (no MD toolbar). */
+[data-composer-expanded="fullscreen"] {
+    position: fixed;
+    inset-inline: 0;
+    top: 0;
+    height: var(--app-height, 100dvh);
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    background: var(--background);
+    padding-top: var(--inset-top);
+    padding-bottom: var(--safe-bottom);
+    animation: composer-expand-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Expanded editor takes 100% width and full remaining height; buttons move to the bottom bar. */
+[data-composer-expanded] .composer-editor {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+}
+[data-composer-expanded] .composer-editor .cm-editor {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+}
+[data-composer-expanded] .composer-editor .cm-scroller {
+    max-height: none;
+    flex: 1;
+    height: 100%;
+}
+[data-composer-expanded] .composer-editor .cm-content {
+    min-height: 100%;
+}
+
+@keyframes composer-expand-in {
+    from { opacity: 0.72; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    [data-composer-pane]:has([data-composer-expanded="full-height"]) [data-keyboard-dock],
+    [data-composer-expanded="fullscreen"] { animation: none; }
+}
+
 @media (pointer: coarse) {
     .composer-editor .cm-editor { font-size: 16px; }
     .composer-editor .cm-content { padding-block: 16px; min-height: 58px; }
+    .composer-actions { right: 6px; bottom: 9px; }
+    .composer-actions[data-stacked="true"] { bottom: 5px; }
+    /* 40px touch hit boxes each have 4px vertical inset around the 32px disc -> -4px yields a crisp 4px disc gap. */
+    .composer-expand { bottom: calc(100% - 4px); }
 }
