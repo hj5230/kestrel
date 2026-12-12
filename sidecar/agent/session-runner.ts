@@ -192,21 +192,9 @@ export class SessionRunner {
 
   async retry() {
     if (this.busy) throw new Error(st("sessionBusy"));
-    this.dropTrailingFailure();
-    const msgs = this.agent.state.messages;
-    const last = msgs[msgs.length - 1] as any;
-    if (!last) throw new Error(st("nothingToRetry"));
-    if (last.role === "assistant") {
-      const prevUser = [...msgs].reverse().findIndex((m: any) => m.role === "user");
-      if (prevUser < 0) throw new Error(st("nothingToRetry"));
-      const idx = msgs.length - 1 - prevUser;
-      store.truncateMessages(this.id, idx + 1);
-      this.agent.state.messages = msgs.slice(0, idx + 1);
-      this.loadCompaction();
-      emit({ type: "messages_reset", sessionId: this.id });
-    }
+    if (!this.agent.state.messages.length) throw new Error(st("nothingToRetry"));
     log.info("retry", { sessionId: this.id });
-    turn.start(this, () => this.agent.continue()).catch((e) => log.debug("run rejected", { sessionId: this.id, error: e }));
+    await this.send("Continue");
   }
 
   async editAndResend(seq: number, text: string, images: ImageContent[] = [], files: FileAttachment[] = []) {

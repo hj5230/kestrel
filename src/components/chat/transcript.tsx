@@ -181,7 +181,7 @@ export function Transcript({
       )}
       {configError && (
         <div className={tail}>
-          <ErrorCard message={d.session.lastError!} onRetry={readOnly || last?.message.role !== "user" ? undefined : onRetry} />
+          <ErrorCard message={d.session.lastError!} onRetry={readOnly || d.messages.length === 0 ? undefined : onRetry} />
         </div>
       )}
     </div>

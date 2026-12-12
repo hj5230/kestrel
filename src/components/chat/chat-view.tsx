@@ -94,7 +94,10 @@ export function ChatView({ sessionId }: { sessionId: string }) {
                     if (msg?.role === "user") setEditing(editInput(seq, text, msg, t("common.image"), Date.now()))
                   }}
                   onFork={actions.fork}
-                  onRetry={() => invoke(Events["chat.retry"], { sessionId: s.id }).catch((e) => toast.error(e.message))}
+                  onRetry={() => {
+                    hold()
+                    invoke(Events["chat.retry"], { sessionId: s.id }).catch((e) => toast.error(e.message))
+                  }}
                 />
               )}
               <ForkList s={s} onMerge={(fork) => setMerging({ source: fork, target: s })} />
