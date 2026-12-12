@@ -130,7 +130,7 @@ export function applyServerEvent(e: SequencedServerEvent) {
       memoryRev.value++
       break
     case "models_updated":
-      void refreshProviders()
+      void refreshProviders().catch(() => {})
       break
     case "settings_changed":
       void reloadSettings().catch(() => {})

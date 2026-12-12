@@ -156,10 +156,15 @@ export async function refreshSessions() {
   sessions.value = await rpc<SessionInfo[]>("sessions.list", {})
 }
 
+let providersRefreshSeq = 0
+
 export async function refreshProviders() {
+  const seq = ++providersRefreshSeq
   const [p, m] = await Promise.all([rpc<ProviderConfig[]>("providers.list"), rpc<ModelConfig[]>("models.list")])
+  if (seq !== providersRefreshSeq) return
   providers.value = p
   models.value = m
+  persistCurrentMacCache()
 }
 
 export async function updateSettings(patch: Partial<AppSettings>) {

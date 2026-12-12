@@ -1,6 +1,7 @@
 // Model providers and their models: presets, discovery, defaults from the catalog, and a test call.
 import type { ModelConfig, ProviderConfig, RemoteModel } from "../../shared/protocol";
 import * as store from "../db";
+import { emit } from "../hub";
 import { st } from "../i18n";
 import { sortEfforts } from "../../shared/effort";
 import { locksFor, lookupFacts } from "../catalog";
@@ -15,9 +16,13 @@ export const modelHandlers: Record<string, Handler> = {
   "providers.upsert": (p: ProviderConfig) => {
     const next = { ...p, id: p.id || newId("p_"), createdAt: p.createdAt || Date.now() };
     store.upsertProvider(next);
+    emit({ type: "models_updated" });
     return store.getProvider(next.id);
   },
-  "providers.delete": ({ id }) => store.deleteProvider(id),
+  "providers.delete": ({ id }) => {
+    store.deleteProvider(id);
+    emit({ type: "models_updated" });
+  },
   "providers.remoteModels": async ({ id, draft }: { id?: string; draft?: ProviderConfig }) => {
     const p = draft ?? store.getProvider(id!);
     if (!p) throw new Error(st("providerNotFound", { id: id ?? "" }));
@@ -43,6 +48,7 @@ export const modelHandlers: Record<string, Handler> = {
     const facts = p ? lookupFacts(p.kind, p.baseUrl, m.id, m.metadataSource === "codex" ? "codex" : undefined) : null;
     const efforts = m.efforts == null ? null : sortEfforts(m.efforts);
     store.upsertModel({ ...m, efforts, locked: m.resetAutomatic ? locksFor({ ...m, efforts }, facts) : locksFor({ ...m, efforts }, facts, store.getModel(m.providerId, m.id)) });
+    emit({ type: "models_updated" });
   },
   "models.addMany": async ({ providerId, models }: { providerId: string; models: (Partial<RemoteModel> & { id: string })[] }) => {
     const p = store.getProvider(providerId);
@@ -56,12 +62,18 @@ export const modelHandlers: Record<string, Handler> = {
         return remote;
       });
     }
+    let added = 0;
     for (const m of incoming) {
       if (store.getModel(providerId, m.id)) continue;
       const d = modelDefaults(p.kind, m.id, m.name, m.contextWindow, { ...m, baseUrl: p.baseUrl });
       store.upsertModel({ providerId, ...d });
+      added++;
     }
+    if (added > 0) emit({ type: "models_updated" });
     return store.listModels(providerId);
   },
-  "models.delete": ({ providerId, id }) => store.deleteModel(providerId, id),
+  "models.delete": ({ providerId, id }) => {
+    store.deleteModel(providerId, id);
+    emit({ type: "models_updated" });
+  },
 };
