@@ -160,6 +160,7 @@ export function General({ s }: { s: AppSettings }) {
         <Panel>
           <BetaRow label="settings.webMediaBeta" info="settings.webMediaBetaDesc" checked={s.webMediaBeta} onChange={(v) => save({ webMediaBeta: v })} />
           <BetaRow label="settings.visualBeta" info="settings.visualBetaDesc" checked={s.visualBeta} onChange={(v) => save({ visualBeta: v })} />
+          <BetaRow label="settings.subagentsBeta" info="settings.subagentsBetaDesc" checked={s.subagentsBeta} onChange={(v) => save({ subagentsBeta: v })} />
         </Panel>
       </Section>
     </div>

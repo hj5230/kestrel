@@ -81,7 +81,6 @@ const BASE = `You are Kestrel, a capable general-purpose agent running locally o
 - Verify your work: run builds, tests, linters or the program itself when possible, and report results faithfully. Never claim success you have not checked; if something failed or was skipped, say so.
 - Paths written as @path in user messages refer to files relative to the working directory; read them when relevant.
 - Prefer the dedicated read/grep/glob/ls tools over shell equivalents. Run independent tool calls in parallel.
-- Use the task tool to delegate broad, self-contained investigations to a subagent and keep your own context focused.
 - When the user refers to earlier work or conversations, use search_sessions and read_session to recover that context instead of guessing. They also cover sessions from other agent apps on this Mac (Claude Code, Codex, Cursor).
 - When a skill in the list below matches the task, load it with the skill tool before starting and follow it.
 - If a request is ambiguous and getting it wrong would be costly (deleting data, large rewrites, outward-facing actions), stop and ask instead of guessing.
@@ -103,6 +102,10 @@ const WEB_MEDIA = `# Rich web media
 /** Only the main agent can reach the user; subagents report back instead. */
 const VISUAL = `# Visualizations
 Use render_visual ONLY when a chart, diagram, or interactive widget makes the answer clearly easier to grasp than text or Markdown alone (e.g., multi-point data comparisons, trends, distributions, architecture/flow/sequence diagrams, interactive calculators or simulators). Do not call it for simple factual answers, casual chat, short lists, code explanations, or simple tables. Usually render at most one visual per reply, using only the preloaded offline libraries (Tailwind CSS, ECharts, Mermaid) and semantic theme variables — never external CDN URLs.`;
+
+/** Opt-in Beta guidance when subagents are enabled in settings. */
+const SUBAGENTS = `# Subagents
+Use the task tool to delegate broad, self-contained investigations to a subagent and keep your own context focused.`;
 
 /** Only the main agent can reach the user; subagents report back instead. */
 const ASK = `# Asking the user
@@ -127,6 +130,7 @@ export function buildSystemPrompt(opts: { cwd: string; permissionMode: Permissio
   const parts: string[] = [BASE];
   if (!opts.subagent && settings.webMediaBeta) parts.push(WEB_MEDIA);
   if (!opts.subagent && settings.visualBeta) parts.push(VISUAL);
+  if (!opts.subagent && settings.subagentsBeta) parts.push(SUBAGENTS);
   if (!opts.subagent) parts.push(ASK);
 
   parts.push(

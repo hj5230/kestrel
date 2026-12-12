@@ -18,7 +18,7 @@ const builtin: Factory[] = [createReadTool, createWriteTool, createEditTool, cre
   createGrepTool, createBashTool, createBashOutputTool, createKillShellTool, createWebFetchTool,
   createSearchSessionsTool, createReadSessionTool];
 const profiles = {
-  chat: { builtin: [...builtin, createTodoTool, createTaskTool, createAskUserTool], readOnlyMemory: false },
+  chat: { builtin: [...builtin, createTodoTool, createAskUserTool], readOnlyMemory: false },
   subagent: { builtin, readOnlyMemory: true },
 };
 
@@ -26,6 +26,7 @@ export function toolsFor(role: keyof typeof profiles, ctx: ToolContext): Kestrel
   const profile = profiles[role];
   const settings = ctx.settings();
   const tools = profile.builtin.map(make => make(ctx));
+  if (role === "chat" && settings.subagentsBeta) tools.push(createTaskTool(ctx));
   if (role === "chat" && settings.visualBeta) tools.push(createRenderVisualTool());
   if (settings.tavilyApiKey.trim()) tools.push(createWebSearchTool(ctx));
   if (discoverSkills(ctx.cwd()).length) tools.push(createSkillTool(ctx));

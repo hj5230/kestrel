@@ -58,6 +58,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   transcriptView: "compact",
   webMediaBeta: false,
   visualBeta: false,
+  subagentsBeta: false,
   remoteEnabled: false,
   remotePort: 47830,
   updateAutoCheck: true,

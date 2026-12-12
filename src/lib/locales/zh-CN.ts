@@ -926,6 +926,8 @@ export const zhCN: Record<MessageKey, string> = {
   "settings.webMediaBetaDesc": "Beta：联网搜索时附带获取相关图片，在回复中按需图文并茂展示，并在回复下方显示来源汇总。",
   "settings.visualBeta": "可视化图表渲染",
   "settings.visualBetaDesc": "Beta：允许模型在必要时调用工具渲染内联图表、流程图和交互式 HTML 可视化（离线内置 Tailwind、ECharts、Mermaid）。",
+  "settings.subagentsBeta": "子代理",
+  "settings.subagentsBetaDesc": "Beta：允许主代理通过 task 工具派生独立上下文的子代理执行调研或子任务。",
   "tool.render_visual": "可视化",
   "visual.rendering": "正在生成可视化",
   "visual.source": "查看源码",

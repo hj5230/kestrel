@@ -85,3 +85,16 @@ describe("visualizations", () => {
     store.saveSettings({ visualBeta: false });
   });
 });
+
+describe("subagents", () => {
+  test("off by default; only injects subagent delegation guidance for main agent when subagentsBeta is enabled", () => {
+    store.saveSettings({ subagentsBeta: false });
+    expect(prompt()).not.toContain("# Subagents");
+    expect(prompt()).not.toContain("task tool");
+    store.saveSettings({ subagentsBeta: true });
+    expect(prompt()).toContain("# Subagents");
+    expect(prompt()).toContain("task tool");
+    expect(prompt({ subagent: true })).not.toContain("# Subagents");
+    store.saveSettings({ subagentsBeta: false });
+  });
+});

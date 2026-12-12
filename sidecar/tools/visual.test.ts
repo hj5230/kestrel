@@ -30,7 +30,7 @@ describe("render_visual tool", () => {
     });
   });
 
-  test("gated behind visualBeta (off by default); chat-only and auto-allowed", () => {
+  test("gated behind visualBeta and subagentsBeta (off by default); chat-only and auto-allowed", () => {
     const mkCtx = (patch: Partial<typeof DEFAULT_SETTINGS> = {}): any => ({
       sessionId: "s1",
       cwd: () => "/tmp",
@@ -41,10 +41,15 @@ describe("render_visual tool", () => {
       ask: async () => null,
     });
     expect(toolsFor("chat", mkCtx()).find((t) => t.name === "render_visual")).toBeUndefined();
+    expect(toolsFor("chat", mkCtx()).find((t) => t.name === "task")).toBeUndefined();
 
     const visual = toolsFor("chat", mkCtx({ visualBeta: true })).find((t) => t.name === "render_visual");
     expect(visual).toBeDefined();
     expect(toolsFor("subagent", mkCtx({ visualBeta: true })).find((t) => t.name === "render_visual")).toBeUndefined();
+
+    const task = toolsFor("chat", mkCtx({ subagentsBeta: true })).find((t) => t.name === "task");
+    expect(task).toBeDefined();
+    expect(toolsFor("subagent", mkCtx({ subagentsBeta: true })).find((t) => t.name === "task")).toBeUndefined();
 
     const perm = evaluatePermission(visual!, { title: "Chart", html: "<div/>" }, "manual", DEFAULT_SETTINGS, {
       cwd: "/tmp",

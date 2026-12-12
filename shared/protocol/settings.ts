@@ -152,6 +152,8 @@ export interface AppSettings {
   webMediaBeta: boolean;
   /** Beta: allow the agent to call render_visual for inline charts, diagrams, and interactive HTML widgets. */
   visualBeta: boolean;
+  /** Beta: allow the agent to delegate tasks to child subagent sessions via the task tool. */
+  subagentsBeta: boolean;
   remoteEnabled: boolean;
   remotePort: number;
   /** Look for a new version at launch and every few hours, and download it in the background. */
