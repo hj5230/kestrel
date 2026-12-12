@@ -2,8 +2,11 @@
 // the session sidebar, and the section itself. Back (or Escape) returns to the page underneath, which stays mounted.
 import type { JSX } from "preact"
 import { useEffect, useState } from "preact/hooks"
-import { ChevronLeftIcon } from "lucide-react"
+import { ChevronLeftIcon, FileJsonIcon } from "lucide-react"
+import { toast } from "sonner"
+import { Events, invoke } from "@/lib/application"
 import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { ModelsSettings } from "@/components/settings/models"
 import { McpSettings } from "@/components/settings/mcp"
 import { HistorySettings, MemorySettings } from "@/components/settings/memory"
@@ -13,8 +16,8 @@ import { SettingsNav, sidebarRow } from "@/components/settings/settings-nav"
 import { settingsTab, type SettingsTab } from "@/components/settings/tabs"
 import { appActions } from "@/lib/app-actions"
 import { t, type MessageKey } from "@/lib/i18n"
-import { settings } from "@/lib/application/state"
-import { isDesktopApp, isMobileApp } from "@/lib/platform"
+import { appInfo, settings } from "@/lib/application/state"
+import { isDesktopApp, isMobileApp, isPhoneShell } from "@/lib/platform"
 import { cn } from "@/lib/utils"
 import type { AppSettings } from "@shared/protocol"
 import { About } from "../components/settings/about"
@@ -46,6 +49,7 @@ function Section({ tab, s }: { tab: SettingsTab; s: AppSettings }) {
 export function SettingsPage({ tab }: { tab?: string }) {
   const current = settingsTab(tab)
   const s = settings.value!
+  const settingsPath = appInfo.value?.settingsPath
   const [query, setQuery] = useState("")
   // Escape leaves Settings, unless a dialog or menu took it first (Radix marks it handled) or a field has focus.
   useEffect(() => {
@@ -78,6 +82,24 @@ export function SettingsPage({ tab }: { tab?: string }) {
             <ChevronLeftIcon />
           </Button>
           <span className="truncate text-sm font-medium">{t(`settings.tab.${current}` as MessageKey)}</span>
+          {!isPhoneShell && settingsPath && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="ml-auto text-muted-foreground hover:text-foreground"
+                  onClick={() => invoke(Events["app.open"], { path: settingsPath }).catch((e) => toast.error(String(e)))}
+                >
+                  <FileJsonIcon />
+                  {t("settings.openSettingsFile")}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" align="end" className="max-w-xs">
+                {t("settings.settingsFileDesc")}
+              </TooltipContent>
+            </Tooltip>
+          )}
         </header>
         <div className="shrink-0 border-b md:hidden">
           <SettingsNav current={current} layout="strip" query={query} setQuery={setQuery} />
