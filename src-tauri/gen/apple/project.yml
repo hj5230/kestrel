@@ -56,8 +56,8 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        CFBundleShortVersionString: 0.2.2
-        CFBundleVersion: "21"
+        CFBundleShortVersionString: 0.3.0
+        CFBundleVersion: "22"
     entitlements:
       path: kestrel_iOS/kestrel_iOS.entitlements
     scheme:
