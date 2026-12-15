@@ -9,6 +9,8 @@ import { isMobileApp, isTauri } from "./platform"
 import { logger } from "./log"
 
 const log = logger("events")
+/** Don't abort a fresh dial attempt when multiple iOS wake hooks fire back-to-back. */
+const POKE_INTERRUPT_MIN_MS = 1500
 
 export let close: (() => void) | null = null
 export let connecting = false
@@ -21,6 +23,7 @@ export let hiddenAt = 0
 let lastSeq = 0
 let instanceId: string | null = null
 let openAttempt = 0
+let lastOpenStartedAt = 0
 let nativeHooksInstalled = false
 
 export function resetCursor() {
@@ -67,6 +70,7 @@ export function pokeReconnect(forceInterrupt = false) {
   }
   retry = 0
   if (forceInterrupt && connecting) {
+    if (Date.now() - lastOpenStartedAt < POKE_INTERRUPT_MIN_MS) return
     openAttempt++
     connecting = false
   }
@@ -76,6 +80,7 @@ export function pokeReconnect(forceInterrupt = false) {
 export async function open() {
   if (stopped || connecting || live) return
   connecting = true
+  lastOpenStartedAt = Date.now()
   const generation = connectionGeneration.capture()
   const attempt = ++openAttempt
   try {

@@ -91,10 +91,10 @@ export function Body({ call, result, partial, state }: { call: ToolCallBlock; re
       </>
     )
   }
-  if (call.name === "read" && !result?.isError) {
+  if ((call.name === "read" || call.name === "browser_screenshot") && !result?.isError) {
     const img = result?.content.find((c) => c.type === "image") as any
-    if (img) return <img src={`data:${img.mimeType};base64,${img.data}`} className="max-h-80 p-2" />
-    return <OutputBlock text={stripLineNumbers(text)} language={languageFromPath(String(a.path ?? ""))} />
+    if (img?.data) return <img src={`data:${img.mimeType};base64,${img.data}`} className="max-h-96 rounded-md p-2" />
+    return <OutputBlock text={call.name === "read" ? stripLineNumbers(text) : text} language={call.name === "read" ? languageFromPath(String(a.path ?? "")) : undefined} />
   }
   if (call.name === "web_search" && details?.results) return <Sources results={details.results} />
 

@@ -19,6 +19,8 @@ export interface ImageBlock {
   type: "image";
   data: string;
   mimeType: string;
+  /** Set when a large toolResult image was stripped from a remote sessions.get payload. */
+  omitted?: boolean;
 }
 
 export interface FileAttachment {

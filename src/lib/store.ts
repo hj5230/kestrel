@@ -5,6 +5,7 @@ import type { AppInfo, AppSettings, McpServerStatus, MergeJob, ModelConfig, Prov
 import { connectEvents, disconnectEvents, fetchRouteInfo, rpc } from "./api"
 import { setLang } from "./i18n"
 import { applyAppearance } from "./appearance"
+import { setFeedbackPrefs } from "./feedback"
 import { connectionGeneration } from "./connection-generation"
 import { resetConnectionState, setConnectionRoute } from "./connection-state"
 import { getPairedMac, listMacs, type PairedMac } from "./pairing"
@@ -134,6 +135,13 @@ export function persistCurrentMacCache() {
   })
 }
 
+export function seedDetail(session: SessionInfo) {
+  const sig = detailSignal(session.id)
+  if (sig.value) return
+  sig.value = { session, messages: [], compactions: [], approvals: [], questions: [], streaming: null, phase: "preparing", runningTools: {}, queued: [], compacting: false }
+  touchDetailLru(session.id)
+}
+
 export function patchDetail(id: string, fn: (d: DetailState) => DetailState) {
   const sig = details.get(id)
   if (sig?.value) sig.value = fn(sig.value)
@@ -176,6 +184,7 @@ export async function updateSettings(patch: Partial<AppSettings>) {
 
 export function applyTheme() {
   applyAppearance(settings.value)
+  if (settings.value) setFeedbackPrefs({ sound: settings.value.soundEnabled, haptics: settings.value.hapticsEnabled })
 }
 
 /** The settings changed somewhere else: another window, the phone, or an edit of the settings file. */

@@ -36,7 +36,7 @@ function isDuplicateClientMsg(sessionId: string, clientMsgId?: string): boolean 
 
 export const sessionHandlers: Record<string, Handler> = {
   "sessions.list": ({ archived } = {}) => store.listSessions({ archived }),
-  "sessions.get": ({ id }) => sessionDetail(id),
+  "sessions.get": ({ id }, caller) => sessionDetail(id, { omitToolImages: caller.remote }),
   "sessions.create": (input: Partial<SessionInfo>) => {
     const s = createSession(input);
     emit({ type: "session_updated", session: s });
@@ -137,9 +137,17 @@ export const sessionHandlers: Record<string, Handler> = {
     assertNoRecoveredQuestions(sessionId);
     return getRunner(sessionId).sendQueued(id);
   },
+  "chat.promoteQueued": ({ sessionId, id }) => {
+    assertNotMerging(sessionId);
+    return peekRunner(sessionId)?.promoteQueued(id) ?? false;
+  },
+  "chat.interruptQueued": ({ sessionId, id }) => {
+    assertNotMerging(sessionId);
+    assertNoRecoveredQuestions(sessionId);
+    return getRunner(sessionId).interruptQueued(id);
+  },
   "chat.cancelQueued": ({ sessionId, id }) => {
-    peekRunner(sessionId)?.cancelQueued(id);
-    return true;
+    return peekRunner(sessionId)?.cancelQueued(id) ?? null;
   },
   "approvals.respond": ({ id, decision, reason, pattern }) => {
     respondApproval(id, decision, reason, pattern);

@@ -1,7 +1,7 @@
 // Submit a draft as one application operation, leaving editor state and recovery to the composer.
 import type { SessionInfo } from "@shared/protocol"
 import { stageAttachments, type StagedFile } from "../api"
-import { openSession } from "../store"
+import { details, openSession, seedDetail } from "../store"
 import { conversationCommands as actions } from "./conversation"
 
 type Draft = { text: string; images: { data: string; mimeType: string }[]; files: StagedFile[] }
@@ -19,9 +19,11 @@ export async function sendDraft({ sessionId, text, images, files, seq, mode }: D
 
 export async function startSession(input: Partial<SessionInfo>, draft: Draft) {
   const session = await actions["sessions.create"](input)
+  seedDetail(session)
   try {
     await sendDraft({ ...draft, sessionId: session.id })
   } catch (e) {
+    details.delete(session.id)
     await actions["sessions.delete"]({ id: session.id }).catch(() => {})
     throw e
   }

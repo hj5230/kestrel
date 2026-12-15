@@ -32,13 +32,31 @@ export function dropRunner(id: string) {
   }
 }
 
-export function sessionDetail(id: string): SessionDetail {
+const REMOTE_TOOL_IMAGE_MAX_CHARS = 64_000;
+
+function slimRemoteMessages(messages: ReturnType<typeof store.loadMessages>) {
+  return messages.map((m) => {
+    if (m.message.role !== "toolResult") return m;
+    let changed = false;
+    const content = m.message.content.map((block) => {
+      if (block.type === "image" && block.data.length > REMOTE_TOOL_IMAGE_MAX_CHARS) {
+        changed = true;
+        return { ...block, data: "", omitted: true };
+      }
+      return block;
+    });
+    return changed ? { ...m, message: { ...m.message, content } } : m;
+  });
+}
+
+export function sessionDetail(id: string, opts?: { omitToolImages?: boolean }): SessionDetail {
   const info = store.getSession(id);
   if (!info) throw new Error(st("sessionNotFound"));
   const r = runners.get(id);
+  const rawMessages = store.loadMessages(id);
   return {
     session: info,
-    messages: store.loadMessages(id),
+    messages: opts?.omitToolImages ? slimRemoteMessages(rawMessages) : rawMessages,
     compactions: store.listCompactions(id),
     approvals: [...approvals.values()].filter((a) => a.request.sessionId === id).map((a) => a.request),
     questions: listQuestions(id).map((q) => q.request),
