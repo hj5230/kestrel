@@ -20,17 +20,19 @@ function syncStoppedTranscript(runner: SessionRunner, startSeq: number) {
   runner.emitSession();
 }
 
-async function run(runner: SessionRunner, fn: () => Promise<void>): Promise<void> {
+async function run(runner: SessionRunner, fn: () => Promise<void>): Promise<{ started: boolean; abortedUnacked: boolean }> {
   runner.stopRequested = false;
+  let started = false;
   const t0 = Date.now();
   const startSeq = store.loadMessages(runner.id).length;
   try {
     await shellEnvReady();
     if (runner.stopRequested) {
       syncStoppedTranscript(runner, startSeq);
-      return;
+      return { started: false, abortedUnacked: runner.queued.hasUnackedSending };
     }
     setup.prepare(runner);
+    started = true;
   } catch (e: any) {
     log.warn("run could not start", { sessionId: runner.id, error: e });
     store.updateSession(runner.id, { status: "error", lastError: e.message });
@@ -90,16 +92,37 @@ async function run(runner: SessionRunner, fn: () => Promise<void>): Promise<void
       void drainMemoryJobs();
     }
   }
+  return { started, abortedUnacked: runner.stopRequested && runner.queued.hasUnackedSending };
 }
 
 export function start(runner: SessionRunner, fn: () => Promise<void>): Promise<void> {
-  const p = run(runner, fn).finally(() => {
-    if (runner.runPromise === p) {
+  let outcome: { started: boolean; abortedUnacked: boolean } = { started: false, abortedUnacked: false };
+  const p = run(runner, fn)
+    .then((res) => { outcome = res; })
+    .finally(() => {
+      if (runner.runPromise !== p) return;
       runner.runPromise = null;
-      // No active turn remains to consume unacknowledged entries, including a failed startup.
+      const interruptId = runner.pendingInterruptId;
+      runner.pendingInterruptId = null;
+      if (interruptId) {
+        const msg = runner.queued.claim(interruptId, { allowRunnable: true });
+        if (msg) {
+          runner.queued.resumeRemaining();
+          start(runner, () => runner.agent.prompt(msg)).catch((e) => log.debug("interrupt run rejected", { sessionId: runner.id, error: e }));
+          return;
+        }
+      }
+      if (outcome.started && !outcome.abortedUnacked && runner.queued.length > 0) {
+        const next = runner.queued.claimNextBatch();
+        if (next?.length) {
+          runner.queued.resumeRemaining();
+          start(runner, () => runner.agent.prompt(next)).catch((e) => log.debug("queued run rejected", { sessionId: runner.id, error: e }));
+          return;
+        }
+      }
+      // Startup failed or a claimed entry was aborted before delivery: pause any remaining entries safely.
       runner.queued.pause();
-    }
-  });
+    });
   runner.runPromise = p;
   return p;
 }

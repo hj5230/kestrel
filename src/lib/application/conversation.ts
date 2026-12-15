@@ -1,5 +1,5 @@
 // Typed conversation operation contracts at the sidecar boundary.
-import type { ApprovalDecision, ContextBreakdown, ImageBlock, FileAttachment, MergeJob, QuestionAnswer, SearchHit, SessionDetail, SessionInfo } from "@shared/protocol"
+import type { ApprovalDecision, CancelledQueuedMessage, ContextBreakdown, ImageBlock, FileAttachment, MergeJob, QuestionAnswer, SearchHit, SessionDetail, SessionInfo } from "@shared/protocol"
 import { wire, empty } from "./wire"
 
 type Id = { id: string }
@@ -29,7 +29,9 @@ export const conversationCommands = {
   "chat.retry": wire<SessionId, true>("chat.retry"),
   "chat.compact": wire<SessionId & { instructions?: string }, true>("chat.compact"),
   "chat.sendQueued": wire<SessionId & Id, boolean>("chat.sendQueued"),
-  "chat.cancelQueued": wire<SessionId & Id, true>("chat.cancelQueued"),
+  "chat.promoteQueued": wire<SessionId & Id, boolean>("chat.promoteQueued"),
+  "chat.interruptQueued": wire<SessionId & Id, boolean>("chat.interruptQueued"),
+  "chat.cancelQueued": wire<SessionId & Id, CancelledQueuedMessage | null>("chat.cancelQueued"),
   "approvals.respond": wire<Id & { decision: ApprovalDecision; reason?: string; pattern?: string }, true>("approvals.respond"),
   "questions.respond": wire<Id & { answers: QuestionAnswer[] | null }, true>("questions.respond"),
 }

@@ -138,7 +138,7 @@ describe("ask_user, end to end", () => {
     expect(store.loadMessages(info.id)).toHaveLength(count);
   }, 60000);
 
-  test("stop retains pending deliveries until explicitly sent or canceled", async () => {
+  test("stop immediately dispatches pending interjects and follows up with queued attachments without duplicating files", async () => {
     const info = createSession({ cwd: project, providerId: "mock", modelId: "agent", permissionMode: "auto" });
     const runner = getRunner(info.id);
     let release!: (q: QuestionRequest) => void;
@@ -154,17 +154,11 @@ describe("ask_user, end to end", () => {
       await runner.send("second", [], [file], "followUp");
       const active = sessionDetail(info.id).queued;
       expect(active.map(q => q.mode)).toEqual(["steer", "followUp"]);
+      const cancelled = runner.cancelQueued(active[0].id);
+      expect(cancelled).toEqual({ text: "discard", images: [], files: [] });
       runner.abort();
       await first;
-      const paused = sessionDetail(info.id).queued;
-      expect(paused).toEqual(active.map(q => ({ ...q, paused: true })));
-      expect(runner.agent.hasQueuedMessages()).toBe(false);
-      runner.cancelQueued(paused[0].id);
-      expect(runner.agent.hasQueuedMessages()).toBe(false);
-      expect(store.loadMessages(info.id).filter(s => s.message.role === "user")).toHaveLength(1);
-      expect(runner.sendQueued(paused[1].id)).toBe(true);
-      await runner.runPromise;
-      expect(runner.sendQueued(paused[1].id)).toBe(false);
+      while (runner.runPromise) await runner.runPromise;
       expect(sessionDetail(info.id).queued).toEqual([]);
       const users = store.loadMessages(info.id).map(s => s.message).filter(m => m.role === "user");
       expect(users).toHaveLength(2);

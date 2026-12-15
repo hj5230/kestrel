@@ -2,7 +2,7 @@
 // in the sibling modules it calls into.
 import { Agent, type AgentMessage } from "@mariozechner/pi-agent-core";
 import { type ImageContent, type Message } from "@mariozechner/pi-ai";
-import type { AssistantMsg, ChatMessage, ContextBreakdown, FileAttachment, SessionDetail, SessionInfo, RunPhase } from "../../shared/protocol";
+import type { AssistantMsg, CancelledQueuedMessage, ChatMessage, ContextBreakdown, FileAttachment, SessionDetail, SessionInfo, RunPhase } from "../../shared/protocol";
 import * as store from "../db";
 import { emit } from "../hub";
 import { createVercelStreamFn } from "../llm/vercel-stream";
@@ -46,6 +46,7 @@ export class SessionRunner {
   runPromise: Promise<void> | null = null;
   overflowRetried = false;
   stopRequested = false;
+  pendingInterruptId: string | null = null;
 
   constructor(info: SessionInfo, parent: SessionRunner | null) {
     this.id = info.id;
@@ -77,7 +78,7 @@ export class SessionRunner {
         return undefined;
       },
       steeringMode: "all",
-      followUpMode: "all",
+      followUpMode: "one-at-a-time",
       toolExecution: "parallel",
       sessionId: info.id,
     });
@@ -159,13 +160,32 @@ export class SessionRunner {
     if (this.busy) throw new Error(st("sessionBusy"));
     const msg = this.queued.claim(id);
     if (!msg) return false;
+    this.queued.resumeRemaining();
     turn.start(this, () => this.agent.prompt(msg)).catch((e) => log.debug("run rejected", { sessionId: this.id, error: e }));
-    this.emitQueue();
     return true;
   }
 
-  cancelQueued(id: string) {
-    this.queued.cancel(id);
+  promoteQueued(id: string): boolean {
+    return this.queued.promote(id);
+  }
+
+  interruptQueued(id: string): boolean {
+    if (!this.queued.has(id)) return false;
+    if (!this.busy) {
+      const msg = this.queued.claim(id, { allowRunnable: true });
+      if (!msg) return false;
+      this.queued.resumeRemaining();
+      turn.start(this, () => this.agent.prompt(msg)).catch((e) => log.debug("run rejected", { sessionId: this.id, error: e }));
+      return true;
+    }
+    this.pendingInterruptId = id;
+    this.abort();
+    return true;
+  }
+
+  cancelQueued(id: string): CancelledQueuedMessage | null {
+    if (this.pendingInterruptId === id) this.pendingInterruptId = null;
+    return this.queued.cancel(id);
   }
 
   abort() {

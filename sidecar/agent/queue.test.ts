@@ -1,13 +1,11 @@
-// Exercise the real SDK's queue polls and message acknowledgments with an in-process scripted stream.
+// Exercise the real SDK's queue polls, promote-to-interject, interrupt, auto-send on stop/error, and cancel-to-restore payloads.
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createAssistantMessageEventStream, type AssistantMessage } from "@mariozechner/pi-ai";
 import type { StreamFn } from "@mariozechner/pi-agent-core";
-import type { QueuedMessage } from "../../shared/protocol";
 import * as store from "../db";
-import { subscribe } from "../hub";
 import { createSession } from "../sessions";
 import { sessionHandlers } from "../rpc/sessions";
 import { getRunner, sessionDetail } from "./runner";
@@ -54,58 +52,119 @@ function fixture(stopReason: "stop" | "error" = "stop") {
   }) satisfies StreamFn;
   const rows = () => sessionDetail(id).queued;
   const users = () => store.loadMessages(id).flatMap(({ message }) => message.role === "user" ? [message] : []);
-  return { id, runner, contexts, rows, users, entered, release };
+  const waitIdle = async () => { while (runner.runPromise) await runner.runPromise; };
+  return { id, runner, contexts, rows, users, entered, release, waitIdle };
 }
 
-test("Stop pauses unacknowledged inputs; sendQueued claims exactly one prepared row", async () => {
+test("manual Stop auto-sends all pending interjects immediately and keeps followUp queued next", async () => {
   const f = fixture();
   const args = { sessionId: f.id };
   const starting = f.runner.sendAndWait("first");
   await f.entered;
-  const snapshots: QueuedMessage[][] = [];
-  const off = subscribe((e) => { if (e.type === "queue" && e.sessionId === f.id) snapshots.push(e.queued); });
   const files = [{ path: "/tmp/report.txt", name: "report.txt", mimeType: "text/plain", size: 1 }];
   const images = [{ type: "image" as const, data: "aW1hZ2U=", mimeType: "image/png" }];
   try {
-    await rpc("send", { ...args, text: "steer me", files, images });
-    f.runner.compacting = true;
-    await rpc("send", { ...args, text: "wait", mode: "steer" });
-    f.runner.compacting = false;
-    const [steer, followUp] = f.rows();
-    expect([steer.mode, followUp.mode]).toEqual(["steer", "followUp"]);
-    expect(() => rpc("sendQueued", { ...args, id: steer.id })).toThrow();
+    await rpc("send", { ...args, text: "steer 1", files, images });
+    await rpc("send", { ...args, text: "steer 2" });
+    await rpc("send", { ...args, text: "follow up 1", mode: "followUp" });
+    expect(f.rows().map((r) => [r.text, r.mode])).toEqual([
+      ["steer 1", "steer"],
+      ["steer 2", "steer"],
+      ["follow up 1", "followUp"],
+    ]);
+
     rpc("abort", args);
-    expect(f.runner.agent.hasQueuedMessages()).toBe(false);
-    expect(f.rows()).toEqual([{ ...steer, paused: true }, { ...followUp, paused: true }]);
-    expect(snapshots.at(-1)).toEqual(f.rows());
-    expect(snapshots[0][0].paused).toBeUndefined();
-    expect(() => rpc("sendQueued", { ...args, id: steer.id })).toThrow();
     f.release();
     await starting;
+    await f.waitIdle();
 
-    await rpc("send", { ...args, text: "fresh turn" });
-    await f.runner.runPromise;
-    expect(f.users().map((m) => m.content)).toEqual([[{ type: "text", text: "first" }], "fresh turn"]);
-    expect(f.rows().map((row) => row.id)).toEqual([steer.id, followUp.id]);
-
-    expect(rpc("sendQueued", { ...args, id: steer.id })).toBe(true);
-    expect(() => rpc("sendQueued", { ...args, id: steer.id })).toThrow();
-    await f.runner.runPromise;
-    expect(rpc("sendQueued", { ...args, id: steer.id })).toBe(false);
-    expect(f.rows()).toEqual([{ ...followUp, paused: true }]);
-    const sent = f.users().at(-1)!;
-    expect(sent.files).toEqual(files);
-    expect(sent.content).toEqual([{ type: "text", text: expect.stringContaining("steer me") }, ...images]);
-    expect(f.contexts.at(-1)?.at(-1)).toEqual(sent.content);
-    expect(f.users()).toHaveLength(3);
-
-    rpc("cancelQueued", { ...args, id: followUp.id });
+    // Turn 2 received BOTH interjects together, and followUp followed right after.
+    expect(f.contexts[1]).toEqual([
+      [{ type: "text", text: "first" }],
+      [{ type: "text", text: expect.stringContaining("steer 1") }, ...images],
+      "steer 2",
+    ]);
+    expect(f.users().map((m) => (typeof m.content === "string" ? m.content : (m.content[0] as any).text))).toEqual([
+      "first",
+      expect.stringContaining("steer 1"),
+      "steer 2",
+      "follow up 1",
+    ]);
     expect(f.rows()).toEqual([]);
-    expect(f.runner.agent.hasQueuedMessages()).toBe(false);
   } finally {
-    off();
+    f.release();
+    await f.waitIdle();
+  }
+});
+
+test("promoteQueued switches followUp to steer; interruptQueued aborts immediately and sends that message", async () => {
+  const f = fixture();
+  const args = { sessionId: f.id };
+  const starting = f.runner.sendAndWait("first");
+  await f.entered;
+  try {
+    await rpc("send", { ...args, text: "queued item", mode: "followUp" });
+    await rpc("send", { ...args, text: "later item", mode: "followUp" });
+    const [firstQ, secondQ] = f.rows();
+    expect(firstQ.mode).toBe("followUp");
+
+    expect(rpc("promoteQueued", { ...args, id: firstQ.id })).toBe(true);
+    expect(f.rows()[0].mode).toBe("steer");
+
+    expect(rpc("interruptQueued", { ...args, id: firstQ.id })).toBe(true);
     f.release();
     await starting;
+    await f.waitIdle();
+
+    expect(f.contexts[1]).toEqual([[{ type: "text", text: "first" }], "queued item"]);
+    expect(f.users().map((m) => (typeof m.content === "string" ? m.content : (m.content[0] as any).text))).toEqual([
+      "first",
+      "queued item",
+      "later item",
+    ]);
+    expect(f.rows()).toEqual([]);
+    expect(secondQ.id).toBeTruthy();
+  } finally {
+    f.release();
+    await f.waitIdle();
+  }
+});
+
+test("passive model error auto-sends the next queued followUp message instead of pausing it", async () => {
+  const f = fixture("error");
+  const starting = f.runner.sendAndWait("first");
+  await f.entered;
+  await f.runner.send("next queued", [], [], "followUp");
+  await f.runner.send("second queued", [], [], "followUp");
+  f.release();
+  await starting;
+  await f.waitIdle();
+
+  // First auto-dispatched turn got only the next queued message, then second followed in the next turn.
+  expect(f.contexts[1]).toEqual([[{ type: "text", text: "first" }], "next queued"]);
+  expect(f.contexts[2]).toEqual([[{ type: "text", text: "first" }], "next queued", "second queued"]);
+  expect(f.rows()).toEqual([]);
+});
+
+test("cancelQueued removes an entry and returns its text, images, and files for composer restoration", async () => {
+  const f = fixture();
+  const args = { sessionId: f.id };
+  const starting = f.runner.sendAndWait("first");
+  await f.entered;
+  const files = [{ path: "/tmp/doc.md", name: "doc.md", mimeType: "text/markdown", size: 42 }];
+  const images = [{ type: "image" as const, data: "aW1hZ2U=", mimeType: "image/png" }];
+  try {
+    await rpc("send", { ...args, text: "bring me back", files, images, mode: "followUp" });
+    const [row] = f.rows();
+    expect(row.imageCount).toBe(1);
+    const cancelled = rpc("cancelQueued", { ...args, id: row.id });
+    expect(cancelled).toEqual({ text: "bring me back", images, files });
+    expect(f.rows()).toEqual([]);
+    expect(rpc("cancelQueued", { ...args, id: row.id })).toBeNull();
+  } finally {
+    f.release();
+    await starting;
+    await f.waitIdle();
   }
 });
 
@@ -130,58 +189,10 @@ test("cancelling inside an SDK-drained batch does not enqueue a second copy", as
   });
   f.release();
   await starting;
+  await f.waitIdle();
   off();
   expect(atTwo).toEqual([two.id]);
   expect(one.id).not.toBe(two.id);
   expect(f.users().slice(1).map((m) => m.content)).toEqual(["one", "two"]);
   expect(f.rows()).toEqual([]);
-});
-
-test("Stop preserves unacknowledged messages from an already-drained SDK batch", async () => {
-  const f = fixture();
-  const args = { sessionId: f.id };
-  const starting = f.runner.sendAndWait("first");
-  await f.entered;
-  await f.runner.send("keep");
-  await f.runner.send("discard");
-  const [keep, discard] = f.rows();
-  const off = f.runner.agent.subscribe((event) => {
-    if (event.type !== "message_start" || event.message.role !== "user" || event.message.content !== "keep") return;
-    rpc("abort", args);
-    rpc("cancelQueued", { ...args, id: discard.id });
-  });
-  f.release();
-  await starting;
-  off();
-  expect(f.rows()).toEqual([{ ...keep, paused: true }]);
-  expect(f.users()).toHaveLength(1);
-  expect(f.contexts.flat()).not.toContain("keep");
-  expect(f.contexts.flat()).not.toContain("discard");
-  expect(rpc("sendQueued", { ...args, id: keep.id })).toBe(true);
-  await f.runner.runPromise;
-  expect(f.users().slice(1).map((m) => m.content)).toEqual(["keep"]);
-  expect(f.rows()).toEqual([]);
-});
-
-test("a model error pauses pending rows, and Stop before explicit delivery makes the claim available again", async () => {
-  const f = fixture("error");
-  const args = { sessionId: f.id };
-  const starting = f.runner.sendAndWait("first");
-  await f.entered;
-  await f.runner.send("next", [], [], "followUp");
-  const row = f.rows()[0];
-  f.release();
-  await starting;
-  expect(f.rows()).toEqual([{ ...row, paused: true }]);
-  expect(f.runner.agent.hasQueuedMessages()).toBe(false);
-
-  expect(rpc("sendQueued", { ...args, id: row.id })).toBe(true);
-  rpc("abort", args);
-  await f.runner.runPromise;
-  expect(f.rows()).toEqual([{ ...row, paused: true }]);
-  expect(f.users()).toHaveLength(1);
-  expect(rpc("sendQueued", { ...args, id: row.id })).toBe(true);
-  await f.runner.runPromise;
-  expect(f.rows()).toEqual([]);
-  expect(f.users().map((m) => m.content).at(-1)).toBe("next");
 });

@@ -1,5 +1,5 @@
 // Sessions: their record, live state while running, and what the transcript view loads.
-import type { FileAttachment, AssistantMsg, StoredMessage } from "./messages";
+import type { FileAttachment, AssistantMsg, ImageBlock, StoredMessage } from "./messages";
 import type { ThinkingLevel, PermissionMode } from "./models";
 import type { ApprovalRequest, QuestionRequest } from "./requests";
 
@@ -90,8 +90,16 @@ export interface QueuedMessage {
   text: string;
   mode: "steer" | "followUp";
   files?: FileAttachment[];
+  imageCount?: number;
   /** Not scheduled for delivery. Send explicitly or cancel it. */
   paused?: boolean;
+}
+
+/** Returned when removing a queued/interject item so the composer can restore it with attachments. */
+export interface CancelledQueuedMessage {
+  text: string;
+  images: ImageBlock[];
+  files: FileAttachment[];
 }
 
 /** Durable background summarization and delivery into another session. */

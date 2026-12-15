@@ -1,8 +1,9 @@
 // Everything under the transcript: approvals waiting for the user, queued messages, the edit banner and the composer.
 import type { RefObject } from "preact"
+import { useRef } from "preact/hooks"
 import { Events, invoke } from "@/lib/application"
 import { ArrowDownIcon, PencilIcon } from "lucide-react"
-import type { PermissionMode, ThinkingLevel } from "@shared/protocol"
+import type { CancelledQueuedMessage, PermissionMode, ThinkingLevel } from "@shared/protocol"
 import { Button } from "@/components/ui/button"
 import { type StagedFile } from "@/lib/api"
 import { shortPath } from "@/lib/format"
@@ -41,6 +42,7 @@ export function ChatDock({
 }) {
   const s = d.session
   const running = s.status === "running" || s.status === "waiting"
+  const restoreRef = useRef<((msg: CancelledQueuedMessage) => void) | null>(null)
   const composer = (initial: Editing | null) => (
     <Composer
       cwd={s.cwd}
@@ -51,6 +53,7 @@ export function ChatDock({
       autoFocus
       initial={initial}
       quoteRef={initial ? quoteRef : editing ? undefined : quoteRef}
+      restoreRef={initial ? undefined : restoreRef}
       key={initial?.nonce ?? "draft"}
       onSubmit={onSend}
       onAbort={() => invoke(Events["chat.abort"], { sessionId: s.id })}
@@ -81,7 +84,17 @@ export function ChatDock({
         {d.approvals.map((a) => (
           <ApprovalCard key={a.id} req={a} />
         ))}
-        {d.queued.length > 0 && <QueueList sessionId={s.id} queued={d.queued} running={running} />}
+        {d.queued.length > 0 && (
+          <QueueList
+            sessionId={s.id}
+            queued={d.queued}
+            running={running}
+            onRestore={(msg) => {
+              if (editing) onCancelEdit()
+              restoreRef.current?.(msg)
+            }}
+          />
+        )}
         {editing && (
           <div className="flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-1.5 text-xs text-primary">
             <PencilIcon className="size-3.5" />
