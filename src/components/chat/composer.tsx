@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "preact/hooks"
 import type { ComponentChildren, RefObject } from "preact"
 import { toast } from "sonner"
+import type { CancelledQueuedMessage } from "@shared/protocol"
 import type { StagedFile } from "@/lib/api"
 import { settings } from "@/lib/application/state"
 import { isMobileApp, isTouch } from "@/lib/platform"
@@ -15,10 +16,10 @@ import { Editor, replaceText } from "./composer/editor"
 import { ExpandButton, composerGutter, useMultiline } from "./composer/expand-button"
 import { handleComposerKey } from "./composer/keys"
 import { MdToolbar } from "./composer/md-toolbar"
-import { insertQuote } from "./composer/quote-command"
 import { SendButtons } from "./composer/send-buttons"
 import { useAttachments, type Attachment } from "./composer/use-attachments"
 import type { EditInput } from "./composer/edit-input"
+import { useComposerRefs } from "./composer/use-composer-refs"
 import type { EditorView } from "@codemirror/view"
 import { useDraft } from "./composer/use-draft"
 
@@ -48,6 +49,8 @@ export interface ComposerProps {
   vision?: boolean
   /** Imperative quote handler so Quote taps insert and focus synchronously inside iOS user gestures. */
   quoteRef?: RefObject<((text: string) => void) | null>
+  /** Restores a cancelled queued/interject message (text + attachments) as an isolated undoable CM6 edit. */
+  restoreRef?: RefObject<((msg: CancelledQueuedMessage) => void) | null>
 }
 
 export function Composer(props: ComposerProps) {
@@ -69,13 +72,13 @@ export function Composer(props: ComposerProps) {
     requestAnimationFrame(() => editor.current?.focus())
   }
 
-  useEffect(() => {
-    const ref = props.quoteRef
-    if (!ref) return
-    const handler = (raw: string) => { if (editor.current) { insertQuote(editor.current, raw); editor.current.focus() } }
-    ref.current = handler
-    return () => { if (ref.current === handler) ref.current = null }
-  }, [props.quoteRef])
+  useComposerRefs({
+    editor,
+    quoteRef: props.quoteRef,
+    restoreRef: props.restoreRef,
+    appendAttachments: att.append,
+    onRestoredText: (value) => { setText(value); persist(value); setCaret(value.length) },
+  })
 
   const syncEditor = (value: string, pos?: number, undoable = false) => {
     if (editor.current) replaceText(editor.current, value, pos, undoable)
@@ -190,6 +193,8 @@ export function Composer(props: ComposerProps) {
         )}
         <div
           ref={stageRef}
+          data-composer-stage
+          data-stacked={gutter.showExpand ? "true" : "false"}
           className={cn("relative", expanded && "flex min-h-0 flex-1 flex-col")}
           style={{ "--composer-pad-r": `${gutter.padRight}px` } as any}
         >
@@ -197,18 +202,13 @@ export function Composer(props: ComposerProps) {
             editor={editor}
             initialText={text}
             placeholder={props.placeholder}
-            onText={(value, pos) => {
-              setText(value)
-              setHistoryIndex(-1)
-              setCaret(pos)
-              menu.reset()
-            }}
+            onText={(value, pos) => { setText(value); setHistoryIndex(-1); setCaret(pos); menu.reset() }}
             onCaret={setCaret}
             onKeyDown={onKeyDown}
             onPasteImages={att.addImages}
           />
+          <ExpandButton visible={gutter.showExpand} expanded={expanded} onToggle={() => setExpand(!expanded)} />
           <div className="composer-actions" data-stacked={gutter.showExpand ? "true" : "false"}>
-            <ExpandButton visible={gutter.showExpand} expanded={expanded} onToggle={() => setExpand(!expanded)} />
             <SendButtons
               running={running}
               canSend={canSend}

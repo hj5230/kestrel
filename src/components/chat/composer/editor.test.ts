@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test"
+import { EditorState, Transaction } from "@codemirror/state"
+import { history, isolateHistory, undo } from "@codemirror/commands"
 import { COMPOSITION_SETTLE_MS, composerGutter, createCompositionSync } from "./composition-sync"
 
 function harness(initial = "") {
@@ -164,5 +166,22 @@ describe("composer right gutter", () => {
       expect(a.padRight).toBe(b.padRight)
       expect(b.padRight).toBe(c.padRight)
     }
+  })
+
+  test("restoring a cancelled queued message uses an isolated undoable transaction so Ctrl+Z restores the prior draft", () => {
+    let state = EditorState.create({ doc: "", extensions: [history()] })
+    // User types an existing draft right before clicking X on a queued item.
+    state = state.update({ changes: { from: 0, to: 0, insert: "existing draft" } }).state
+    // Restoring cancelled queued text uses addToHistory + isolateHistory("full").
+    state = state.update({
+      changes: { from: 0, to: state.doc.length, insert: "restored queued text" },
+      annotations: [Transaction.addToHistory.of(true), isolateHistory.of("full")],
+    }).state
+    expect(state.doc.toString()).toBe("restored queued text")
+
+    // Single undo reverts cleanly back to the prior draft, not empty string.
+    let next = state
+    undo({ state: next, dispatch: (tr) => { next = tr.state } })
+    expect(next.doc.toString()).toBe("existing draft")
   })
 })

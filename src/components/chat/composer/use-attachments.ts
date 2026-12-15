@@ -72,5 +72,9 @@ export function useAttachments(vision: boolean) {
       setImages(taken.images)
       setFiles(taken.files)
     },
+    append: (incoming: { images: Attachment[]; files: StagedFile[] }) => {
+      if (incoming.images.length) setImages((cur) => [...cur, ...incoming.images].slice(0, MAX))
+      if (incoming.files.length) setFiles((cur) => [...cur, ...incoming.files].slice(0, MAX))
+    },
   }
 }

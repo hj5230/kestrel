@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef } from "preact/hooks"
 import type { RefObject } from "preact"
 import { Annotation, Compartment, EditorSelection, EditorState, Prec, Transaction } from "@codemirror/state"
 import { drawSelection, EditorView, keymap, placeholder as hint } from "@codemirror/view"
-import { defaultKeymap, history, historyKeymap } from "@codemirror/commands"
+import { defaultKeymap, history, historyKeymap, isolateHistory } from "@codemirror/commands"
 import { deleteMarkupBackward } from "@codemirror/lang-markdown"
 import { indentUnit } from "@codemirror/language"
 import { t } from "@/lib/i18n"
@@ -19,7 +19,7 @@ import { isImageFile } from "./use-attachments"
 const external = Annotation.define<boolean>()
 
 /** Smallest replacement keeps unchanged text/selection mapped; never dispatch a full document on each render. */
-export function replaceText(view: EditorView, text: string, caret?: number, undoable = false) {
+export function replaceText(view: EditorView, text: string, caret?: number, undoable = false, isolate = false) {
   const old = view.state.doc.toString()
   if (old === text && caret === undefined) return
   let from = 0, a = old.length, b = text.length
@@ -28,7 +28,7 @@ export function replaceText(view: EditorView, text: string, caret?: number, undo
   view.dispatch({
     changes: { from, to: a, insert: text.slice(from, b) },
     selection: caret === undefined ? undefined : EditorSelection.cursor(Math.min(caret, text.length)),
-    annotations: [external.of(true), Transaction.addToHistory.of(undoable)],
+    annotations: [external.of(true), Transaction.addToHistory.of(undoable), ...(isolate ? [isolateHistory.of("full")] : [])],
   })
 }
 

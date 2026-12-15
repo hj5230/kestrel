@@ -1,5 +1,5 @@
-// Expand/collapse toggle fixed above Send: appears once rendered content reaches 2+ lines,
-// and stays in the exact same position in full-height / fullscreen mode.
+// Expand/collapse toggle pinned to the top-right corner on Send's right axis: appears once rendered
+// content reaches 2+ lines, sits 4px above Send on 2 lines, and stays snapped to the top edge as height grows.
 import { useLayoutEffect, useRef, useState } from "preact/hooks"
 import { Maximize2Icon, Minimize2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"

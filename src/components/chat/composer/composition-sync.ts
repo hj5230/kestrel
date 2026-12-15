@@ -86,7 +86,7 @@ export function createCompositionSync(
   }
 }
 
-/** Constant 1-button-column right gutter: never shifts on line wrap or expand/collapse. */
+/** Tight right gutter matching actual Send button footprint + 4px clearance (paired with 2px .cm-line right padding). */
 export function composerGutter(opts: {
   expanded: boolean
   touch: boolean
@@ -97,6 +97,6 @@ export function composerGutter(opts: {
   const sendCount = Number(!!opts.running) + Number(!!(opts.running && opts.canSend)) + Number(!opts.running || opts.canSend)
   return {
     showExpand: opts.expanded || opts.multiline,
-    padRight: opts.touch ? (sendCount === 1 ? 42 : sendCount * 46) : sendCount * 34 + 10,
+    padRight: opts.touch ? sendCount * 46 - 2 : sendCount * 34 + 6,
   }
 }

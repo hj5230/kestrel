@@ -6,8 +6,8 @@
 /* Full-width scroller keeps the scrollbar on the card's outer right edge (to the right of Send).
    Use margin-right (never padding-right) on .cm-content so CM6's native contentDOMWidth and
    line-end cursor movement stay exact while prose and fenced code blocks clear Send/Expand. */
-.composer-editor .cm-content { padding: 13px 0; margin-right: var(--composer-pad-r, 44px); min-height: 48px; caret-color: var(--foreground); overflow-wrap: anywhere; }
-.composer-editor .cm-line { padding: 0 8px 0 16px; }
+.composer-editor .cm-content { padding: 13px 0; margin-right: var(--composer-pad-r, 40px); min-height: 48px; caret-color: var(--foreground); overflow-wrap: anywhere; }
+.composer-editor .cm-line { padding: 0 2px 0 16px; }
 .composer-editor .cm-cursor, .composer-editor .cm-dropCursor { border-left-color: var(--foreground); }
 .composer-editor .cm-selectionBackground, .composer-editor .cm-editor.cm-focused .cm-selectionBackground { background: color-mix(in oklch, var(--primary) 25%, transparent); }
 .composer-editor .cm-placeholder { color: var(--muted-foreground); opacity: 0.7; }
@@ -32,11 +32,16 @@
 .composer-editor .cm-md-rule { color: var(--muted-foreground); }
 .composer-editor .cm-md-table { font-family: var(--font-mono); background: var(--muted); }
 
-/* Floating Send + Expand/Collapse anchor: dead-centered on 1 line, symmetric pair on 2+ lines and expanded. */
+/* Keep enough height for a crisp 4px disc gap between top-pinned Expand and bottom-pinned Send on 2 lines. */
+[data-composer-stage][data-stacked="true"] {
+    min-height: 76px;
+}
+
+/* Floating Send anchor: symmetric 10px inset on 1 line, 8px bottom inset on 2+ lines and expanded. */
 .composer-actions {
     position: absolute;
-    right: 12px;
-    bottom: 11px;
+    right: 10px;
+    bottom: 10px;
     z-index: 10;
     display: flex;
     align-items: center;
@@ -46,11 +51,12 @@
     bottom: 8px;
 }
 
-/* Expand/collapse toggle anchored directly to Send's container so both discs share the exact right axis. */
+/* Expand/collapse toggle snaps to the top-right corner on the exact same right axis as Send. */
 .composer-expand {
     position: absolute;
-    right: 0;
-    bottom: calc(100% + 4px);
+    top: 8px;
+    right: 10px;
+    z-index: 10;
     display: flex;
     transform: scale(1);
     transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease-out;
@@ -144,8 +150,8 @@
 @media (pointer: coarse) {
     .composer-editor .cm-editor { font-size: 16px; }
     .composer-editor .cm-content { padding-block: 16px; min-height: 58px; }
+    [data-composer-stage][data-stacked="true"] { min-height: 86px; }
     .composer-actions { right: 6px; bottom: 9px; }
     .composer-actions[data-stacked="true"] { bottom: 5px; }
-    /* 40px touch hit boxes each have 4px vertical inset around the 32px disc -> -4px yields a crisp 4px disc gap. */
-    .composer-expand { bottom: calc(100% - 4px); }
+    .composer-expand { top: 5px; right: 6px; }
 }
