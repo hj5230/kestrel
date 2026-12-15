@@ -107,6 +107,12 @@ Use render_visual ONLY when a chart, diagram, or interactive widget makes the an
 const SUBAGENTS = `# Subagents
 Use the task tool to delegate broad, self-contained investigations to a subagent and keep your own context focused.`;
 
+/** Opt-in Beta guidance when browser automation is enabled in settings. */
+const BROWSER = `# Browser automation
+Browser tools drive a local Chromium browser over CDP. Prefer web_search and web_fetch for static pages or quick facts; use browser_* when a page requires JavaScript rendering, interactive clicks/forms, multi-step navigation, or visual verification.
+Workflow: browser_open(url) returns a compact accessibility snapshot with @e1/@e2 refs -> browser_act(action, ref, ...) -> browser_snapshot() when the page updates. Use browser_screenshot() only when visual layout matters.
+Never try to bypass CAPTCHAs, anti-bot gates, login walls, or payment pages—pause and ask the user via ask_user instead.`;
+
 /** Only the main agent can reach the user; subagents report back instead. */
 const ASK = `# Asking the user
 Use the ask_user tool whenever you need an answer or a decision from the user. It shows clickable options in a card above their input and waits, which is much easier to answer than a question buried in prose.
@@ -128,9 +134,10 @@ export function buildSystemPrompt(opts: { cwd: string; permissionMode: Permissio
   const now = new Date();
   const date = now.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", weekday: "long" });
   const parts: string[] = [BASE];
-  if (!opts.subagent && settings.webMediaBeta) parts.push(WEB_MEDIA);
+  if (!opts.subagent && settings.richWebMedia) parts.push(WEB_MEDIA);
   if (!opts.subagent && settings.visualBeta) parts.push(VISUAL);
   if (!opts.subagent && settings.subagentsBeta) parts.push(SUBAGENTS);
+  if (!opts.subagent && settings.browserBeta) parts.push(BROWSER);
   if (!opts.subagent) parts.push(ASK);
 
   parts.push(

@@ -13,17 +13,22 @@ import { expandHome, SHELL, which } from "../env";
 import type { Handler } from "./types";
 import { appInfo } from "../app-info";
 import { logger, setVerbosity } from "../log";
+import { syncMcpServers } from "../mcp";
+import { shutdownBrowser } from "../browser/manager";
 
 const log = logger("settings");
 
 /** Settings that name a program the Mac runs. Only the Mac itself may change them: a paired phone that could would
  *  be able to run anything without the approval gate. The settings file sits in the data folder, which the
  *  permission gate always sends to a person, so the agent cannot change it either. */
-const EXECUTABLE_SETTINGS = new Set<keyof AppSettings>(["ffmpegPath"]);
+const EXECUTABLE_SETTINGS = new Set<keyof AppSettings>(["ffmpegPath", "browserPath"]);
 
 /** What a change means for the running app, whether it came from the window or from an edit of the settings file. */
 function applySettings(prev: AppSettings, next: AppSettings, keys: string[]) {
   if (keys.includes("logLevel")) setVerbosity(next.logLevel);
+  if (keys.some((k) => k === "browserBeta" || k === "browserMode" || k === "browserHeadless" || k === "browserPath")) {
+    shutdownBrowser();
+  }
   if (memoryConfigKey(prev) !== memoryConfigKey(next)) cancelMemoryWork();
   if (keys.some((k) => k.startsWith("memory")) && next.memoryEnabled && memoryConfigured(next)) {
     void prepareMemory(next).then(() => drainMemoryJobs()).catch((e) => log.warn("memory could not be prepared", e));
@@ -39,11 +44,14 @@ const changedKeys = (a: AppSettings, b: AppSettings) =>
 
 /** Edits to the settings file reach every window, and take effect, as if they had been made in the app. */
 export function watchSettingsFile() {
-  return store.onSettingsChanged((prev, next) => {
+  return store.onConfigChanged(({ prev, next, providersChanged, mcpChanged }) => {
     const keys = changedKeys(prev, next);
-    if (!keys.length) return;
-    applySettings(prev, next, keys);
-    emit({ type: "settings_changed" });
+    if (keys.length) {
+      applySettings(prev, next, keys);
+      emit({ type: "settings_changed" });
+    }
+    if (providersChanged) emit({ type: "models_updated" });
+    if (mcpChanged) void syncMcpServers().catch((e) => log.warn("MCP reload failed", { error: e }));
   });
 }
 

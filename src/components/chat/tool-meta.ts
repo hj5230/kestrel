@@ -1,6 +1,6 @@
 // How a tool call is named and summarized in one line: its icon, label and the argument worth showing.
 import type { ComponentType } from "preact"
-import { BotIcon, BrainIcon, ChartColumnIcon, CircleHelpIcon, FileTextIcon, FilePenLineIcon, FilePlusIcon, FolderOpenIcon, FolderSearchIcon, GlobeIcon, HistoryIcon, ListChecksIcon, MessagesSquareIcon, PlugIcon, ScrollTextIcon, SearchIcon, SparklesIcon, SquareIcon, TerminalIcon, WrenchIcon } from "lucide-react"
+import { BotIcon, BrainIcon, CameraIcon, ChartColumnIcon, CircleHelpIcon, CodeIcon, FileTextIcon, FilePenLineIcon, FilePlusIcon, FolderOpenIcon, FolderSearchIcon, GlobeIcon, HistoryIcon, LayersIcon, ListChecksIcon, MessagesSquareIcon, MousePointerClickIcon, PlugIcon, ScanTextIcon, ScrollTextIcon, SearchIcon, SparklesIcon, SquareIcon, TerminalIcon, WrenchIcon } from "lucide-react"
 import type { Todo, ToolCallBlock, ToolResultMsg } from "@shared/protocol"
 import { shortPath } from "@/lib/format"
 import { appInfo } from "@/lib/application/state"
@@ -20,6 +20,12 @@ export const ICONS: Record<string, ComponentType<{ className?: string }>> = {
   kill_shell: SquareIcon,
   web_fetch: GlobeIcon,
   web_search: GlobeIcon,
+  browser_open: GlobeIcon,
+  browser_snapshot: ScanTextIcon,
+  browser_act: MousePointerClickIcon,
+  browser_screenshot: CameraIcon,
+  browser_tabs: LayersIcon,
+  browser_eval: CodeIcon,
   todo_write: ListChecksIcon,
   task: BotIcon,
   ask_user: CircleHelpIcon,
@@ -68,7 +74,17 @@ export function summary(call: ToolCallBlock): string {
     case "kill_shell":
       return a.shell_id ?? ""
     case "web_fetch":
+    case "browser_open":
       return a.url ?? ""
+    case "browser_act":
+      return [a.action, a.ref, a.key, a.text ? JSON.stringify(String(a.text).slice(0, 40)) : ""].filter(Boolean).join(" ")
+    case "browser_tabs":
+      return [a.action, a.tab_id].filter(Boolean).join(" ")
+    case "browser_eval":
+      return String(a.expression ?? "").replace(/\s+/g, " ").slice(0, 100)
+    case "browser_snapshot":
+    case "browser_screenshot":
+      return a.tab_id ? String(a.tab_id) : ""
     case "web_search":
     case "search_sessions":
       return a.query ?? ""

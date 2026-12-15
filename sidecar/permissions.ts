@@ -65,7 +65,7 @@ export function evaluatePermission(tool: KestrelTool, args: any, mode: Permissio
     const detail = tool.name === "write" ? String(args?.content ?? "").slice(0, 6000) : "";
     info = base("edit", detail, null, String(args?.path ?? ""));
   } else {
-    info = base("tool", JSON.stringify(args ?? {}, null, 2).slice(0, 4000), tool.category === "mcp" ? tool.name : null);
+    info = base("tool", JSON.stringify(args ?? {}, null, 2).slice(0, 4000), tool.category === "mcp" || tool.name.startsWith("browser_") ? tool.name : null);
   }
   const res = (action: PermissionResult["action"], extra: { reason?: string; note?: ApprovalNote } = {}): PermissionResult => ({ action, ...extra, ...info });
   // Unclear calls: the reviewer when there is one, otherwise a person.
@@ -85,7 +85,7 @@ export function evaluatePermission(tool: KestrelTool, args: any, mode: Permissio
     return res("allow");
   }
   if (tool.category === "network") {
-    if (mode === "auto" && ctx.reviewer && tool.name === "web_fetch" && !plainUrl(args?.url)) return res("review");
+    if (mode === "auto" && ctx.reviewer && (tool.name === "web_fetch" || tool.name === "browser_open") && !plainUrl(args?.url)) return res("review");
     return res("allow");
   }
 
@@ -108,7 +108,7 @@ export function evaluatePermission(tool: KestrelTool, args: any, mode: Permissio
       if (v.level === 2) return res("ask", { note: v.note });
       return unclear();
     }
-    if (tool.category === "mcp") return toolWhitelisted(tool.name, settings.toolWhitelist) ? res("allow") : unclear();
+    if (tool.category === "mcp" || tool.name.startsWith("browser_")) return toolWhitelisted(tool.name, settings.toolWhitelist) ? res("allow") : unclear();
   }
   return res("ask");
 }

@@ -10,6 +10,7 @@ import { memoryTools } from "../tools/memory";
 import { memoryConfigured } from "../memory-config";
 import { createReadSessionTool, createSearchSessionsTool, createSkillTool, createTaskTool, createTodoTool } from "../tools/meta";
 import { createRenderVisualTool } from "../tools/visual";
+import { browserTools } from "../tools/browser";
 import type { KestrelTool, ToolContext } from "../tools/types";
 import { createWebFetchTool, createWebSearchTool } from "../tools/web";
 
@@ -28,6 +29,7 @@ export function toolsFor(role: keyof typeof profiles, ctx: ToolContext): Kestrel
   const tools = profile.builtin.map(make => make(ctx));
   if (role === "chat" && settings.subagentsBeta) tools.push(createTaskTool(ctx));
   if (role === "chat" && settings.visualBeta) tools.push(createRenderVisualTool());
+  if (role === "chat" && settings.browserBeta) tools.push(...browserTools(ctx));
   if (settings.tavilyApiKey.trim()) tools.push(createWebSearchTool(ctx));
   if (discoverSkills(ctx.cwd()).length) tools.push(createSkillTool(ctx));
   if (settings.memoryEnabled && memoryConfigured(settings)) tools.push(...memoryTools(ctx, { readOnly: profile.readOnlyMemory }));

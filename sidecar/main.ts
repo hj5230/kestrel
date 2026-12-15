@@ -11,6 +11,7 @@ import { resolveShellEnv } from "./env";
 import { openHistoryDb, setHistorySources, syncHistory } from "./history";
 import { startMcp, stopAllMcp } from "./mcp";
 import { killAllShells } from "./tools/bash";
+import { setBrowserDataDir, shutdownBrowser } from "./browser/manager";
 import { initRemote, shutdownRemote } from "./remote";
 import { startServer } from "./server";
 import { watchSettingsFile } from "./rpc/app";
@@ -39,6 +40,7 @@ const log = logger("main");
 for (const k of ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"]) delete process.env[k];
 
 loadCatalogCache(dataDir);
+setBrowserDataDir(dataDir);
 openDb(dataDir, dev);
 configureLog(getSettings().logLevel);
 watchSettingsFile();
@@ -83,6 +85,7 @@ async function shutdown(signal?: string) {
   cancelMemoryWork();
   stopMemoryJobs();
   shutdownRemote();
+  shutdownBrowser();
   killAllShells();
   await Promise.race([stopAllMcp(), new Promise((r) => setTimeout(r, 1500))]);
   await flushLogs();

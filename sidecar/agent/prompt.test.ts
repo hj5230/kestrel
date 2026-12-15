@@ -63,14 +63,14 @@ describe("memory", () => {
   });
 });
 
-describe("rich web media beta", () => {
-  test("off by default; only injects inline media instructions when webMediaBeta is enabled", () => {
-    store.saveSettings({ webMediaBeta: false });
-    expect(prompt()).not.toContain("# Rich web media");
-    store.saveSettings({ webMediaBeta: true });
+describe("rich web media", () => {
+  test("on by default for main agent; omitted for subagents or when disabled", () => {
+    expect(store.getSettings().richWebMedia).toBe(true);
     expect(prompt()).toContain("# Rich web media");
     expect(prompt({ subagent: true })).not.toContain("# Rich web media");
-    store.saveSettings({ webMediaBeta: false });
+    store.saveSettings({ richWebMedia: false });
+    expect(prompt()).not.toContain("# Rich web media");
+    store.saveSettings({ richWebMedia: true });
   });
 });
 
@@ -96,5 +96,17 @@ describe("subagents", () => {
     expect(prompt()).toContain("task tool");
     expect(prompt({ subagent: true })).not.toContain("# Subagents");
     store.saveSettings({ subagentsBeta: false });
+  });
+});
+
+describe("browser automation", () => {
+  test("off by default; only injects browser automation guidance for main agent when browserBeta is enabled", () => {
+    expect(store.getSettings().browserBeta).toBe(false);
+    expect(prompt()).not.toContain("# Browser automation");
+    store.saveSettings({ browserBeta: true });
+    expect(prompt()).toContain("# Browser automation");
+    expect(prompt()).toContain("browser_open");
+    expect(prompt({ subagent: true })).not.toContain("# Browser automation");
+    store.saveSettings({ browserBeta: false });
   });
 });
