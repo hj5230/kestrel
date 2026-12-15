@@ -78,7 +78,7 @@ export function ToolCallView({
           <ChevronRightIcon className={cn(stepChevron, open && "rotate-90")} />
           <span className="ml-auto flex size-4 shrink-0 items-center justify-center">
             {state === "running" ? (
-              <Spinner className="size-3.5 text-muted-foreground" />
+              <Spinner className="size-3.5 -translate-y-px text-muted-foreground" />
             ) : state === "pending" ? (
               <CircleDashedIcon className="size-3.5 text-warning" />
             ) : state === "error" ? (
@@ -86,7 +86,7 @@ export function ToolCallView({
             ) : state === "denied" || state === "interrupted" ? (
               <BanIcon className="size-3.5 text-muted-foreground" />
             ) : (
-              <CheckIcon className="size-3.5 text-muted-foreground/60 opacity-0 transition-opacity group-hover/tool:opacity-100" />
+              <CheckIcon className="size-3.5 text-muted-foreground/60 opacity-0 group-hover/tool:opacity-100" />
             )}
           </span>
       </button>

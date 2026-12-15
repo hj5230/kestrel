@@ -65,7 +65,7 @@ export function ProcessGroup({
         {waiting ? (
           <CircleDashedIcon className="size-3.5 shrink-0 text-warning" />
         ) : active || phase ? (
-          <Spinner className="size-3.5 shrink-0" />
+          <Spinner className="size-3.5 shrink-0 -translate-y-px" />
         ) : (
           <ListTreeIcon className="size-3.5 shrink-0" />
         )}

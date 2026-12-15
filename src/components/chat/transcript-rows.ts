@@ -34,9 +34,11 @@ export type Item =
   | Step
 
 export type Row =
-  | Exclude<Item, Step | { k: "text" }>
+  | Exclude<Item, Step | { k: "text" } | Ask | Visual>
+  | (Ask & { meta?: ReplyMeta })
+  | (Visual & { meta?: ReplyMeta })
   | { k: "text"; key: string; text: string; streaming: boolean; pace: string; meta?: ReplyMeta }
-  | { k: "group"; key: string; steps: Step[]; last: boolean }
+  | { k: "group"; key: string; steps: Step[]; last: boolean; meta?: ReplyMeta }
 
 // Stop markers carry plan state but never contribute a rendered row or scrolling space.
 export function isDisplayRow(row: Row): row is Exclude<Row, { k: "aborted" }> {
@@ -98,16 +100,42 @@ export function buildItems(d: DetailState): Item[] {
   let maxSeq = -1
   let turn = freshTurn()
   let stopIndex = -1
+  let lastAssistant: AssistantMsg | null = null
+  let lastTurnSeq = -1
+  let turnHasContent = false
+  let turnHasMeta = false
+  let turnTexts: string[] = []
+  const resetTurn = () => {
+    turn = freshTurn()
+    stopIndex = -1
+    lastAssistant = null
+    lastTurnSeq = -1
+    turnHasContent = false
+    turnHasMeta = false
+    turnTexts = []
+  }
+  const flushTurnMeta = () => {
+    if (!turnHasContent || turnHasMeta || !lastAssistant || lastTurnSeq < 0) return
+    const copyText = turnTexts.join("\n\n")
+    items.push({
+      k: "meta",
+      key: `a${lastTurnSeq}:turn-meta`,
+      meta: { msg: lastAssistant, seq: lastTurnSeq, turn: { ...turn }, ...(copyText ? { copyText } : {}) },
+    })
+    turnHasMeta = true
+  }
   for (const s of d.messages) {
     maxSeq = s.seq
     for (const c of byCut.get(s.seq) ?? []) items.push({ k: "compaction", key: `c${c.id}`, c })
     const m = s.message
     if (m.role === "user") {
       if (!m.merge) {
-        turn = freshTurn()
-        stopIndex = -1
+        flushTurnMeta()
+        resetTurn()
       }
       items.push({ k: "user", key: `u${s.seq}`, stored: s })
+    } else if (m.role === "toolResult") {
+      if (lastAssistant) lastTurnSeq = s.seq
     } else if (m.role === "assistant") {
       const u = m.usage
       turn = {
@@ -119,7 +147,12 @@ export function buildItems(d: DetailState): Item[] {
         cacheWrite: turn.cacheWrite + u.cacheWrite,
         cost: turn.cost + u.cost.total,
       }
+      lastAssistant = m
+      lastTurnSeq = s.seq
+      for (const c of m.content) if (c.type === "text" && c.text.trim()) turnTexts.push(c.text)
       const reply = assistantItems(m, `a${s.seq}`, false, s.seq, turn)
+      if (reply.some((it) => it.k !== "aborted" && it.k !== "meta")) turnHasContent = true
+      if (reply.some((it) => it.k === "meta")) turnHasMeta = true
       if (m.stopReason === "aborted") {
         // Retain all partial content if history contains both a partial abort and a stop marker.
         if (stopIndex !== -1) items.splice(stopIndex, 1)
@@ -128,17 +161,29 @@ export function buildItems(d: DetailState): Item[] {
       items.push(...reply)
     }
   }
+  const active = d.session?.status === "running" || d.session?.status === "waiting" || !!d.streaming
+  if (!active) flushTurnMeta()
   for (const c of d.compactions) if (c.cutSeq > maxSeq) items.push({ k: "compaction", key: `c${c.id}`, c })
   if (d.streaming) items.push(...assistantItems(d.streaming, "stream", true))
   return items
 }
 
+const canCarryMeta = (row: Row): row is Extract<Row, { k: "text" | "group" | "visual" | "ask" }> =>
+  row.k === "text" || row.k === "group" || row.k === "visual" || row.k === "ask"
+
 export function attachMeta(rows: Row[]): Row[] {
   const out: Row[] = []
   for (const row of rows) {
-    const prev = out[out.length - 1]
-    if (row.k === "meta" && prev?.k === "text" && !prev.meta) prev.meta = row.meta
-    else out.push(row.k === "text" ? { ...row } : row)
+    if (row.k === "meta") {
+      let targetIdx = out.length - 1
+      while (targetIdx >= 0 && out[targetIdx].k === "aborted") targetIdx--
+      const prev = targetIdx >= 0 ? out[targetIdx] : undefined
+      if (prev && canCarryMeta(prev) && !prev.meta) {
+        prev.meta = row.meta
+        continue
+      }
+    }
+    out.push(canCarryMeta(row) ? { ...row } : row)
   }
   return out
 }
@@ -155,8 +200,10 @@ export function toRows(items: Item[], view: TranscriptView): Row[] {
   }
   for (const it of items) {
     if (it.k === "thinking" || it.k === "tool") current.push(it)
-    else if (it.k === "meta") rows.push(it)
-    else {
+    else if (it.k === "meta") {
+      flush()
+      rows.push(it)
+    } else {
       flush()
       rows.push(it)
     }

@@ -57,3 +57,38 @@ test("render_visual stays visible inline across all transcript views", () => {
     expect(rendered.map((r) => r.k)).toEqual(["user", "visual", "text"])
   }
 })
+
+test("unfinished tool-loop turns still expose turn meta and actions on their final row", () => {
+  const tool1 = { type: "toolCall", name: "bash", id: "t1", arguments: { command: "ls" } } as const
+  const tool2 = { type: "toolCall", name: "read", id: "t2", arguments: { path: "a.txt" } } as const
+  const step1 = assistant([{ type: "text", text: "Working hypothesis" }, tool1], "toolUse")
+  const res1: ChatMessage = { role: "toolResult", toolCallId: "t1", toolName: "bash", content: [{ type: "text", text: "ok" }], isError: false, timestamp: 3 }
+  const step2 = assistant([tool2], "toolUse")
+  const res2: ChatMessage = { role: "toolResult", toolCallId: "t2", toolName: "read", content: [{ type: "text", text: "hi" }], isError: false, timestamp: 4 }
+  const nextPrompt: ChatMessage = { role: "user", content: "Steer here", timestamp: 5 }
+
+  for (const view of ["compact", "detailed", "verbose"] as TranscriptView[]) {
+    const rendered = rows([prompt, step1, res1, step2, res2, assistant([], "aborted"), nextPrompt], view)
+    const beforeNext = rendered.filter(isDisplayRow)
+    const nextIdx = beforeNext.findIndex((r) => r.k === "user" && r.stored.seq === 6)
+    const lastOfTurn = beforeNext[nextIdx - 1]
+    expect(lastOfTurn?.k).toBe("group")
+    expect((lastOfTurn as any)?.meta).toMatchObject({
+      seq: 5,
+      copyText: "Working hypothesis",
+      turn: { calls: 3, tools: 2 },
+    })
+  }
+})
+
+test("active running turn does not attach premature fallback meta while still executing", () => {
+  const tool = { type: "toolCall", name: "bash", id: "t1", arguments: { command: "ls" } } as const
+  const runningState = {
+    session: { status: "running" },
+    messages: [prompt, assistant([tool], "toolUse")].map((message, seq) => ({ message, seq })),
+    compactions: [],
+    streaming: null,
+  } as unknown as DetailState
+  const rendered = toRows(buildItems(runningState), "compact")
+  expect((rendered.at(-1) as any)?.meta).toBeUndefined()
+})
