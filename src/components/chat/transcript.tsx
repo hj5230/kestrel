@@ -18,7 +18,8 @@ import { useRowWindow } from "./use-row-window"
 
 /** The gap between turns: wide enough for the hover actions drawn under a prompt or a reply (26px). */
 const TURN = "mt-7"
-const endsTurn = (r: Row) => r.k === "user" || r.k === "compaction" || r.k === "meta" || (r.k === "text" && !!r.meta)
+const rowMeta = (r: Row) => ("meta" in r ? r.meta : undefined)
+const endsTurn = (r: Row) => r.k === "user" || r.k === "compaction" || r.k === "meta" || !!rowMeta(r)
 
 function spacing(row: Row, prev: Row | undefined) {
   if (!prev) return ""
@@ -51,12 +52,12 @@ export function Transcript({
     for (const s of d.messages) if (s.message.role === "toolResult") map.set(s.message.toolCallId, s.message)
     return map
   }, [d.messages])
-  const webMedia = !!settings.value?.webMediaBeta
+  const webMedia = settings.value?.richWebMedia ?? true
   const allowedImages = useMemo(() => (webMedia ? collectAllowedImageUrls(d.messages) : undefined), [d.messages, webMedia])
   const turnMedia = useMemo(() => (webMedia ? collectTurnMedia(d.messages) : null), [d.messages, webMedia])
   const running = d.session.status === "running" || d.session.status === "waiting"
   const rt: Runtime = { results, running: d.runningTools, runActive: running }
-  const rows = useMemo(() => toRows(buildItems(d), view), [d.messages, d.streaming, d.compactions, view])
+  const rows = useMemo(() => toRows(buildItems(d), view), [d.messages, d.streaming, d.compactions, running, view])
   const lastRow = rows[rows.length - 1]
   const last = d.messages[d.messages.length - 1]
   const lastAssistantError = !running && last?.message.role === "assistant" && last.message.stopReason === "error" ? (last.message as AssistantMsg) : null
@@ -162,9 +163,20 @@ export function Transcript({
       }
     }
     if (el) {
-      rendered.push(
-        <div key={`${view}:${row.key}`} data-prompt={row.k === "user" ? "" : undefined} className={cn(cls, (row.k === "text" || row.k === "meta") && "relative")}>
+      const attachedMeta = row.k !== "text" && row.k !== "meta" ? rowMeta(row) : undefined
+      const media = attachedMeta ? turnMedia?.get(attachedMeta.seq) : undefined
+      const body = attachedMeta ? (
+        <div className="group/assistant">
           {el}
+          {media && <ReplySources sources={media.sources} images={media.images} />}
+          <AssistantMeta meta={attachedMeta} hover onFork={readOnly ? undefined : onFork} />
+        </div>
+      ) : (
+        el
+      )
+      rendered.push(
+        <div key={`${view}:${row.key}`} data-prompt={row.k === "user" ? "" : undefined} className={cn(cls, (row.k === "text" || row.k === "meta" || !!attachedMeta) && "relative")}>
+          {body}
         </div>,
       )
     }
@@ -188,7 +200,7 @@ export function Transcript({
       )}
       {standalonePhase && (
         <div className={cn("flex min-w-0 items-center gap-2 py-1 text-[13px] pointer-coarse:text-sm text-muted-foreground pointer-coarse:min-h-10", tail)}>
-          <Spinner className="size-3.5 shrink-0" />
+          <Spinner className="size-3.5 shrink-0 -translate-y-px" />
           <span className="min-w-0 truncate text-shimmer">{standalonePhase}</span>
         </div>
       )}

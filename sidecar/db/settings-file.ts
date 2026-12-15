@@ -1,6 +1,6 @@
-// Settings live in one JSON file beside the database, the way an editor keeps settings.json: only the values that
-// differ from the defaults are written, the file can be edited by hand, and edits made while the app runs are picked
-// up. This module only reads, writes and watches the file; what the values mean is settings.ts's business.
+// All Kestrel configuration lives in one JSON file beside the database (settings.json, mode 0600): every app setting,
+// API key, model provider/model catalog, and MCP server. Edits made while the app runs are picked up live. This module
+// only reads, writes and watches the file; what the values mean is settings.ts's business.
 import fs from "node:fs";
 import path from "node:path";
 import { logger } from "../log";

@@ -13,7 +13,6 @@ import { t, type MessageKey } from "@/lib/i18n"
 import { appInfo, enabledModels } from "@/lib/application/state"
 import { isDesktopApp, isMobileApp, isTouch } from "@/lib/platform"
 import { UI_SCALES } from "@/lib/appearance"
-import { feedbackPrefs } from "@/lib/application/state"
 import { save } from "./fields"
 
 /** A row of choices; the value is one of `options`, labelled `${prefix}.${option}`. */
@@ -137,30 +136,45 @@ export function General({ s }: { s: AppSettings }) {
               </SelectContent>
             </Select>
           </Row>
+          <Row label={t("settings.richWebMedia")} info={t("settings.richWebMediaDesc")}>
+            <Switch checked={s.richWebMedia} onCheckedChange={(v) => save({ richWebMedia: v })} />
+          </Row>
           <Row label={t("settings.notify")} info={t("settings.notifyDesc")}>
             <Switch checked={s.notifyOnFinish} onCheckedChange={(v) => save({ notifyOnFinish: v })} />
           </Row>
           <Row label={t("settings.sounds")} info={t("settings.soundsDesc")}>
             <Switch
-              checked={feedbackPrefs.value.sound}
+              checked={s.soundEnabled}
               onCheckedChange={(v) => {
-                invoke(Events["feedback.update"], { sound: v })
+                save({ soundEnabled: v })
                 if (v) invoke(Events["feedback.preview"])
               }}
             />
           </Row>
           {isMobileApp && (
             <Row label={t("settings.haptics")} info={t("settings.hapticsDesc")}>
-              <Switch checked={feedbackPrefs.value.haptics} onCheckedChange={(v) => invoke(Events["feedback.update"], { haptics: v })} />
+              <Switch checked={s.hapticsEnabled} onCheckedChange={(v) => save({ hapticsEnabled: v })} />
             </Row>
           )}
         </Panel>
       </Section>
       <Section title={t("settings.beta")} desc={t("settings.betaDesc")}>
         <Panel>
-          <BetaRow label="settings.webMediaBeta" info="settings.webMediaBetaDesc" checked={s.webMediaBeta} onChange={(v) => save({ webMediaBeta: v })} />
           <BetaRow label="settings.visualBeta" info="settings.visualBetaDesc" checked={s.visualBeta} onChange={(v) => save({ visualBeta: v })} />
           <BetaRow label="settings.subagentsBeta" info="settings.subagentsBetaDesc" checked={s.subagentsBeta} onChange={(v) => save({ subagentsBeta: v })} />
+          <BetaRow label="settings.browserBeta" info="settings.browserBetaDesc" checked={s.browserBeta} onChange={(v) => save({ browserBeta: v })} />
+          {s.browserBeta && (
+            <>
+              <Row label={t("settings.browserMode")} info={t("settings.browserModeDesc")}>
+                <Choice value={s.browserMode} options={["managed", "attach"] as const} prefix="settings.browserMode" onChange={(v) => save({ browserMode: v })} />
+              </Row>
+              {s.browserMode === "managed" && (
+                <Row label={t("settings.browserHeadless")} info={t("settings.browserHeadlessDesc")}>
+                  <Switch checked={s.browserHeadless} onCheckedChange={(v) => save({ browserHeadless: v })} />
+                </Row>
+              )}
+            </>
+          )}
         </Panel>
       </Section>
     </div>

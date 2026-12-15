@@ -64,7 +64,7 @@ afterAll(() => {
 beforeEach(() => {
   toolLists.length = 0;
   tavilyCalls.length = 0;
-  store.saveSettings({ tavilyApiKey: "", webMediaBeta: false });
+  store.saveSettings({ tavilyApiKey: "", richWebMedia: true });
 });
 
 async function run() {
@@ -132,8 +132,8 @@ describe("web_search", () => {
     expect(r.toolText).toBe("No results.");
   }, 60000);
 
-  test("does not request images by default when webMediaBeta is off", async () => {
-    store.saveSettings({ tavilyApiKey: "tvly-test", webMediaBeta: false });
+  test("does not request images when richWebMedia is disabled", async () => {
+    store.saveSettings({ tavilyApiKey: "tvly-test", richWebMedia: false });
     tavilyReply = () =>
       Response.json({
         results: [{ title: "Kyoto", url: "https://example.com/kyoto", content: "Temples and shrines" }],
@@ -145,8 +145,8 @@ describe("web_search", () => {
     expect(r.toolText).not.toContain("Images");
   }, 60000);
 
-  test("requests and returns cleaned Tavily images when webMediaBeta is enabled", async () => {
-    store.saveSettings({ tavilyApiKey: "tvly-test", webMediaBeta: true });
+  test("requests and returns cleaned Tavily images by default when richWebMedia is enabled", async () => {
+    store.saveSettings({ tavilyApiKey: "tvly-test", richWebMedia: true });
     tavilyReply = () =>
       Response.json({
         results: [{ title: "Kyoto", url: "https://example.com/kyoto", content: "Temples and shrines" }],

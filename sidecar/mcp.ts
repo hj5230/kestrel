@@ -135,6 +135,16 @@ export async function stopAllMcp() {
   await Promise.all([...conns.keys()].map(disconnect));
 }
 
+export async function syncMcpServers() {
+  const wanted = new Map(store.listMcpServers().map((s) => [s.id, s]));
+  for (const id of [...conns.keys()]) {
+    const next = wanted.get(id);
+    if (!next || !next.enabled || JSON.stringify(conns.get(id)?.config) !== JSON.stringify(next)) await disconnect(id);
+  }
+  await Promise.all([...wanted.values()].filter((s) => s.enabled && !conns.has(s.id)).map((s) => connect(s)));
+  broadcast();
+}
+
 export function mcpTools(): KestrelTool[] {
   const out: KestrelTool[] = [];
   for (const conn of conns.values()) {

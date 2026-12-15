@@ -194,12 +194,28 @@ function dropDevice(id: string) {
   sockets.delete(id);
 }
 
+let unwatchRemote: (() => void) | null = null;
+
 export function initRemote(dir: string) {
   dataDir = dir;
   if (store.getSettings().remoteEnabled) start();
+  unwatchRemote?.();
+  unwatchRemote = store.onConfigChanged(({ prev, next }) => {
+    if (prev.remoteEnabled !== next.remoteEnabled || prev.remotePort !== next.remotePort) applyRemoteSettings();
+  });
+}
+
+export function applyRemoteSettings() {
+  if (!dataDir) return;
+  const s = store.getSettings();
+  if (s.remoteEnabled) start();
+  else stop();
+  broadcast();
 }
 
 export function shutdownRemote() {
+  unwatchRemote?.();
+  unwatchRemote = null;
   stop();
 }
 

@@ -119,7 +119,7 @@ export function createWebFetchTool(ctx?: Pick<ToolContext, "settings">): Kestrel
       const type = res.headers.get("content-type") ?? "";
       const raw = await res.text();
       const isHtml = /html/i.test(type) || /^\s*<(!doctype|html)/i.test(raw);
-      const rich = !!ctx?.settings().webMediaBeta;
+      const rich = !!ctx?.settings().richWebMedia;
       const title = isHtml ? decode(raw.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? "") || undefined : undefined;
       const images = rich && isHtml ? extractHtmlImages(raw, res.url) : [];
       let body = isHtml ? htmlToMarkdown(raw, res.url) : raw;
@@ -159,7 +159,7 @@ function tavilyError(status: number, raw: string) {
 
 /** Only registered while a Tavily key is configured (see Runner.buildTools), so the model never sees a tool that cannot work. */
 export function createWebSearchTool(ctx: Pick<ToolContext, "settings">): KestrelTool {
-  const richAtBuild = !!ctx.settings().webMediaBeta;
+  const richAtBuild = !!ctx.settings().richWebMedia;
   return defineTool({
     name: "web_search",
     label: "Web search",
@@ -177,7 +177,7 @@ export function createWebSearchTool(ctx: Pick<ToolContext, "settings">): Kestrel
       const s = ctx.settings();
       const key = s.tavilyApiKey.trim();
       if (!key) throw new Error("Web search is not configured: no Tavily API key in settings.");
-      const rich = !!s.webMediaBeta;
+      const rich = !!s.richWebMedia;
       const payload = rich
         ? { query: params.query, max_results: params.limit ?? 10, search_depth: "basic", include_images: true, include_image_descriptions: true }
         : { query: params.query, max_results: params.limit ?? 10, search_depth: "basic" };

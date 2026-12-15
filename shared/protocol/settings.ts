@@ -133,6 +133,8 @@ export interface AppSettings {
   /** Tavily API key. The web_search tool exists only while this is set. */
   tavilyApiKey: string;
   bashTimeoutSec: number;
+  /** Maximum number of foreground bash commands allowed to run in parallel (1 = sequential). */
+  bashConcurrency: number;
   /** ffmpeg used to convert pictures the webview can't decode; empty = found on PATH or in Homebrew's folders. */
   ffmpegPath: string;
   bashWhitelist: string[];
@@ -146,14 +148,24 @@ export interface AppSettings {
   /** Exceptions: things the reviewer must allow even though a block rule matches. */
   autoAllowRules: string;
   notifyOnFinish: boolean;
+  soundEnabled: boolean;
+  hapticsEnabled: boolean;
   sendKey: "enter" | "mod-enter";
   transcriptView: TranscriptView;
-  /** Beta: include web images in search/fetch results, allow inline verified images, and show turn Sources. */
-  webMediaBeta: boolean;
+  /** Include web images in search/fetch results, allow inline verified images, and show turn Sources. */
+  richWebMedia: boolean;
   /** Beta: allow the agent to call render_visual for inline charts, diagrams, and interactive HTML widgets. */
   visualBeta: boolean;
   /** Beta: allow the agent to delegate tasks to child subagent sessions via the task tool. */
   subagentsBeta: boolean;
+  /** Beta: allow the agent to drive an installed Chromium browser over CDP (no bundled Chromium). */
+  browserBeta: boolean;
+  /** managed: launch installed Chrome with an isolated Kestrel profile; attach: connect to running Chrome via DevToolsActivePort. */
+  browserMode: "managed" | "attach";
+  /** Run the managed browser headless (true) or as a visible window (false). */
+  browserHeadless: boolean;
+  /** Optional custom Chromium-based browser executable path; empty = auto-detect Chrome/Brave/Edge/Arc. */
+  browserPath: string;
   remoteEnabled: boolean;
   remotePort: number;
   /** Look for a new version at launch and every few hours, and download it in the background. */
