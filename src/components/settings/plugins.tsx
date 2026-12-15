@@ -24,6 +24,14 @@ export function Plugins({ s }: { s: AppSettings }) {
               onCommit={(v) => save({ bashTimeoutSec: Math.max(5, Math.min(600, Number(v) || 120)) })}
             />
           </Row>
+          <Row label={t("settings.bashConcurrency")} info={t("settings.bashConcurrencyDesc")}>
+            <BlurInput
+              type="number"
+              className="w-24 text-right"
+              value={String(s.bashConcurrency)}
+              onCommit={(v) => save({ bashConcurrency: Math.max(1, Math.min(16, Math.floor(Number(v)) || 6)) })}
+            />
+          </Row>
           <FfmpegRow s={s} />
         </Panel>
       </Section>
