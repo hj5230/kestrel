@@ -27,7 +27,14 @@ pub(super) async fn post_upload(conn: &Conn, host: &str, session_id: &str, file_
         return Err(RpcFailure::Other("unauthorized".into()));
     }
     let status = res.status();
-    let body: Value = res.json().await.map_err(|_| RpcFailure::Other(format!("HTTP {status}")))?;
+    let bytes = res.bytes().await.map_err(|e| RpcFailure::Other(format!("network: {e}")))?;
+    let body: Value = serde_json::from_slice(&bytes).map_err(|e| {
+        if status.is_success() && (bytes.is_empty() || e.is_eof()) {
+            RpcFailure::Other("Connection dropped while reading response".into())
+        } else {
+            RpcFailure::Other(format!("HTTP {status}"))
+        }
+    })?;
     match body.get("error").and_then(|e| e.as_str()) {
         Some(err) => Err(RpcFailure::Other(err.to_string())),
         None => Ok(body),
@@ -85,7 +92,14 @@ pub(super) async fn post_rpc(conn: &Conn, host: &str, method: &str, params: &Val
         return Err(RpcFailure::Other("unauthorized".into()));
     }
     let status = res.status();
-    let body: Value = res.json().await.map_err(|_| RpcFailure::Other(format!("HTTP {status}")))?;
+    let bytes = res.bytes().await.map_err(|e| RpcFailure::Other(format!("network: {e}")))?;
+    let body: Value = serde_json::from_slice(&bytes).map_err(|e| {
+        if status.is_success() && (bytes.is_empty() || e.is_eof()) {
+            RpcFailure::Other("Connection dropped while reading response".into())
+        } else {
+            RpcFailure::Other(format!("HTTP {status}"))
+        }
+    })?;
     match body.get("error").and_then(|e| e.as_str()) {
         Some(err) => Err(RpcFailure::Other(err.to_string())),
         None => Ok(body.get("result").cloned().unwrap_or(Value::Null)),
