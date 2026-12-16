@@ -6,8 +6,6 @@ import { emit } from "../hub";
 import { st } from "../i18n";
 import { bookUsage, recordSideUsage, usageOf } from "../side-model";
 import { clampTitle } from "../titles";
-import { memoryConfigured } from "../memory-config";
-import { memoryEpoch } from "../memory";
 import type { SessionRunner } from "./session-runner";
 import { visibleBlock, usageCost } from "./text";
 import { finishQuestionTool } from "../db/questions";
@@ -48,9 +46,7 @@ export function onEvent(runner: SessionRunner, e: any) {
         runner.streamTimer = null;
         runner.streaming = null;
       }
-      const settings = store.getSettings();
-      const epoch = msg.role === "user" && runner.info().kind === "main" && settings.memoryEnabled && settings.memoryAutoSave && memoryConfigured(settings) ? memoryEpoch() : undefined;
-      const stored = store.appendMessage(runner.id, msg, epoch);
+      const stored = store.appendMessage(runner.id, msg);
       if (msg.role === "toolResult" && msg.toolName === "ask_user") finishQuestionTool(runner.id, msg.toolCallId);
       emit({ type: "message_appended", sessionId: runner.id, stored });
       if (msg.role === "assistant") {

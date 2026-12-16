@@ -10,6 +10,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { ModelsSettings } from "@/components/settings/models"
 import { McpSettings } from "@/components/settings/mcp"
 import { HistorySettings, MemorySettings } from "@/components/settings/memory"
+import { MemoryRoutines } from "@/components/settings/memory-routines"
 import { MobileSettings } from "@/components/settings/mobile"
 import { ConnectionSettings } from "@/components/settings/connection"
 import { SettingsNav, sidebarRow } from "@/components/settings/settings-nav"
@@ -36,7 +37,7 @@ const SECTIONS: Record<SettingsTab, (s: AppSettings) => JSX.Element[]> = {
   personalization: (s) => [<Instructions s={s} />],
   capabilities: (s) => [<Skills s={s} />, <McpSettings />],
   plugins: (s) => [<Plugins s={s} />],
-  memory: (s) => [<MemorySettings s={s} />, <HistorySettings s={s} />],
+  memory: (s) => [<MemorySettings s={s} />, <MemoryRoutines s={s} />, <HistorySettings s={s} />],
   connectivity: () => [isMobileApp ? <ConnectionSettings /> : <MobileSettings />],
   shortcuts: (s) => [<Shortcuts s={s} />],
   about: () => [<About />],

@@ -33,6 +33,7 @@ export const ICONS: Record<string, ComponentType<{ className?: string }>> = {
   search_sessions: HistoryIcon,
   read_session: MessagesSquareIcon,
   skill: SparklesIcon,
+  memory_recall: BrainIcon,
   memory_search: BrainIcon,
   memory_read: BrainIcon,
   memory_write: BrainIcon,
@@ -98,13 +99,16 @@ export function summary(call: ToolCallBlock): string {
       return String(a.title ?? "")
     case "skill":
       return a.name ?? ""
+    case "memory_recall":
+      return ""
     case "memory_write":
-      return `${a.topic ?? ""}/${a.name ?? ""}`
+      return `${a.topic ?? ""}/${a.name ?? ""}${a.kind ? ` [${a.kind}]` : ""}`
     case "memory_read":
+      return Array.isArray(a.ids) ? a.ids.join(", ") : a.id ?? ""
     case "memory_delete":
       return a.id ?? ""
     case "memory_search":
-      return [a.query, a.topic && `in ${a.topic}`].filter(Boolean).join("  ")
+      return [a.query, a.kind && `[${a.kind}]`, a.topic && `in ${a.topic}`].filter(Boolean).join("  ")
     case "todo_write":
       return `${(a.todos ?? []).filter((t: Todo) => t.status === "completed").length}/${(a.todos ?? []).length}`
     default:

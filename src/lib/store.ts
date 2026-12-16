@@ -61,6 +61,8 @@ export const mergeJobs = signal<MergeJob[]>([])
 export const activeSubagentId = signal<string | null>(null)
 /** Bumped whenever a memory note is added, changed or deleted, so the Memory settings reload. */
 export const memoryRev = signal(0)
+/** Bumped whenever background routines start, finish, or change configuration. */
+export const routinesRev = signal(0)
 export const connected = signal(false)
 export const bootError = signal<string | null>(null)
 export const paletteOpen = signal(false)

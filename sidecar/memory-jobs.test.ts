@@ -32,8 +32,8 @@ test("unsupported evidence and unavailable models keep an explicit retryable job
   expect(memoryJobCounts().pending).toBe(1);
   store.db.run("UPDATE memory_jobs SET next_at = 0"); mock.mode = "/embed"; mock.calls = [];
   await drainMemoryJobs();
-  expect(mock.calls.some((c) => c.path.includes("chat"))).toBe(false);
   expect(allMemories()).toHaveLength(0);
+  expect(memoryJobCounts().pending).toBe(1);
 });
 
 test("saved plans resume idempotently after a crash between note write and acknowledgement", async () => {

@@ -24,7 +24,7 @@ function response(frames: Uint8Array[], fragment = 7) {
 const finish = () => frame("metadataEvent", { stopReason: "END_TURN" });
 
 test("Amazon Q credentials are rejected by the memory secret guard", () => {
-  expect(() => validateMemoryInput({ topic: "projects", name: "amazon-q", type: "reference", description: "Amazon Q credential", content: "ksk_" + "x".repeat(32) })).toThrow("API key");
+  expect(() => validateMemoryInput({ topic: "projects", name: "amazon-q", kind: "knowledge", description: "Amazon Q credential", content: "ksk_" + "x".repeat(32) })).toThrow("API key");
 });
 
 test("API-key authentication sends any supplied key unchanged without checking its prefix", async () => {

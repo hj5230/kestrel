@@ -33,7 +33,7 @@ export function MemorySettings({ s }: { s: AppSettings }) {
   const topics = useMemo(() => [...new Set((list ?? []).map((m) => m.topic))], [list])
   const grouped = useMemo(() => {
     const needle = q.trim().toLowerCase()
-    const shown = (list ?? []).filter((m) => !needle || `${m.locator} ${m.description}`.toLowerCase().includes(needle))
+    const shown = (list ?? []).filter((m) => !needle || `${m.locator} ${m.kind} ${m.description} ${(m.tags ?? []).join(" ")} ${(m.aliases ?? []).join(" ")}`.toLowerCase().includes(needle))
     const byTopic = new Map<string, MemorySummary[]>()
     for (const m of shown) byTopic.set(m.topic, [...(byTopic.get(m.topic) ?? []), m])
     return [...byTopic.entries()]
@@ -108,14 +108,27 @@ export function MemorySettings({ s }: { s: AppSettings }) {
                         <span className="flex flex-wrap items-center gap-2">
                           {m.name}
                           <Badge variant="outline" className="text-[10px] font-normal">
-                            {t(`memory.type.${m.type}` as MessageKey)}
+                            {t(`memory.kind.${m.kind}` as MessageKey)}
                           </Badge>
+                          {m.when && (
+                            <Badge variant="secondary" className="text-[10px] font-normal">
+                              {m.when}
+                            </Badge>
+                          )}
+                          {(m.tags ?? []).slice(0, 3).map((tag) => (
+                            <Badge key={tag} variant="secondary" className="text-[10px] font-normal">
+                              {tag}
+                            </Badge>
+                          ))}
                         </span>
                       }
                       desc={
                         <>
                           <span className="line-clamp-2">{m.description}</span>
-                          <span className="mt-0.5 block text-[11px]">{relativeTime(m.modifiedAt)}</span>
+                          <span className="mt-0.5 block text-[11px]">
+                            {relativeTime(m.modifiedAt)}
+                            {(m.impressions ?? 0) > 0 && ` · ${m.opens ?? 0}/${m.impressions} opens`}
+                          </span>
                         </>
                       }
                     />

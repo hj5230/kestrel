@@ -41,25 +41,29 @@ describe("asking the user", () => {
 });
 
 describe("memory", () => {
-  test("unconfigured memory does not advertise tools or a note index", () => {
-    expect(prompt()).toContain("Memory is unavailable");
-    expect(prompt()).not.toContain("<memory_index>");
+  test("disabled memory tells the agent memory is disabled", () => {
+    store.saveSettings({ memoryEnabled: false });
+    expect(prompt()).toContain("Memory is disabled");
+    store.saveSettings({ memoryEnabled: true });
   });
-  test("configured memory explains automatic tiered disclosure and background saving", () => {
-    store.saveSettings({ memoryEmbedding: { api: "ollama", url: "http://localhost:1/api/embed", model: "e", apiKey: "" }, memoryReranker: { url: "http://localhost:2/v1/rerank", model: "r", apiKey: "" } });
-    expect(prompt()).toContain("full notes first, then titles");
-    expect(prompt()).toContain("durable background process");
-    expect(prompt()).not.toContain("<memory_index>");
+  test("enabled memory explains static memory_recall, 9 kinds, and beta journals without dynamic state", () => {
+    store.saveSettings({ memoryEnabled: true, memoryJournalBeta: false });
+    const p1 = prompt();
+    expect(p1).toContain("memory_recall()");
+    expect(p1).toContain("Official `kind` enum");
+    expect(p1).not.toContain("Journals (Beta enabled)");
+    store.saveSettings({ memoryJournalBeta: true });
+    const p2 = prompt();
+    expect(p2).toContain("Journals (Beta enabled)");
+    expect(p2).toContain("journal/day/YYYY-MM-DD");
+    store.saveSettings({ memoryJournalBeta: false });
   });
-  test("auto-save off preserves explicit-only saving in prompt and tools", () => {
-    store.saveSettings({ memoryAutoSave: false });
-    expect(prompt()).toContain("only when the user explicitly asks");
-    expect(memoryTools(ctx(false), { readOnly: false }).find((t) => t.name === "memory_write")!.description).toContain("only when the user explicitly asks");
-  });
-  test("read is batched with required explicit ids; subagents cannot write", () => {
-    const tools = memoryTools(ctx(true), { readOnly: true });
-    expect(tools.map((t) => t.name)).toEqual(["memory_search", "memory_read"]);
-    expect((tools[1].parameters as any).required).toEqual(["ids"]);
+  test("chat gets memory_recall + search/read/write/delete; subagents get read-only without recall", () => {
+    const chatTools = memoryTools(ctx(true), { readOnly: false, includeRecall: true });
+    expect(chatTools.map((t) => t.name)).toEqual(["memory_recall", "memory_search", "memory_read", "memory_write", "memory_delete"]);
+    const subTools = memoryTools(ctx(true), { readOnly: true, includeRecall: false });
+    expect(subTools.map((t) => t.name)).toEqual(["memory_search", "memory_read"]);
+    expect((subTools[1].parameters as any).required).toEqual(["ids"]);
   });
 });
 

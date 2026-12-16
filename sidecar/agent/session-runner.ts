@@ -11,7 +11,7 @@ import { toPiModel } from "../providers";
 import { resolveInferenceModel } from "../model/inference";
 import { expandSlashCommand } from "../skills";
 import { killSessionShells } from "../tools/bash";
-import { MemoryContext } from "../memory-context";
+import { hydrateRecallWindowState, type RecallWindowState } from "../memory/recall";
 import * as setup from "./setup";
 import * as context from "./context";
 import * as gate from "./gate";
@@ -32,7 +32,10 @@ export class SessionRunner {
   readonly parent: SessionRunner | null;
   readonly rootId: string;
   readFiles = new Map<string, number>();
-  memoryContext = new MemoryContext();
+  readMemories = new Map<string, string>();
+  recallState: RecallWindowState;
+  frozenSystemPrompt: { cutSeq: number; prompt: string } | null = null;
+  routineContext: { callerTag: string; allowJournalWrite: boolean } | null = null;
   readonly queued: MessageQueue;
   streaming: AssistantMsg | null = null;
   phase: RunPhase | null = null;
@@ -54,6 +57,7 @@ export class SessionRunner {
     this.rootId = parent ? parent.rootId : info.id;
     this.loadCompaction();
     const messages = store.loadMessages(info.id).map((s) => s.message as AgentMessage);
+    this.recallState = hydrateRecallWindowState(messages as ChatMessage[], this.compaction?.cutSeq ?? 0);
     const placeholder = toPiModel({
       providerId: info.providerId,
       id: info.modelId || "unset",
@@ -114,7 +118,14 @@ export class SessionRunner {
   loadCompaction() {
     const list = store.listCompactions(this.id);
     const last = list[list.length - 1];
+    const prevCut = this.compaction?.cutSeq ?? -1;
     this.compaction = last ? { cutSeq: last.cutSeq, summary: last.summary, at: last.createdAt } : null;
+    if ((this.compaction?.cutSeq ?? 0) !== prevCut) {
+      this.frozenSystemPrompt = null;
+      if (this.agent) {
+        this.recallState = hydrateRecallWindowState(this.agent.state.messages as ChatMessage[], this.compaction?.cutSeq ?? 0);
+      }
+    }
   }
 
   /** Auto-review bookkeeping, shared by the session and its subagents. */

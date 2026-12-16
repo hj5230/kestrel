@@ -82,5 +82,13 @@ export async function embedChunks(s: AppSettings, inputs: string[], signal?: Abo
 }
 
 export function memoryDocument(m: MemoryEntry): string {
-  return `${m.locator}\n${m.description}\nAliases: ${m.aliases.join(", ")}\nLast edited: ${new Date(m.modifiedAt).toISOString()}\n${m.content}`;
+  return [
+    `${m.locator} [${m.kind}]`,
+    m.description,
+    ...(m.aliases.length ? [`Aliases: ${m.aliases.join(", ")}`] : []),
+    ...(m.tags.length ? [`Tags: ${m.tags.join(", ")}`] : []),
+    ...(m.when ? [`When: ${m.when}`] : []),
+    `Last edited: ${new Date(m.modifiedAt).toISOString()}`,
+    m.content,
+  ].join("\n");
 }

@@ -175,6 +175,7 @@ export function General({ s }: { s: AppSettings }) {
               )}
             </>
           )}
+          <BetaRow label="settings.memoryJournalBeta" info="settings.memoryJournalBetaDesc" checked={s.memoryJournalBeta} onChange={(v) => save({ memoryJournalBeta: v })} />
         </Panel>
       </Section>
     </div>

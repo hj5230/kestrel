@@ -89,6 +89,7 @@ export type ServerEvent =
   | { type: "phase"; sessionId: string; phase: RunPhase | null }
   | { type: "mcp_status"; servers: McpServerStatus[] }
   | { type: "memory_changed" }
+  | { type: "routines_updated" }
   | { type: "models_updated" }
   /** Carries no values: clients read them again with settings.get, so the event never holds API keys. */
   | { type: "settings_changed" }

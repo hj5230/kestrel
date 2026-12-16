@@ -1,9 +1,9 @@
-// Viewing and editing one memory note: topic, type, description, aliases and content, saved against its revision.
+// Viewing and editing one memory note: topic, kind, tags, when, aliases, description, content.
 import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
 import { ExternalLinkIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
-import type { MemoryEvidence, MemorySummary, MemoryType } from "@shared/protocol"
+import type { MemoryEvidence, MemoryKind, MemorySummary } from "@shared/protocol"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -11,28 +11,37 @@ import { Spinner } from "@/components/ui/spinner"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { t, type MessageKey } from "@/lib/i18n"
 import { sessions } from "@/lib/application/state"
 
-export const TYPES: MemoryType[] = ["user", "feedback", "project", "reference"]
-
+export const KINDS: MemoryKind[] = ["self", "person", "setting", "period", "event", "project", "rule", "knowledge", "journal"]
 export const MEMORY_DIR = "~/.kestrel/memory"
 
 export interface Draft {
   topic: string
   name: string
-  type: MemoryType
+  kind: MemoryKind
+  when: string
+  tagsText: string
+  aliasesText: string
   description: string
   content: string
 }
 
-export const EMPTY: Draft = { topic: "", name: "", type: "user", description: "", content: "" }
+export const EMPTY: Draft = { topic: "", name: "", kind: "self", when: "", tagsText: "", aliasesText: "", description: "", content: "" }
 
-// Mounted fresh for every open (the parent changes its key), so a new note never flashes the last one's fields.
+const csv = (s: string) => s.split(/[,，]/).map((x) => x.trim()).filter(Boolean)
+
 export function MemoryDialog({ open, entry, topics, onClose }: { open: boolean; entry: MemorySummary | null; topics: string[]; onClose: () => void }) {
   const [draft, setDraft] = useState<Draft>(
-    entry ? { topic: entry.topic, name: entry.name, type: entry.type, description: entry.description, content: "" } : EMPTY,
+    entry
+      ? {
+          topic: entry.topic, name: entry.name, kind: entry.kind,
+          when: entry.when ?? "", tagsText: (entry.tags ?? []).join(", "), aliasesText: (entry.aliases ?? []).join(", "),
+          description: entry.description, content: "",
+        }
+      : EMPTY,
   )
   const [revision, setRevision] = useState(entry?.revision)
   const [evidence, setEvidence] = useState<MemoryEvidence[]>([])
@@ -40,21 +49,39 @@ export function MemoryDialog({ open, entry, topics, onClose }: { open: boolean; 
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }))
+  const isJournal = draft.kind === "journal"
 
-  // The list carries no content, so an existing note's text is fetched when its dialog opens.
   useEffect(() => {
     if (!entry) return
     invoke(Events["memory.get"], { id: entry.id })
-      .then((m) => { set({ topic: m.topic, name: m.name, type: m.type, description: m.description, content: m.content }); setRevision(m.revision); setEvidence(m.evidence) })
+      .then((m) => {
+        set({
+          topic: m.topic, name: m.name, kind: m.kind, when: m.when ?? "",
+          tagsText: (m.tags ?? []).join(", "), aliasesText: (m.aliases ?? []).join(", "),
+          description: m.description, content: m.content,
+        })
+        setRevision(m.revision)
+        setEvidence(m.evidence)
+      })
       .catch((e) => (toast.error(e.message), onClose()))
       .finally(() => setLoading(false))
   }, [])
 
   const save = async (e: Event) => {
     e.preventDefault()
+    if (isJournal) return
     setSaving(true)
     try {
-      await invoke(Events["memory.save"], { input: draft, from: entry?.id, revision })
+      await invoke(Events["memory.save"], {
+        input: {
+          topic: draft.topic, name: draft.name, kind: draft.kind, type: draft.kind,
+          description: draft.description, content: draft.content,
+          tags: csv(draft.tagsText), aliases: csv(draft.aliasesText),
+          ...(draft.when.trim() ? { when: draft.when.trim() } : {}),
+        },
+        from: entry?.id,
+        revision,
+      })
       onClose()
     } catch (err: any) {
       toast.error(err.message)
@@ -64,7 +91,7 @@ export function MemoryDialog({ open, entry, topics, onClose }: { open: boolean; 
   }
 
   const remove = async () => {
-    if (!entry) return
+    if (!entry || isJournal) return
     try {
       await invoke(Events["memory.delete"], { id: entry.id })
       toast.success(t("memory.deleted"))
@@ -80,90 +107,80 @@ export function MemoryDialog({ open, entry, topics, onClose }: { open: boolean; 
   return (
     <>
       <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-        <DialogContent className="sm:max-w-lg">
-          <form onSubmit={save} className="grid gap-5">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          <form onSubmit={save} className="grid gap-4">
             <DialogHeader>
               <DialogTitle>{entry ? t("memory.edit") : t("memory.add")}</DialogTitle>
               <DialogDescription>{t("memory.dialogDesc")}</DialogDescription>
             </DialogHeader>
-            <FieldGroup className="gap-4">
-              <div className="grid gap-4 sm:grid-cols-2">
+            <FieldGroup className="gap-3">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel>{t("memory.topic")}</FieldLabel>
-                  <Input list="memory-topics" value={draft.topic} onInput={(e) => set({ topic: e.currentTarget.value })} placeholder="preferences" required />
-                  <datalist id="memory-topics">
-                    {topics.map((tp) => (
-                      <option key={tp} value={tp} />
-                    ))}
-                  </datalist>
+                  <Input list="memory-topics" value={draft.topic} disabled={isJournal} onInput={(e) => set({ topic: e.currentTarget.value })} placeholder="people" required />
+                  <datalist id="memory-topics">{topics.map((tp) => <option key={tp} value={tp} />)}</datalist>
                 </Field>
                 <Field>
                   <FieldLabel>{t("common.name")}</FieldLabel>
-                  <Input value={draft.name} onInput={(e) => set({ name: e.currentTarget.value })} placeholder="prefers-pnpm" required />
+                  <Input value={draft.name} disabled={isJournal} onInput={(e) => set({ name: e.currentTarget.value })} placeholder="current" required />
+                </Field>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel>{t("memory.type")}</FieldLabel>
+                  <Select value={draft.kind} disabled={isJournal} onValueChange={(v) => set({ kind: v as MemoryKind })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {KINDS.filter((k) => k !== "journal" || isJournal).map((k) => (
+                        <SelectItem key={k} value={k}>{t(`memory.kind.${k}` as MessageKey)}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field>
+                  <FieldLabel>when</FieldLabel>
+                  <Input value={draft.when} disabled={isJournal} onInput={(e) => set({ when: e.currentTarget.value })} placeholder="2026-12 or 2024..2025" />
+                </Field>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel>Tags (dim:value)</FieldLabel>
+                  <Input value={draft.tagsText} disabled={isJournal} onInput={(e) => set({ tagsText: e.currentTarget.value })} placeholder="person:Alice, topic:work" />
+                </Field>
+                <Field>
+                  <FieldLabel>Aliases</FieldLabel>
+                  <Input value={draft.aliasesText} disabled={isJournal} onInput={(e) => set({ aliasesText: e.currentTarget.value })} placeholder="nickname1, nickname2" />
                 </Field>
               </div>
               <Field>
-                <FieldLabel>{t("memory.type")}</FieldLabel>
-                <Select value={draft.type} onValueChange={(v) => set({ type: v as MemoryType })}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {TYPES.map((ty) => (
-                      <SelectItem key={ty} value={ty}>
-                        {t(`memory.type.${ty}` as MessageKey)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FieldDescription>{t(`memory.type.${draft.type}.desc` as MessageKey)}</FieldDescription>
-              </Field>
-              <Field>
                 <FieldLabel>{t("memory.description")}</FieldLabel>
-                <Input value={draft.description} maxLength={200} onInput={(e) => set({ description: e.currentTarget.value })} required />
-                <FieldDescription>{t("memory.descriptionDesc")}</FieldDescription>
+                <Input value={draft.description} maxLength={200} disabled={isJournal} onInput={(e) => set({ description: e.currentTarget.value })} required />
               </Field>
               <Field>
                 <FieldLabel>{t("memory.content")}</FieldLabel>
-                <Textarea rows={8} value={draft.content} disabled={loading} onInput={(e) => set({ content: e.currentTarget.value })} required />
+                <Textarea rows={7} value={draft.content} disabled={loading || isJournal} onInput={(e) => set({ content: e.currentTarget.value })} required />
               </Field>
-              {evidence.length > 0 && <div className="grid gap-2">
-                <p className="text-xs font-medium text-muted-foreground">{t("memory.evidence")}</p>
-                {evidence.slice(-3).map((e) => <blockquote key={`${e.sessionId}:${e.seq}:${e.quote}`} className="border-l-2 pl-3 text-sm break-words">{e.quote}</blockquote>)}
-              </div>}
+              {evidence.length > 0 && (
+                <div className="grid gap-1.5">
+                  <p className="text-xs font-medium text-muted-foreground">{t("memory.evidence")}</p>
+                  {evidence.slice(-3).map((e) => <blockquote key={`${e.sessionId}:${e.seq}:${e.quote}`} className="border-l-2 pl-3 text-xs break-words">{e.quote}</blockquote>)}
+                </div>
+              )}
               {session && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="justify-start text-muted-foreground"
-                  onClick={() => {
-                    invoke(Events["navigation.go"], { name: "chat", sessionId: session.id })
-                    onClose()
-                  }}
-                >
-                  <ExternalLinkIcon />
-                  {t("memory.fromSession", { title: session.title || t("common.untitled") })}
+                <Button type="button" variant="ghost" size="sm" className="justify-start text-muted-foreground" onClick={() => { invoke(Events["navigation.go"], { name: "chat", sessionId: session.id }); onClose() }}>
+                  <ExternalLinkIcon />{t("memory.fromSession", { title: session.title || t("common.untitled") })}
                 </Button>
               )}
             </FieldGroup>
             <DialogFooter className="sm:justify-between">
-              {entry ? (
+              {entry && !isJournal ? (
                 <Button type="button" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setConfirmDelete(true)}>
-                  <Trash2Icon />
-                  {t("common.delete")}
+                  <Trash2Icon />{t("common.delete")}
                 </Button>
-              ) : (
-                <span />
-              )}
+              ) : <span />}
               <div className="flex flex-col-reverse gap-2 sm:flex-row">
-                <Button type="button" variant="outline" onClick={onClose}>
-                  {t("common.cancel")}
-                </Button>
-                <Button type="submit" disabled={saving || loading}>
-                  {saving && <Spinner />}
-                  {t("common.save")}
-                </Button>
+                <Button type="button" variant="outline" onClick={onClose}>{t("common.cancel")}</Button>
+                {!isJournal && <Button type="submit" disabled={saving || loading}>{saving && <Spinner />}{t("common.save")}</Button>}
               </div>
             </DialogFooter>
           </form>
@@ -177,9 +194,7 @@ export function MemoryDialog({ open, entry, topics, onClose }: { open: boolean; 
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={remove}>
-              {t("common.delete")}
-            </AlertDialogAction>
+            <AlertDialogAction variant="destructive" onClick={remove}>{t("common.delete")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

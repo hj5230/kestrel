@@ -1,6 +1,7 @@
 import type { AgentTool, AgentToolResult, AgentToolUpdateCallback } from "@mariozechner/pi-agent-core";
 import type { Static, TSchema } from "typebox";
-import type { AppSettings, Question, QuestionAnswer, Todo } from "../../shared/protocol";
+import type { AppSettings, ChatMessage, Question, QuestionAnswer, Todo } from "../../shared/protocol";
+import type { RecallWindowState } from "../memory/recall";
 
 export type ToolCategory = "read" | "edit" | "exec" | "network" | "mcp" | "meta";
 
@@ -19,6 +20,10 @@ export interface ToolContext {
   settings: () => AppSettings;
   readFiles: Map<string, number>;
   readMemories?: Map<string, string>;
+  recentMessages?: () => ChatMessage[];
+  recallState?: RecallWindowState;
+  callerTag?: string;
+  allowJournalWrite?: boolean;
   setTodos: (todos: Todo[]) => void;
   runSubagent: (req: SubagentRequest, signal: AbortSignal | undefined, onProgress: (details: any) => void) => Promise<string>;
   /** Put questions to the user and wait. Resolves to null when they dismiss it or the run is aborted. */

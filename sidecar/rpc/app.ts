@@ -5,7 +5,6 @@ import * as store from "../db";
 import { emit } from "../hub";
 import { memoryConfigured } from "../memory-config";
 import { cancelMemoryWork, memoryConfigKey, prepareMemory } from "../memory-retrieval";
-import { drainMemoryJobs } from "../memory-jobs";
 import { DEFAULT_BASH_WHITELIST } from "../permissions";
 import { historyStatus, rebuildHistory, setHistorySources, syncHistory } from "../history";
 import { convertImage, mediaStatus } from "../media";
@@ -31,7 +30,7 @@ function applySettings(prev: AppSettings, next: AppSettings, keys: string[]) {
   }
   if (memoryConfigKey(prev) !== memoryConfigKey(next)) cancelMemoryWork();
   if (keys.some((k) => k.startsWith("memory")) && next.memoryEnabled && memoryConfigured(next)) {
-    void prepareMemory(next).then(() => drainMemoryJobs()).catch((e) => log.warn("memory could not be prepared", e));
+    void prepareMemory(next).catch((e) => log.warn("memory could not be prepared", e));
   }
   if (keys.includes("historySources")) {
     setHistorySources(next.historySources);

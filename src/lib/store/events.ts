@@ -16,6 +16,7 @@ import {
   mcpServers,
   mergeJobs,
   memoryRev,
+  routinesRev,
   connected,
   remoteStatus,
   pairedMac,
@@ -128,6 +129,9 @@ export function applyServerEvent(e: SequencedServerEvent) {
       break
     case "memory_changed":
       memoryRev.value++
+      break
+    case "routines_updated":
+      routinesRev.value++
       break
     case "models_updated":
       void refreshProviders().catch(() => {})

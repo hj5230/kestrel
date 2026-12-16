@@ -34,6 +34,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   memoryEmbedding: { api: "ollama", url: "", model: "", apiKey: "" },
   memoryReranker: { url: "", model: "", apiKey: "" },
   memoryMinScore: 0.1,
+  memoryJournalBeta: false,
+  memoryRoutineModel: "",
+  memoryDayStartHour: 4,
+  memoryJournalIntervalHours: 4,
+  memoryGovernanceHour: 4,
   proxyMode: "env",
   proxyUrl: "",
   tavilyApiKey: "",
@@ -88,6 +93,9 @@ const RANGES: Partial<Record<keyof AppSettings, [number, number]>> = {
   bashTimeoutSec: [5, 600],
   bashConcurrency: [1, 16],
   memoryMinScore: [0, 1],
+  memoryDayStartHour: [0, 12],
+  memoryJournalIntervalHours: [1, 24],
+  memoryGovernanceHour: [0, 23],
   remotePort: [1024, 65535],
 };
 

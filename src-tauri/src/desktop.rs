@@ -26,7 +26,10 @@ fn toggle_devtools(window: tauri::WebviewWindow) {
 }
 
 fn spawn_backend(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
-    let data_dir = app.path().app_data_dir()?;
+    let data_dir = match std::env::var("KESTREL_DATA_DIR") {
+        Ok(dir) if !dir.trim().is_empty() => std::path::PathBuf::from(dir),
+        _ => app.path().app_data_dir()?,
+    };
     std::fs::create_dir_all(&data_dir)?;
     let token = uuid::Uuid::new_v4().simple().to_string();
     #[cfg(unix)]
