@@ -69,8 +69,9 @@ export const sessionHandlers: Record<string, Handler> = {
     emit({ type: "session_deleted", id });
     return true;
   },
-  "sessions.fork": ({ id, seq }) => {
-    const s = forkSession(id, seq, appInfo().dataDir);
+  "sessions.fork": ({ id, seq }: { id: string; seq?: number }) => {
+    const upto = seq ?? (store.db.query("SELECT COALESCE(MAX(seq), -1) AS seq FROM messages WHERE session_id = ?").get(id) as { seq: number }).seq;
+    const s = forkSession(id, upto, appInfo().dataDir);
     emit({ type: "session_updated", session: s });
     return s;
   },

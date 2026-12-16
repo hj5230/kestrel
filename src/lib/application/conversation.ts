@@ -20,7 +20,7 @@ export const conversationCommands = {
   "sessions.create": wire<Partial<SessionInfo>, SessionInfo>("sessions.create"),
   "sessions.update": wire<Id & { patch: Partial<SessionInfo> }, SessionInfo>("sessions.update"),
   "sessions.delete": wire<Id, true>("sessions.delete"),
-  "sessions.fork": wire<Id & { seq: number }, SessionInfo>("sessions.fork"),
+  "sessions.fork": wire<Id & { seq?: number }, SessionInfo>("sessions.fork"),
   "sessions.detach": wire<Id, SessionInfo>("sessions.detach"),
   "sessions.merge": wire<Id & { into: string; instructions?: string }, MergeJob>("sessions.merge"),
   "chat.send": wire<SessionId & MessageInput & { mode?: "auto" | "steer" | "followUp"; clientMsgId?: string }, true>("chat.send"),

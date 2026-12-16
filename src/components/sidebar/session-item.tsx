@@ -2,13 +2,12 @@
 import { Events, invoke } from "@/lib/application"
 // sits, the row menu, and for forks the branch line under their source.
 import { useEffect, useRef, useState } from "preact/hooks"
-import { ArchiveIcon, ChevronDownIcon, CircleAlertIcon, DownloadIcon, FolderOpenIcon, GitMergeIcon, MoreHorizontalIcon, PencilIcon, PinIcon, PinOffIcon, SplitIcon, Trash2Icon } from "lucide-react"
+import { ArchiveIcon, ChevronDownIcon, CircleAlertIcon, CopyIcon, GitForkIcon, GitMergeIcon, MoreHorizontalIcon, PencilIcon, PinIcon, PinOffIcon, SplitIcon, Trash2Icon } from "lucide-react"
 import type { SessionInfo } from "@shared/protocol"
 import { SidebarMenuAction, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { relativeTime, shortPath } from "@/lib/format"
 import { appInfo, route, unseen } from "@/lib/application/state"
-import { isMobileApp } from "@/lib/platform"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
@@ -127,29 +126,39 @@ export function SessionItem({
           </SidebarMenuAction>
         </DropdownMenuTrigger>
         <DropdownMenuContent side="right" align="start" className="w-48">
-          <DropdownMenuItem onSelect={onRename}>
-            <PencilIcon />
-            {t("common.rename")}
-          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => invoke(Events["sessions.update"], { id: s.id, patch: { pinned: !s.pinned } })}>
             {s.pinned ? <PinOffIcon /> : <PinIcon />}
             {s.pinned ? t("sidebar.unpin") : t("sidebar.pin")}
           </DropdownMenuItem>
+          <DropdownMenuItem onSelect={onRename}>
+            <PencilIcon />
+            {t("common.rename")}
+          </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={async () => {
-              const md = await invoke(Events["sessions.export"], { id: s.id })
-              invoke(Events["exports.downloadText"], { filename: `${s.title || "session"}.md`, content: md })
+              try {
+                const forked = await invoke(Events["sessions.fork"], { id: s.id })
+                invoke(Events["navigation.openSession"], forked.id)
+                toast.success(t("chat.forked"))
+              } catch (e: any) {
+                toast.error(e.message)
+              }
             }}
           >
-            <DownloadIcon />
-            {t("sidebar.exportMd")}
+            <GitForkIcon />
+            {t("sidebar.fork")}
           </DropdownMenuItem>
-          {!isMobileApp && (
-            <DropdownMenuItem onSelect={() => invoke(Events["app.open"], { path: s.cwd })}>
-              <FolderOpenIcon />
-              {t("sidebar.openFolder")}
-            </DropdownMenuItem>
-          )}
+          <DropdownMenuItem
+            onSelect={() => {
+              navigator.clipboard.writeText(s.id).then(
+                () => toast.success(t("common.copied")),
+                (e) => toast.error(String(e?.message ?? e)),
+              )
+            }}
+          >
+            <CopyIcon />
+            {t("sidebar.copySessionId")}
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           {parent && (
             <DropdownMenuItem onSelect={() => onMerge(parent)}>
