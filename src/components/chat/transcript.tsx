@@ -13,6 +13,7 @@ import { t, type MessageKey } from "@/lib/i18n"
 import { settings, type DetailState } from "@/lib/application/state"
 import { cn } from "@/lib/utils"
 import { StepView, ProcessGroup } from "./process-group"
+import { FlipLabel } from "./flip-label"
 import { buildItems, isDisplayRow, toRows, type Runtime, type Row } from "./transcript-rows"
 import { useRowWindow } from "./use-row-window"
 import { ImageSessionContext } from "./use-image-src"
@@ -203,7 +204,7 @@ export function Transcript({
       {standalonePhase && (
         <div className={cn("flex min-w-0 items-center gap-2 py-1 text-[13px] pointer-coarse:text-sm text-muted-foreground pointer-coarse:min-h-10", tail)}>
           <Spinner className="size-3.5 shrink-0" />
-          <span className="min-w-0 truncate text-shimmer">{standalonePhase}</span>
+          <FlipLabel text={standalonePhase} className="text-shimmer" />
         </div>
       )}
       {lastAssistantError && (

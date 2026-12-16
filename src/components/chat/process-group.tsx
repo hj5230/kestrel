@@ -8,6 +8,7 @@ import { t } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { stepChevron, stepGuide, stepRow } from "./step-row"
 import { Fold } from "./fold"
+import { FlipLabel } from "./flip-label"
 import { toolState, describeGroup, type Runtime, type Step } from "./transcript-rows"
 
 export function StepView({ step, rt, expand, onOpenSubagent }: { step: Step; rt: Runtime; expand: boolean; onOpenSubagent?: (id: string) => void }) {
@@ -69,7 +70,7 @@ export function ProcessGroup({
         ) : (
           <ListTreeIcon className="size-3.5 shrink-0" />
         )}
-        <span className={cn("min-w-0 truncate", (active || phase) && !waiting && "text-shimmer")}>{label}</span>
+        <FlipLabel text={label} className={cn((active || phase) && !waiting && "text-shimmer")} />
         {failed > 0 && <span className="shrink-0 text-xs text-destructive tabular-nums">· {t("group.failed", { n: failed })}</span>}
         {expandable && <ChevronRightIcon className={cn(stepChevron, open && "rotate-90")} />}
       </button>

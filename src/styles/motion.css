@@ -25,6 +25,21 @@
   .greet-char { animation: none; }
 }
 
+/* Status label roll-up ticker when a running step/phase changes text. */
+@keyframes flip-up-in {
+  from { opacity: 0; transform: translateY(75%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes flip-up-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-75%); }
+}
+.flip-up-in { animation: flip-up-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.flip-up-out { animation: flip-up-out 200ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .flip-up-in, .flip-up-out { animation: none; }
+}
+
 /* Folding panel: the single row track animates between 0fr and 1fr, so the height follows the content without
    measuring it. The child must be allowed to shrink below its content, hence min-height 0. */
 .fold {
