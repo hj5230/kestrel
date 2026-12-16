@@ -1,6 +1,6 @@
 // Server events applied to the app's state: sessions, transcripts, runs, requests, and the cues and
 // notifications that go with a finished, waiting or failed run.
-import type { SequencedServerEvent } from "@shared/protocol"
+import type { SequencedServerEvent, StoredMessage } from "@shared/protocol"
 import { toast } from "sonner"
 import { appEvents } from "../application/topics"
 import { markConnected, markDisconnected } from "../connection-state"
@@ -33,6 +33,8 @@ import {
   upsertSession,
 } from "../store"
 import { enqueueOrApply, fullReconcile, onSyncEvent } from "./reconcile"
+import { persistDetail } from "./detail-load"
+import { dropDetail } from "./detail-cache"
 
 export async function notify(title: string, body: string) {
   if (!isTauri || document.hasFocus()) return
@@ -48,6 +50,17 @@ export let eventsWired = false
 let legacyFallbackTimer: ReturnType<typeof setTimeout> | null = null
 let lastSyncAt = 0
 
+export function appendStoredMessage(messages: StoredMessage[], incoming: StoredMessage): StoredMessage[] {
+  if (messages.some((m) => m.seq === incoming.seq)) return messages
+  if (incoming.message.role === "user" && !incoming.message.merge) {
+    const pendingIdx = messages.findIndex((m) => m.seq < 0)
+    if (pendingIdx !== -1) {
+      return [...messages.slice(0, pendingIdx), ...messages.slice(pendingIdx + 1), incoming]
+    }
+  }
+  return [...messages, incoming]
+}
+
 export function applyServerEvent(e: SequencedServerEvent) {
   switch (e.type) {
     case "sync":
@@ -60,12 +73,15 @@ export function applyServerEvent(e: SequencedServerEvent) {
       markSeen(e.id)
       sessions.value = sessions.value.filter((s) => s.id !== e.id)
       details.delete(e.id)
+      void dropDetail(pairedMac.peek()?.fingerprint ?? "", e.id)
       if (route.value.name === "chat" && route.value.sessionId === e.id) route.value = { name: "home" }
       break
     case "message_appended":
-      patchDetail(e.sessionId, (d) =>
-        d.messages.some((m) => m.seq === e.stored.seq) ? d : { ...d, messages: [...d.messages, e.stored] },
-      )
+      patchDetail(e.sessionId, (d) => {
+        const next = appendStoredMessage(d.messages, e.stored)
+        return next === d.messages ? d : { ...d, messages: next }
+      })
+      persistDetail(e.sessionId)
       break
     case "messages_reset":
       if (details.get(e.sessionId)?.value) loadDetail(e.sessionId).catch(() => {})
@@ -94,7 +110,20 @@ export function applyServerEvent(e: SequencedServerEvent) {
       })
       break
     case "queue":
-      patchDetail(e.sessionId, (d) => ({ ...d, queued: e.queued }))
+      patchDetail(e.sessionId, (d) => {
+        let messages = d.messages
+        if (e.queued.length > d.queued.length && messages.some((m) => m.seq < 0)) {
+          const queuedTexts = new Set(e.queued.map((q) => q.text))
+          messages = messages.filter((m) => {
+            if (m.seq >= 0 || m.message.role !== "user") return true
+            const txt = typeof m.message.content === "string"
+              ? m.message.content
+              : m.message.content.find((b) => b.type === "text")?.text ?? ""
+            return !queuedTexts.has(txt)
+          })
+        }
+        return { ...d, messages, queued: e.queued }
+      })
       break
     case "approval_request":
       patchDetail(e.request.sessionId, (d) => ({ ...d, approvals: [...d.approvals.filter((a) => a.id !== e.request.id), e.request] }))
@@ -145,6 +174,7 @@ export function applyServerEvent(e: SequencedServerEvent) {
       else toast.info(e.text)
       break
     case "run_finished":
+      persistDetail(e.sessionId)
       if (!(route.value.name === "chat" && route.value.sessionId === e.sessionId && document.visibilityState === "visible")) {
         setUnseen(new Set(unseen.value).add(e.sessionId))
       }

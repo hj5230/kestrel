@@ -15,7 +15,7 @@ import { conversationCommands, conversationQueries } from "./conversation"
 import { extensionsCommands, extensionsQueries } from "./extensions"
 import { createRegistry } from "./registry"
 import { remoteCommands, remoteQueries } from "./remote"
-import { startSession, sendDraft } from "./draft"
+import { startSession, sendDraft, updateSessionOptimistic } from "./draft"
 import { prefetchDetail } from "../store/detail-load"
 import { pickFilePaths } from "../attach"
 import { openLink } from "../links"
@@ -32,6 +32,7 @@ export const { invoke, Events } = createRegistry({
   ...catalogCommands,
   ...conversationCommands,
   ...extensionsCommands,
+  "sessions.update": updateSessionOptimistic,
   "app.open": systemCommands["app.open"],
   "history.rebuild": systemCommands["history.rebuild"],
   "remote.tailscaleInstall": remoteCommands["remote.tailscaleInstall"],
