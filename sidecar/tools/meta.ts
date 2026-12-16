@@ -3,8 +3,10 @@ import path from "node:path";
 import { Type } from "typebox";
 import type { ChatMessage, Todo } from "../../shared/protocol";
 import * as store from "../db";
+import { appInfo } from "../app-info";
 import { collapseHome } from "../env";
-import { freshHistory, isHistoryKey, readHistory, searchHistory } from "../history";
+import { freshHistory, isHistoryKey, readHistory } from "../history";
+import { searchSessionsHybrid } from "../history/semantic";
 import { findSkill } from "../skills";
 import { text, defineTool, type KestrelTool, type ToolContext } from "./types";
 
@@ -90,39 +92,52 @@ export function createSearchSessionsTool(ctx: ToolContext): KestrelTool {
     label: "Search sessions",
     category: "read",
     description:
-      "Full-text search across the user's past conversations: those in this app, and those other agent apps keep on this Mac " +
-      "(Claude Code, Codex, Cursor). Use when the user refers to earlier work ('earlier we…', 'that thing from last week', " +
-      "'what did I ask Claude Code about …'). Returns session ids with snippets; then use read_session to read one. " +
-      "Ids from other apps look like 'claude-code:<id>'. Narrow with source or project when the user says which app or folder.",
+      "Multi-channel search (FTS5 full-text + dense semantic scene vectors + rerank) across past conversations in Kestrel and other agent apps on this Mac " +
+      "(Claude Code, Codex, Cursor). Use when referring to earlier discussions or scenes ('earlier we…', 'that conversation last month'). " +
+      "Returns session ids, scores, and surrounding turn snippets; then use read_session to read full context.",
     parameters: Type.Object({
-      query: Type.String({ description: "Keywords (3+ characters each match best, CJK supported)" }),
+      query: Type.String({ description: "Natural-language query or keywords (CJK supported)" }),
       limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 50 })),
       source: Type.Optional(Type.String({ description: "all (default), kestrel, claude-code, codex or cursor" })),
       project: Type.Optional(Type.String({ description: "Only other-app sessions whose working folder contains this text" })),
     }),
-    async execute(_id, params) {
-      const limit = params.limit ?? 20;
+    async execute(_id, params, signal) {
+      const t0 = performance.now();
+      const limit = params.limit ?? 15;
       const source = params.source ?? "all";
-      const own = source === "all" || source === "kestrel" ? store.searchMessages(params.query, limit, ctx.sessionId) : [];
-      const lines = own.map(
-        (h) => `- session ${h.sessionId} "${h.title || "untitled"}" (${stamp(h.updatedAt)})\n  ${h.role}#${h.seq}: ${h.snippet}`,
+      let dataDir = path.dirname(store.dbPath || "/tmp/kestrel");
+      try { dataDir = appInfo().dataDir; } catch {}
+      const res = await searchSessionsHybrid({
+        settings: ctx.settings?.() ?? store.getSettings(),
+        dataDir,
+        query: params.query,
+        limit,
+        source,
+        project: params.project,
+        excludeSessionId: ctx.sessionId,
+        signal,
+      });
+      const ms = Math.round(performance.now() - t0);
+      store.recordMemoryEvent(
+        "session_search",
+        {
+          query: params.query.slice(0, 200),
+          source,
+          channelHits: { fts: res.ftsCount, dense: res.denseCount },
+          returnedCount: res.hits.length,
+          topScores: res.hits.slice(0, 5).map((h) => Number(h.score.toFixed(3))),
+          fallbackUsed: res.fallbackUsed,
+        },
+        { sessionId: ctx.sessionId, durationMs: ms },
       );
-      let note = "";
-      let others: ReturnType<typeof searchHistory> = [];
-      if (source !== "kestrel") {
-        const { complete } = await freshHistory();
-        others = searchHistory(params.query, { limit, source, project: params.project });
-        if (!complete) note = "\n\n(Other apps' sessions are still being indexed; results may be incomplete. Try again shortly.)";
-      }
-      for (const h of others) {
+      const note = res.incompleteExternal ? "\n\n(Other apps' sessions are still being indexed; results may be incomplete.)" : "";
+      if (!res.hits.length) return { content: text("No matching sessions." + note), details: { hits: [] } };
+      const lines = res.hits.map((h) => {
+        const tag = h.source === "kestrel" ? "" : `[${SOURCE_NAMES[h.source] ?? h.source}] `;
         const where = h.cwd ? `, ${collapseHome(h.cwd)}` : "";
-        lines.push(
-          `- [${SOURCE_NAMES[h.source] ?? h.source}] session ${h.key} "${h.title || "untitled"}" (${stamp(h.updatedAt)}${where})\n` +
-            h.matches.map((m) => `  ${m.role}${m.seq >= 0 ? `#${m.seq}` : ""}: ${m.snippet}`).join("\n"),
-        );
-      }
-      if (!lines.length) return { content: text("No matching sessions." + note), details: { hits: [] } };
-      return { content: text(lines.join("\n") + note), details: { hits: own, others } };
+        return `- ${tag}session ${h.sessionId} "${h.title}" (${stamp(h.updatedAt)}${where}, seq#${h.seq}, score=${h.score.toFixed(2)}, via=${h.via})\n  ${h.snippet.replace(/\n/g, "\n  ")}`;
+      });
+      return { content: text(lines.join("\n") + note), details: { hits: res.hits } };
     },
   });
 }

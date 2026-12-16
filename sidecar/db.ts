@@ -10,6 +10,7 @@ export { listProviders, getProvider, upsertProvider, deleteProvider, listModels,
 export { listSessions, listForkTitles, getSession, insertSession, updateSession, addSessionUsage, setContextTokens, deleteSession } from "./db/sessions";
 export { loadMessages, appendMessage, truncateMessages, copyMessages, rewriteSessionPathPrefix, listCompactions, addCompaction, searchMessages } from "./db/messages";
 export { recordUsage, recordToolEvent, usageSummary } from "./db/usage";
+export { recordMemoryEvent, recordImpressions, recordOpens, getMemoryStatsMap, recordGovernanceEvent, listGovernanceEventsSince, memoryMetricsSummary } from "./db/telemetry";
 export { listDevices, addDevice, deviceByTokenHash, touchDevice, deleteDevice, deleteAllDevices, type DeviceRow } from "./db/devices";
 
 export function openDb(dataDir: string, dev: boolean) {

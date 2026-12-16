@@ -8,7 +8,8 @@ import { mcpStatuses, removeMcp, restartMcp } from "../mcp";
 import { memoryConfigured, validateMemoryEndpoint } from "../memory-config";
 import { memoryConfigKey, testMemoryModels, memoryStatus, prepareMemory, resetMemoryIndex } from "../memory-retrieval";
 import { memoryJobCounts, retryMemoryJobs } from "../memory-jobs";
-import { deleteMemory, getMemory, listMemories, writeMemory, type MemoryInput } from "../memory";
+import { allMemories, deleteMemory, getMemory, listMemories, writeMemory, type MemoryInput } from "../memory";
+import { loadTagSchema, tagVocabulary } from "../memory/tags";
 import { newId } from "../sessions";
 import { logger } from "../log";
 import { discoverSkills, listSlashCommands } from "../skills";
@@ -72,7 +73,15 @@ export const extensionHandlers: Record<string, Handler> = {
     return { ...memoryStatus(store.getSettings()), ...memoryJobCounts() };
   },
   "memory.retry": () => { retryMemoryJobs(); return true; },
-  "memory.list": () => listMemories(),
+  "memory.list": () => {
+    const stats = store.getMemoryStatsMap();
+    return listMemories().map((m) => {
+      const st = stats.get(m.id);
+      return st ? { ...m, impressions: st.impressions, opens: st.opens } : m;
+    });
+  },
+  "memory.metrics": ({ days }: { days?: number }) => store.memoryMetricsSummary(days ?? 30, allMemories()),
+  "memory.tags": () => ({ schema: loadTagSchema(), vocabulary: tagVocabulary(listMemories()) }),
   "memory.get": ({ id }: { id: string }) => {
     const m = getMemory(id);
     if (!m) throw new Error(`No memory ${id}`);

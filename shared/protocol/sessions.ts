@@ -34,7 +34,7 @@ export interface SessionInfo {
   permissionMode: PermissionMode;
   pinned: boolean;
   archived: boolean;
-  kind: "main" | "subagent";
+  kind: "main" | "subagent" | "routine";
   parentId: string | null;
   createdAt: number;
   updatedAt: number;

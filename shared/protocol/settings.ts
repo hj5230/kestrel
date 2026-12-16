@@ -29,8 +29,9 @@ export interface SkillInfo {
   source: string;
 }
 
-/** What a memory is about; steers what the agent saves and how the settings page groups it. */
-export type MemoryType = "user" | "feedback" | "project" | "reference";
+/** Official Memory v2 kinds; replaces legacy user/feedback/project/reference with explicit semantics. */
+export type MemoryKind = "self" | "person" | "setting" | "period" | "event" | "project" | "rule" | "knowledge" | "journal";
+export type MemoryType = MemoryKind;
 
 export interface MemoryModelEndpoint {
   url: string;
@@ -67,12 +68,19 @@ export interface MemorySummary {
   aliases: string[];
   topic: string;
   name: string;
-  type: MemoryType;
+  kind: MemoryKind;
+  /** Back-compat alias for `kind`. */
+  type: MemoryKind;
+  tags: string[];
+  when?: string;
   /** One line shown in the agent's index; decides whether the agent opens the memory. */
   description: string;
   /** Session that created it, when it was saved during a chat. */
   source: string;
+  createdAt: number;
   modifiedAt: number;
+  impressions?: number;
+  opens?: number;
 }
 
 export interface MemoryEntry extends MemorySummary {
@@ -128,6 +136,16 @@ export interface AppSettings {
   memoryReranker: MemoryModelEndpoint;
   /** Normalized reranker score required for automatic full-text disclosure. */
   memoryMinScore: number;
+  /** Beta: background journal (day/week/month) and governance routines for memory. */
+  memoryJournalBeta: boolean;
+  /** `providerId::modelId` used by memory journal & governance routines; empty = default model. */
+  memoryRoutineModel: string;
+  /** Local hour (0–12) at which a logical day begins for journals (default 4 = 4:00 AM). */
+  memoryDayStartHour: number;
+  /** Hours between cascading journal routine runs (default 4). */
+  memoryJournalIntervalHours: number;
+  /** Local hour (0–23) for nightly memory governance routine (default 4). */
+  memoryGovernanceHour: number;
   proxyMode: "env" | "none" | "custom";
   proxyUrl: string;
   /** Tavily API key. The web_search tool exists only while this is set. */

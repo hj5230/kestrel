@@ -168,4 +168,64 @@ export const MIGRATIONS: string[] = [
   CREATE UNIQUE INDEX merge_source_active ON merge_jobs(source_id)
     WHERE state IN ('queued', 'running', 'ready');`,
   `ALTER TABLE models ADD COLUMN modalities TEXT;`,
+  `CREATE TABLE IF NOT EXISTS memory_stats (
+    memory_id TEXT PRIMARY KEY,
+    impressions INTEGER NOT NULL DEFAULT 0,
+    opens INTEGER NOT NULL DEFAULT 0,
+    last_exposed_at INTEGER NOT NULL DEFAULT 0,
+    last_opened_at INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE IF NOT EXISTS memory_governance_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    memory_id TEXT NOT NULL,
+    locator TEXT NOT NULL,
+    action TEXT NOT NULL,
+    target_id TEXT,
+    summary TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS memory_gov_time ON memory_governance_events(created_at DESC);
+  CREATE TABLE IF NOT EXISTS memory_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT,
+    turn_seq INTEGER,
+    event_type TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    duration_ms INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS memory_events_type_time ON memory_events(event_type, created_at DESC);
+  CREATE INDEX IF NOT EXISTS memory_events_session_time ON memory_events(session_id, created_at DESC);
+  CREATE TABLE IF NOT EXISTS routines (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    schedule_json TEXT NOT NULL,
+    state_json TEXT NOT NULL DEFAULT '{}',
+    last_run_at INTEGER,
+    next_run_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS routine_runs (
+    id TEXT PRIMARY KEY,
+    routine_id TEXT NOT NULL REFERENCES routines(id) ON DELETE CASCADE,
+    trigger TEXT NOT NULL,
+    status TEXT NOT NULL,
+    skipped_reason TEXT,
+    started_at INTEGER NOT NULL,
+    finished_at INTEGER,
+    duration_ms INTEGER,
+    input_summary TEXT,
+    output_summary TEXT,
+    stats_json TEXT NOT NULL DEFAULT '{}',
+    usage_input INTEGER NOT NULL DEFAULT 0,
+    usage_output INTEGER NOT NULL DEFAULT 0,
+    usage_cache_read INTEGER NOT NULL DEFAULT 0,
+    usage_cost REAL NOT NULL DEFAULT 0,
+    error TEXT
+  );
+  CREATE INDEX IF NOT EXISTS routine_runs_lookup ON routine_runs(routine_id, started_at DESC);`,
 ];

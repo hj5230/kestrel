@@ -1,22 +1,27 @@
 // Notes the agent keeps across sessions, stored as plain Markdown files the user can also read and edit:
-//   ~/.kestrel/memory/<topic>/<name>.md   (frontmatter: name, description, type, source, modified)
-// Files, not a database, so they survive reinstalls, diff cleanly and can be synced or edited by hand. Listing is
-// a directory scan; semantic vectors live in a rebuildable SQLite index beside these files.
-// Deleted notes move to .trash instead of vanishing, because the agent can delete on its own.
+//   ~/.kestrel/memory/<topic>/<name>.md  or  ~/.kestrel/memory/journal/{day,week,month}/<date>.md
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
-import type { MemoryEntry, MemoryEvidence, MemorySummary, MemoryType } from "../shared/protocol";
+import type { MemoryEntry, MemoryEvidence, MemoryKind, MemorySummary } from "../shared/protocol";
 import { HOME } from "./env";
 import { parseFrontmatter } from "./skills";
 import { atomicWrite } from "./memory/write";
 export { validateMemoryInput, writeMemory, deleteMemory, type MemoryInput } from "./memory/write";
 
-export const MEMORY_TYPES: MemoryType[] = ["user", "feedback", "project", "reference"];
+export const MEMORY_KINDS: MemoryKind[] = ["self", "person", "setting", "period", "event", "project", "rule", "knowledge", "journal"];
+/** Back-compat alias. */
+export const MEMORY_TYPES: MemoryKind[] = MEMORY_KINDS;
 
-export const LIMITS = { topic: 40, name: 60, description: 200, content: 8000, entries: 10000, trash: 100 };
+const LEGACY_TYPE_MAP: Record<string, MemoryKind> = {
+  user: "self",
+  feedback: "rule",
+  project: "project",
+  reference: "knowledge",
+};
 
-// Content hashes detect both app updates and edits made in an external editor.
+export const LIMITS = { topic: 40, name: 60, description: 200, content: 2000, journalContent: 3000, tags: 20, entries: 10000, trash: 100 };
+
 export const hashMemory = (value: string) => createHash("sha256").update(value).digest("hex");
 
 export function metadata<T>(value: string | undefined): T[] {
@@ -29,7 +34,7 @@ export function memoryDir(): string {
   return process.env.KESTREL_MEMORY_DIR || path.join(HOME, ".kestrel", "memory");
 }
 
-/** Lowercase, unicode-aware, dash-separated. Doubles as the path-traversal guard: the result never contains "/" or ".". */
+/** Lowercase, unicode-aware, dash-separated. Doubles as the path-traversal guard: never contains "/" or ".". */
 export function slug(s: string, max: number): string {
   return s
     .normalize("NFKC")
@@ -51,10 +56,16 @@ const SECRET_PATTERNS: [RegExp, string][] = [
   [/\b(?:password|passwd|secret|token|api[_-]?key)\s*[:=]\s*\S{8,}/i, "credential"],
 ];
 
-/** A stored credential could be disclosed into future prompts, long after the original conversation. */
 export function findSecret(text: string): string | null {
   for (const [re, label] of SECRET_PATTERNS) if (re.test(text)) return label;
   return null;
+}
+
+export function resolveKind(rawKind?: string, rawType?: string, topic?: string): MemoryKind {
+  if (topic?.startsWith("journal/")) return "journal";
+  const k = (rawKind ?? rawType ?? "").trim().toLowerCase();
+  if (MEMORY_KINDS.includes(k as MemoryKind)) return k as MemoryKind;
+  return LEGACY_TYPE_MAP[k] ?? "knowledge";
 }
 
 export interface Located {
@@ -73,55 +84,60 @@ function load(file: string, topic: string, name: string): Located | null {
   }
   const { attrs, body } = parseFrontmatter(src);
   const content = body.trim();
-  const modified = Date.parse(attrs.modified ?? "");
-  const type = MEMORY_TYPES.includes(attrs.type as MemoryType) ? (attrs.type as MemoryType) : "reference";
+  const modified = Date.parse(attrs.modified ?? attrs.updated ?? "");
+  const created = Date.parse(attrs.created ?? "");
+  const modifiedAt = Number.isFinite(modified) ? modified : mtime;
+  const createdAt = Number.isFinite(created) ? created : modifiedAt;
+  const kind = resolveKind(attrs.kind, attrs.type, topic);
+  const locator = `${topic}/${name}`;
+  const tags = metadata<string>(attrs.tags).filter((v) => typeof v === "string");
+  const when = attrs.when?.trim() || undefined;
   return {
     file,
     entry: {
-      id: /^mem_[a-zA-Z0-9-]+$/.test(attrs.memory_id ?? "") ? attrs.memory_id : `mem_${hashMemory(`${topic}/${name}`).slice(0, 24)}`,
-      locator: `${topic}/${name}`,
+      id: /^mem_[a-zA-Z0-9-]+$/.test(attrs.memory_id ?? "") ? attrs.memory_id : `mem_${hashMemory(locator).slice(0, 24)}`,
+      locator,
       revision: hashMemory(src),
       aliases: metadata<string>(attrs.aliases).filter((v) => typeof v === "string"),
       evidence: metadata<MemoryEvidence>(attrs.evidence).filter((e) => e && typeof e.sessionId === "string" && Number.isInteger(e.seq) && typeof e.quote === "string"),
       topic,
       name,
-      type,
+      kind,
+      type: kind,
+      tags,
+      ...(when ? { when } : {}),
       description: attrs.description || content.split("\n")[0]?.replace(/^#+\s*/, "").slice(0, LIMITS.description) || "",
       source: attrs.source ?? "",
-      modifiedAt: Number.isFinite(modified) ? modified : mtime,
+      createdAt,
+      modifiedAt,
       content,
     },
   };
 }
 
-// The locator follows the actual folder and file names, including manually added files that aren't slugs.
-// Stable IDs survive moves; copied files are assigned independent identities below.
-export function scan(): Located[] {
-  const root = memoryDir();
-  const out: Located[] = [];
-  let topics: fs.Dirent[];
-  try {
-    topics = fs.readdirSync(root, { withFileTypes: true });
-  } catch {
-    return out;
-  }
-  for (const t of topics) {
-    if (!t.isDirectory() || t.name.startsWith(".")) continue;
-    let files: fs.Dirent[];
-    try {
-      files = fs.readdirSync(path.join(root, t.name), { withFileTypes: true });
-    } catch {
-      continue;
-    }
-    for (const f of files) {
-      if (!f.isFile() || !f.name.endsWith(".md") || f.name.startsWith(".")) continue;
-      const loaded = load(path.join(root, t.name, f.name), t.name, f.name.slice(0, -3));
+function walkDir(root: string, relParts: string[], out: Located[]) {
+  if (relParts.length > 3) return;
+  const dir = relParts.length ? path.join(root, ...relParts) : root;
+  let entries: fs.Dirent[];
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+  for (const e of entries) {
+    if (e.name.startsWith(".")) continue;
+    if (e.isDirectory()) {
+      walkDir(root, [...relParts, e.name], out);
+    } else if (e.isFile() && e.name.endsWith(".md") && relParts.length >= 1) {
+      const topic = relParts.join("/");
+      const name = e.name.slice(0, -3);
+      const loaded = load(path.join(dir, e.name), topic, name);
       if (loaded) out.push(loaded);
     }
   }
+}
+
+export function scan(): Located[] {
+  const out: Located[] = [];
+  walkDir(memoryDir(), [], out);
   const ids = new Set<string>();
   for (const { entry } of out) {
-    // Files copied by hand receive their own identity during the next migration.
     if (ids.has(entry.id)) entry.id = `mem_${hashMemory(entry.locator).slice(0, 24)}`;
     ids.add(entry.id);
   }
@@ -155,7 +171,6 @@ export function migrateMemories(): number {
     const hasDate = Number.isFinite(Date.parse(attrs.modified ?? ""));
     const fields = `memory_id: "${l.entry.id}"\nschema: "2"\n` + (hasDate ? "" : `modified: "${new Date(l.entry.modifiedAt).toISOString()}"\n`);
     const header = original.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
-    // Remove superseded keys so a legacy schema or invalid date cannot override the new metadata.
     const preserved = (header?.[1] ?? "").replace(/^(?:memory_id|schema):.*(?:\r?\n|$)/gm, "");
     const next = header
       ? `---\n${fields}${hasDate ? preserved : preserved.replace(/^modified:.*(?:\r?\n|$)/gm, "")}\n---\n${original.slice(header[0].length)}`
@@ -166,7 +181,6 @@ export function migrateMemories(): number {
   return count;
 }
 
-/** Includes a deletion epoch so an in-flight background job cannot recreate a forgotten note. */
 export function memoryEpoch(): string {
   try { return fs.readFileSync(path.join(memoryDir(), ".deletion-epoch"), "utf8"); } catch { return ""; }
 }

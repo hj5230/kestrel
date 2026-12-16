@@ -7,7 +7,6 @@ import { createAskUserTool } from "../tools/ask";
 import { withEmptyArgsHint } from "../tools/empty-args";
 import { createEditTool, createGlobTool, createGrepTool, createLsTool, createReadTool, createWriteTool } from "../tools/fs-tools";
 import { memoryTools } from "../tools/memory";
-import { memoryConfigured } from "../memory-config";
 import { createReadSessionTool, createSearchSessionsTool, createSkillTool, createTaskTool, createTodoTool } from "../tools/meta";
 import { createRenderVisualTool } from "../tools/visual";
 import type { KestrelTool, ToolContext } from "../tools/types";
@@ -18,18 +17,23 @@ const builtin: Factory[] = [createReadTool, createWriteTool, createEditTool, cre
   createGrepTool, createBashTool, createBashOutputTool, createKillShellTool, createWebFetchTool,
   createSearchSessionsTool, createReadSessionTool];
 const profiles = {
-  chat: { builtin: [...builtin, createTodoTool, createAskUserTool], readOnlyMemory: false },
-  subagent: { builtin, readOnlyMemory: true },
+  chat: { builtin: [...builtin, createTodoTool, createAskUserTool], readOnlyMemory: false, includeRecall: true },
+  subagent: { builtin, readOnlyMemory: true, includeRecall: false },
+  routine: { builtin: [createSearchSessionsTool, createReadSessionTool], readOnlyMemory: false, includeRecall: false },
 };
 
 export function toolsFor(role: keyof typeof profiles, ctx: ToolContext): KestrelTool[] {
   const profile = profiles[role];
   const settings = ctx.settings();
   const tools = profile.builtin.map(make => make(ctx));
+  if (role === "routine") {
+    if (settings.memoryEnabled) tools.push(...memoryTools(ctx, { readOnly: false, includeRecall: false }));
+    return tools.map(withEmptyArgsHint);
+  }
   if (role === "chat" && settings.subagentsBeta) tools.push(createTaskTool(ctx));
   if (role === "chat" && settings.visualBeta) tools.push(createRenderVisualTool());
   if (settings.tavilyApiKey.trim()) tools.push(createWebSearchTool(ctx));
   if (discoverSkills(ctx.cwd()).length) tools.push(createSkillTool(ctx));
-  if (settings.memoryEnabled && memoryConfigured(settings)) tools.push(...memoryTools(ctx, { readOnly: profile.readOnlyMemory }));
+  if (settings.memoryEnabled) tools.push(...memoryTools(ctx, { readOnly: profile.readOnlyMemory, includeRecall: profile.includeRecall }));
   return [...tools, ...mcpTools()].map(withEmptyArgsHint);
 }

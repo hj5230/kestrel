@@ -8,8 +8,6 @@ import { st } from "../i18n";
 import { bookUsage, costOf } from "../side-model";
 import { selectTaskModel } from "../model/inference";
 import { discoverSkills } from "../skills";
-import { memoryConfigured } from "../memory-config";
-import { memoryConfigKey } from "../memory-retrieval";
 import type { KestrelTool } from "../tools/types";
 import { estimateContextTokens, findCutIndex, summarize, summaryMessage } from "./compaction";
 import { estimateMessageTokens, estimateTextTokens } from "../model/tokens";
@@ -24,16 +22,18 @@ export function contextBreakdown(runner: SessionRunner): ContextBreakdown {
   const settings = store.getSettings();
   const cfg = s.providerId && s.modelId ? store.getModel(s.providerId, s.modelId) : null;
   const window = cfg?.contextWindow ?? 128000;
-  const tools = setup.buildTools(runner, s.kind === "subagent");
+  const role = s.kind === "subagent" ? "subagent" : s.kind === "routine" ? "routine" : "chat";
+  const tools = setup.buildTools(runner, role);
   const schema = (t: KestrelTool) => estimateTextTokens(JSON.stringify([t.name, t.description, t.parameters]));
   const mcp = tools.filter((t) => t.category === "mcp");
   const builtIn = tools.filter((t) => t.category !== "mcp");
-  const prompt = buildSystemPrompt({
+  const prompt = runner.frozenSystemPrompt?.prompt ?? buildSystemPrompt({
     cwd: s.cwd,
     permissionMode: s.permissionMode,
     modelName: cfg?.name ?? s.modelId,
-    subagent: s.kind === "subagent",
-    mcpServers: mcpStatuses().filter((m) => m.state === "connected").map((m) => m.name),
+    subagent: role === "subagent",
+    routine: role === "routine",
+    mcpServers: role === "routine" ? [] : mcpStatuses().filter((m) => m.state === "connected").map((m) => m.name),
   });
   const instructions = collectInstructions(s.cwd).reduce((n, f) => n + estimateTextTokens(f.content), estimateTextTokens(settings.systemPromptAppend));
   const skills = discoverSkills(s.cwd).reduce((n, k) => n + estimateTextTokens(`- ${k.name}: ${k.description.replace(/\s+/g, " ").slice(0, 280)}\n`), 0);
@@ -73,13 +73,9 @@ export async function transformContext(runner: SessionRunner, messages: AgentMes
   const start = Math.min(runner.compaction?.cutSeq ?? 0, messages.length);
   const rest = messages.slice(start);
   const context = runner.compaction ? [summaryMessage(runner.compaction.summary), ...rest] : rest;
-  const settings = store.getSettings();
-  if (settings.memoryEnabled && memoryConfigured(settings)) runner.setPhase("recalling");
-  const result = await runner.memoryContext.inject(settings, context, messages, signal, (text) => emit({ type: "notice", sessionId: runner.rootId, level: "warn", text }));
-  if (memoryConfigKey(settings) !== memoryConfigKey(store.getSettings())) throw new Error("Memory configuration changed during retrieval. Retry the request.");
-  // The request goes out right after this returns; the reply's first event moves the phase on.
+  // No pre-LLM memory injection: memory_recall is an explicit tool inside the agent loop, keeping prefix cache intact.
   runner.setPhase("requesting");
-  return result;
+  return context;
 }
 
 export async function compact(runner: SessionRunner, opts: { auto: boolean; messages?: AgentMessage[]; signal?: AbortSignal; instructions?: string; full?: boolean }) {

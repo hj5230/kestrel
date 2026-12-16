@@ -23,7 +23,7 @@ let root: string;
 let current: string;
 const previousRoot = process.env.KESTREL_MEMORY_DIR;
 export const temp = () => fs.mkdtempSync(path.join(root, "case-"));
-export const input = (name = "tea", content = "The user likes jasmine tea.") => ({ topic: "preferences", name, type: "user" as const, description: `Preference: ${name}`, content });
+export const input = (name = "tea", content = "The user likes jasmine tea.") => ({ topic: "preferences", name, kind: "self" as const, type: "self" as const, description: `Preference: ${name}`, content });
 export const query = "What tea would I enjoy?";
 export const configure = () => store.saveSettings({ ...store.DEFAULT_SETTINGS, proxyMode: "none", autoCompact: false, memoryEmbedding: { api: "ollama", url: `http://127.0.0.1:${server.port}/embed`, model: "embedding", apiKey: "" }, memoryReranker: { url: `http://127.0.0.1:${server.port}/rerank`, model: "reranker", apiKey: "" } });
 export const textOf = (m: any) => typeof m.content === "string" ? m.content : m.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n");

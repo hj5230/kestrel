@@ -16,7 +16,8 @@ import { startServer } from "./server";
 import { watchSettingsFile } from "./rpc/app";
 import { cancelMemoryWork, initializeMemory, prepareMemory } from "./memory-retrieval";
 import { memoryConfigured } from "./memory-config";
-import { startMemoryJobs, stopMemoryJobs } from "./memory-jobs";
+import { startRoutineScheduler, stopRoutineScheduler } from "./routines/scheduler";
+import { indexSessionScenes } from "./history/semantic";
 import { configureLog, flushLogs, logger } from "./log";
 import { installProcessHooks } from "./log/hooks";
 
@@ -26,7 +27,7 @@ function arg(name: string): string | undefined {
 }
 
 const dev = process.argv.includes("--dev");
-const dataDir = arg("data-dir") ?? path.join(os.homedir(), "Library", "Application Support", "site.hj5230.kestrel");
+const dataDir = arg("data-dir") ?? process.env.KESTREL_DATA_DIR ?? path.join(os.homedir(), "Library", "Application Support", "site.hj5230.kestrel");
 const socket = arg("socket");
 const port = Number(arg("port") ?? (dev ? 47821 : 0));
 const token = arg("token") ?? (dev ? "dev" : crypto.randomUUID());
@@ -73,15 +74,19 @@ setTimeout(() => syncHistory().catch((e) => logger("history").warn("background s
 
 envReady.then(() => {
   const s = getSettings();
-  if (s.memoryEnabled && memoryConfigured(s)) void prepareMemory(s).catch((e) => logger("memory").warn("prepare failed", e));
-  startMemoryJobs();
+  if (s.memoryEnabled && memoryConfigured(s)) {
+    void prepareMemory(s)
+      .then(() => indexSessionScenes(s, dataDir))
+      .catch((e) => logger("memory").warn("prepare failed", e));
+  }
+  startRoutineScheduler();
   return startMcp();
 }).catch((e) => log.error("background start-up failed", e));
 
 async function shutdown(signal?: string) {
   log.info("shutting down", { signal });
   cancelMemoryWork();
-  stopMemoryJobs();
+  stopRoutineScheduler();
   shutdownRemote();
   killAllShells();
   await Promise.race([stopAllMcp(), new Promise((r) => setTimeout(r, 1500))]);

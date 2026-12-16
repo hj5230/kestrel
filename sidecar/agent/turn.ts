@@ -4,7 +4,6 @@ import * as store from "../db";
 import { shellEnvReady } from "../env";
 import { emit } from "../hub";
 import { st } from "../i18n";
-import { drainMemoryJobs } from "../memory-jobs";
 import type { SessionRunner } from "./session-runner";
 import * as setup from "./setup";
 import * as context from "./context";
@@ -86,10 +85,39 @@ async function run(runner: SessionRunner, fn: () => Promise<void>): Promise<void
     runner.emitSession();
     const s = store.getSession(runner.id);
     if (s?.kind === "main") {
+      recordTurnMemorySummary(runner.id, startSeq);
       emit({ type: "run_finished", sessionId: runner.id, title: s.title || st("sessionFallback"), ok });
-      void drainMemoryJobs();
     }
   }
+}
+
+function recordTurnMemorySummary(sessionId: string, startSeq: number) {
+  const msgs = store.loadMessages(sessionId).filter((m) => m.seq >= startSeq);
+  if (!msgs.length) return;
+  let calledRecall = false, calledSearch = false, calledRead = false, calledWrite = false, calledSessionSearch = false;
+  let totalToolCalls = 0, inputTokens = 0, cacheReadTokens = 0, cost = 0;
+  for (const { message: m } of msgs) {
+    if (m.role !== "assistant") continue;
+    for (const c of m.content) {
+      if (c.type !== "toolCall") continue;
+      totalToolCalls++;
+      if (c.name === "memory_recall") calledRecall = true;
+      else if (c.name === "memory_search") calledSearch = true;
+      else if (c.name === "memory_read") calledRead = true;
+      else if (c.name === "memory_write") calledWrite = true;
+      else if (c.name === "search_sessions") calledSessionSearch = true;
+    }
+    if (m.usage) {
+      inputTokens += m.usage.input ?? 0;
+      cacheReadTokens += m.usage.cacheRead ?? 0;
+      cost += m.usage.cost?.total ?? 0;
+    }
+  }
+  store.recordMemoryEvent(
+    "turn_memory_summary",
+    { calledRecall, calledSearch, calledRead, calledWrite, calledSessionSearch, totalToolCalls, inputTokens, cacheReadTokens, cost: Number(cost.toFixed(6)) },
+    { sessionId, turnSeq: startSeq },
+  );
 }
 
 export function start(runner: SessionRunner, fn: () => Promise<void>): Promise<void> {

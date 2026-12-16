@@ -16,6 +16,7 @@ import { modelHandlers } from "./rpc/models";
 import { sessionHandlers } from "./rpc/sessions";
 import { extensionHandlers } from "./rpc/extensions";
 import { fileHandlers } from "./rpc/files";
+import { routineHandlers } from "./rpc/routines";
 import { updateHandlers } from "./rpc/update";
 import { logHandlers } from "./rpc/log";
 import { logger } from "./log";
@@ -25,7 +26,7 @@ export type { Caller } from "./rpc/types";
 
 import { version as VERSION } from "../package.json";
 
-const handlers: Record<string, Handler> = { ...appHandlers, ...modelHandlers, ...sessionHandlers, ...extensionHandlers, ...fileHandlers, ...updateHandlers, ...logHandlers };
+const handlers: Record<string, Handler> = { ...appHandlers, ...modelHandlers, ...sessionHandlers, ...extensionHandlers, ...fileHandlers, ...routineHandlers, ...updateHandlers, ...logHandlers };
 
 const log = logger("rpc");
 // Log writes are the log itself and the stream is chatty; neither is worth a record per call.
