@@ -12,6 +12,7 @@ import { openHistoryDb, setHistorySources, syncHistory } from "./history";
 import { startMcp, stopAllMcp } from "./mcp";
 import { killAllShells } from "./tools/bash";
 import { setBrowserDataDir, shutdownBrowser } from "./browser/manager";
+import { shutdownComputer } from "./computer/driver";
 import { initRemote, shutdownRemote } from "./remote";
 import { startServer } from "./server";
 import { watchSettingsFile } from "./rpc/app";
@@ -92,7 +93,7 @@ async function shutdown(signal?: string) {
   shutdownRemote();
   shutdownBrowser();
   killAllShells();
-  await Promise.race([stopAllMcp(), new Promise((r) => setTimeout(r, 1500))]);
+  await Promise.race([Promise.all([stopAllMcp(), shutdownComputer()]), new Promise((r) => setTimeout(r, 1500))]);
   await flushLogs();
   process.exit(0);
 }

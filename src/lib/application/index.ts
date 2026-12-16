@@ -35,6 +35,7 @@ export const { invoke, Events } = createRegistry({
   "sessions.update": updateSessionOptimistic,
   "app.open": systemCommands["app.open"],
   "history.rebuild": systemCommands["history.rebuild"],
+  "computer.grantPermissions": systemCommands["computer.grantPermissions"],
   "remote.tailscaleInstall": remoteCommands["remote.tailscaleInstall"],
   "app.boot": () => boot(),
   "navigation.go": (next: Route) => {

@@ -11,6 +11,7 @@ import { createReadSessionTool, createSearchSessionsTool, createSkillTool, creat
 import { createRenderVisualTool } from "../tools/visual";
 import { createScheduleTool } from "../tools/schedule";
 import { browserTools } from "../tools/browser";
+import { computerTools } from "../tools/computer";
 import type { KestrelTool, ToolContext } from "../tools/types";
 import { createWebFetchTool, createWebSearchTool } from "../tools/web";
 
@@ -36,6 +37,7 @@ export function toolsFor(role: keyof typeof profiles, ctx: ToolContext): Kestrel
   if (role === "chat" && settings.subagentsBeta) tools.push(createTaskTool(ctx));
   if ((role === "chat" || role === "scheduled") && settings.visualBeta) tools.push(createRenderVisualTool());
   if ((role === "chat" || role === "scheduled") && settings.browserBeta) tools.push(...browserTools(ctx));
+  if ((role === "chat" || role === "scheduled") && settings.computerBeta) tools.push(...computerTools(ctx));
   if (settings.tavilyApiKey.trim()) tools.push(createWebSearchTool(ctx));
   if (discoverSkills(ctx.cwd()).length) tools.push(createSkillTool(ctx));
   if (settings.memoryEnabled) tools.push(...memoryTools(ctx, { readOnly: profile.readOnlyMemory, includeRecall: profile.includeRecall }));

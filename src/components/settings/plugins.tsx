@@ -1,8 +1,8 @@
-// Settings > Plugins: what the agent reaches outside the app. The shell and ripgrep it finds on this Mac, ffmpeg for
-// pictures, the network proxy, Tavily for web search, and the Embedding and Reranker models memory needs.
+// Settings > Plugins: external dependencies the agent reaches outside the app (shell, ripgrep, ffmpeg, browser,
+// Cua Driver, network proxy, Tavily web search, and Memory Embedding/Reranker models).
 import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
-import type { AppSettings } from "@shared/protocol"
+import type { AppSettings, ComputerStatus } from "@shared/protocol"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Panel, Row, Section } from "@/components/settings/layout"
 import { t } from "@/lib/i18n"
@@ -13,26 +13,12 @@ import { MemoryModels } from "./memory-models"
 export function Plugins({ s }: { s: AppSettings }) {
   return (
     <div className="grid gap-8">
-      <Section title={t("settings.exec")}>
+      <Section title={t("settings.localDeps")}>
         <Panel>
           <ToolRows />
-          <Row label={t("settings.bashTimeout")} info={t("settings.bashTimeoutDesc")}>
-            <BlurInput
-              type="number"
-              className="w-24 text-right"
-              value={String(s.bashTimeoutSec)}
-              onCommit={(v) => save({ bashTimeoutSec: Math.max(5, Math.min(600, Number(v) || 120)) })}
-            />
-          </Row>
-          <Row label={t("settings.bashConcurrency")} info={t("settings.bashConcurrencyDesc")}>
-            <BlurInput
-              type="number"
-              className="w-24 text-right"
-              value={String(s.bashConcurrency)}
-              onCommit={(v) => save({ bashConcurrency: Math.max(1, Math.min(16, Math.floor(Number(v)) || 6)) })}
-            />
-          </Row>
           <FfmpegRow s={s} />
+          <BrowserRow s={s} />
+          <ComputerDriverRow s={s} />
         </Panel>
       </Section>
       <Section title={t("settings.network")}>
@@ -107,6 +93,60 @@ export function FfmpegRow({ s }: { s: AppSettings }) {
       desc={note && <span className={cn("block font-mono text-[11px] break-all", !status?.path && "text-warning")}>{note}</span>}
     >
       <BlurInput className="w-64 font-mono text-xs" placeholder="/opt/homebrew/bin/ffmpeg" spellcheck={false} value={s.ffmpegPath} onCommit={(v) => save({ ffmpegPath: v.trim() })} />
+    </Row>
+  )
+}
+
+function BrowserRow({ s }: { s: AppSettings }) {
+  const [status, setStatus] = useState<{ path: string | null; configured: boolean } | null>(null)
+  useEffect(() => {
+    invoke(Events["browser.status"]).then(setStatus).catch(() => setStatus(null))
+  }, [s.browserPath])
+  const note = !status ? "" : status.path ? t("settings.toolFound", { path: status.path }) : status.configured ? t("settings.browserPathBad") : t("settings.browserPathMissing")
+  return (
+    <Row
+      label={t("settings.browserPath")}
+      info={t("settings.browserPathDesc")}
+      desc={note && <span className={cn("block font-mono text-[11px] break-all", !status?.path && "text-warning")}>{note}</span>}
+    >
+      <BlurInput
+        className="w-64 font-mono text-xs"
+        placeholder="/Applications/Google Chrome.app/…"
+        spellcheck={false}
+        value={s.browserPath}
+        onCommit={(v) => save({ browserPath: v.trim() })}
+      />
+    </Row>
+  )
+}
+
+function ComputerDriverRow({ s }: { s: AppSettings }) {
+  const [status, setStatus] = useState<ComputerStatus | null>(null)
+  useEffect(() => {
+    invoke(Events["computer.status"]).then(setStatus).catch(() => setStatus(null))
+  }, [s.computerDriverPath])
+  const note = !status
+    ? ""
+    : status.path
+      ? status.version
+        ? t("settings.ffmpegFound", { path: status.path, version: status.version })
+        : t("settings.toolFound", { path: status.path })
+      : status.configured
+        ? t("settings.computerDriverBad")
+        : t("settings.computerDriverMissing")
+  return (
+    <Row
+      label={t("settings.computerDriverPath")}
+      info={t("settings.computerDriverPathDesc")}
+      desc={note && <span className={cn("block font-mono text-[11px] break-all", !status?.path && "text-warning")}>{note}</span>}
+    >
+      <BlurInput
+        className="w-64 font-mono text-xs"
+        placeholder="/Applications/CuaDriver.app/Contents/MacOS/cua-driver"
+        spellcheck={false}
+        value={s.computerDriverPath}
+        onCommit={(v) => save({ computerDriverPath: v.trim() })}
+      />
     </Row>
   )
 }

@@ -1,7 +1,6 @@
 // Settings > General: language, appearance (theme, fonts, size, width), defaults for new sessions, sending and cues.
 import { Events, invoke } from "@/lib/application"
 import type { AppSettings } from "@shared/protocol"
-import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -13,7 +12,8 @@ import { t, type MessageKey } from "@/lib/i18n"
 import { appInfo, enabledModels } from "@/lib/application/state"
 import { isDesktopApp, isMobileApp, isTouch } from "@/lib/platform"
 import { UI_SCALES } from "@/lib/appearance"
-import { save } from "./fields"
+import { BetaSection } from "./beta"
+import { ModelRow, save } from "./fields"
 
 /** A row of choices; the value is one of `options`, labelled `${prefix}.${option}`. */
 function Choice<T extends string>({ value, options, prefix, onChange }: { value: T; options: readonly T[]; prefix: string; onChange: (v: T) => void }) {
@@ -25,22 +25,6 @@ function Choice<T extends string>({ value, options, prefix, onChange }: { value:
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
-  )
-}
-
-function BetaRow({ label, info, checked, onChange }: { label: MessageKey; info: MessageKey; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <Row
-      label={
-        <span className="inline-flex items-center gap-1.5">
-          {t(label)}
-          <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">Beta</Badge>
-        </span>
-      }
-      info={t(info)}
-    >
-      <Switch checked={checked} onCheckedChange={onChange} />
-    </Row>
   )
 }
 
@@ -136,6 +120,7 @@ export function General({ s }: { s: AppSettings }) {
               </SelectContent>
             </Select>
           </Row>
+          <ModelRow label={t("settings.titleModel")} info={t("settings.titleModelDesc")} value={s.titleModel} none={t("settings.titleSame")} onChange={(v) => save({ titleModel: v })} />
           <Row label={t("settings.richWebMedia")} info={t("settings.richWebMediaDesc")}>
             <Switch checked={s.richWebMedia} onCheckedChange={(v) => save({ richWebMedia: v })} />
           </Row>
@@ -158,26 +143,7 @@ export function General({ s }: { s: AppSettings }) {
           )}
         </Panel>
       </Section>
-      <Section title={t("settings.beta")} desc={t("settings.betaDesc")}>
-        <Panel>
-          <BetaRow label="settings.visualBeta" info="settings.visualBetaDesc" checked={s.visualBeta} onChange={(v) => save({ visualBeta: v })} />
-          <BetaRow label="settings.subagentsBeta" info="settings.subagentsBetaDesc" checked={s.subagentsBeta} onChange={(v) => save({ subagentsBeta: v })} />
-          <BetaRow label="settings.browserBeta" info="settings.browserBetaDesc" checked={s.browserBeta} onChange={(v) => save({ browserBeta: v })} />
-          {s.browserBeta && (
-            <>
-              <Row label={t("settings.browserMode")} info={t("settings.browserModeDesc")}>
-                <Choice value={s.browserMode} options={["managed", "attach"] as const} prefix="settings.browserMode" onChange={(v) => save({ browserMode: v })} />
-              </Row>
-              {s.browserMode === "managed" && (
-                <Row label={t("settings.browserHeadless")} info={t("settings.browserHeadlessDesc")}>
-                  <Switch checked={s.browserHeadless} onCheckedChange={(v) => save({ browserHeadless: v })} />
-                </Row>
-              )}
-            </>
-          )}
-          <BetaRow label="settings.memoryJournalBeta" info="settings.memoryJournalBetaDesc" checked={s.memoryJournalBeta} onChange={(v) => save({ memoryJournalBeta: v })} />
-        </Panel>
-      </Section>
+      <BetaSection s={s} />
     </div>
   )
 }

@@ -112,6 +112,12 @@ Browser tools drive a local Chromium browser over CDP. Prefer web_search and web
 Workflow: browser_open(url) returns a compact accessibility snapshot with @e1/@e2 refs -> browser_act(action, ref, ...) -> browser_snapshot() when the page updates. Use browser_screenshot() only when visual layout matters.
 Never try to bypass CAPTCHAs, anti-bot gates, login walls, or payment pages—pause and ask the user via ask_user instead.`;
 
+/** Opt-in Beta guidance when computer use (Cua Driver) is enabled in settings. */
+const COMPUTER = `# Computer use
+Computer tools drive native macOS desktop apps via Cua Driver. Prefer shell/file tools for code/files and browser_* for web pages; use computer_* when a task genuinely requires interacting with a native GUI application.
+Workflow: computer_desktop(action='windows'|'apps') to find pid & window_id -> computer_window(pid, window_id) for the accessibility element tree + screenshot -> computer_act(...) targeting element_index (preferred) or window-local coordinates. Actions use background delivery by default and do not steal the user's cursor or focus unless bring_to_front / delivery_mode='foreground' is required.
+Never bypass login prompts, macOS security/TCC dialogs, CAPTCHAs, or payment confirmations—ask the user via ask_user instead.`;
+
 /** Only the main agent can reach the user; subagents report back instead. */
 const ASK = `# Asking the user
 Use the ask_user tool whenever you need an answer or a decision from the user. It shows clickable options in a card above their input and waits, which is much easier to answer than a question buried in prose.
@@ -162,6 +168,7 @@ export function buildSystemPrompt(opts: { cwd: string; permissionMode: Permissio
   if (!opts.subagent && settings.visualBeta) parts.push(VISUAL);
   if (!opts.subagent && !opts.scheduled && settings.subagentsBeta) parts.push(SUBAGENTS);
   if (!opts.subagent && settings.browserBeta) parts.push(BROWSER);
+  if (!opts.subagent && settings.computerBeta) parts.push(COMPUTER);
   if (!opts.subagent && !opts.scheduled) parts.push(ASK);
 
   parts.push(

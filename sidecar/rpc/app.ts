@@ -13,20 +13,24 @@ import type { Handler } from "./types";
 import { appInfo } from "../app-info";
 import { logger, setVerbosity } from "../log";
 import { syncMcpServers } from "../mcp";
-import { shutdownBrowser } from "../browser/manager";
+import { findBrowserBinary, shutdownBrowser } from "../browser/manager";
+import { computerStatus, grantComputerPermissions, shutdownComputer } from "../computer/driver";
 
 const log = logger("settings");
 
 /** Settings that name a program the Mac runs. Only the Mac itself may change them: a paired phone that could would
  *  be able to run anything without the approval gate. The settings file sits in the data folder, which the
  *  permission gate always sends to a person, so the agent cannot change it either. */
-const EXECUTABLE_SETTINGS = new Set<keyof AppSettings>(["ffmpegPath", "browserPath"]);
+const EXECUTABLE_SETTINGS = new Set<keyof AppSettings>(["ffmpegPath", "browserPath", "computerDriverPath"]);
 
 /** What a change means for the running app, whether it came from the window or from an edit of the settings file. */
 function applySettings(prev: AppSettings, next: AppSettings, keys: string[]) {
   if (keys.includes("logLevel")) setVerbosity(next.logLevel);
   if (keys.some((k) => k === "browserBeta" || k === "browserMode" || k === "browserHeadless" || k === "browserPath")) {
     shutdownBrowser();
+  }
+  if (keys.some((k) => k === "computerBeta" || k === "computerDriverPath")) {
+    void shutdownComputer();
   }
   if (memoryConfigKey(prev) !== memoryConfigKey(next)) cancelMemoryWork();
   if (keys.some((k) => k.startsWith("memory")) && next.memoryEnabled && memoryConfigured(next)) {
@@ -85,6 +89,15 @@ export const appHandlers: Record<string, Handler> = {
     return true;
   },
   "media.status": () => mediaStatus(),
+  "browser.status": () => {
+    const configured = store.getSettings().browserPath.trim();
+    return { path: findBrowserBinary(configured), configured: !!configured };
+  },
+  "computer.status": () => computerStatus(store.getSettings().computerDriverPath),
+  "computer.grantPermissions": (_params, caller) => {
+    if (caller.remote) throw new Error("macOS permissions can only be granted on the Mac");
+    return grantComputerPermissions(store.getSettings().computerDriverPath);
+  },
   "media.image": ({ data, name }: { data: string; name?: string }) => convertImage(data, name),
   "permissions.defaults": () => ({ bashWhitelist: DEFAULT_BASH_WHITELIST }),
   "usage.summary": ({ days }) => store.usageSummary(days ?? 30),

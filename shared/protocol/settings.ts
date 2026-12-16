@@ -97,6 +97,17 @@ export interface SlashCommandInfo {
   source?: string;
 }
 
+export interface ComputerStatus {
+  path: string | null;
+  configured: boolean;
+  version: string | null;
+  daemonRunning: boolean;
+  permissions: "granted" | "missing" | "unknown";
+  accessibility: boolean | null;
+  screenRecording: boolean | null;
+  reason?: string;
+}
+
 export interface AppSettings {
   language: Language;
   theme: "system" | "light" | "dark";
@@ -186,6 +197,10 @@ export interface AppSettings {
   browserHeadless: boolean;
   /** Optional custom Chromium-based browser executable path; empty = auto-detect Chrome/Brave/Edge/Arc. */
   browserPath: string;
+  /** Beta: allow the agent to inspect and control native desktop apps via Cua Driver (cua-driver). */
+  computerBeta: boolean;
+  /** Optional custom cua-driver executable path; empty = auto-detect ~/.local/bin, CuaDriver.app, or PATH. */
+  computerDriverPath: string;
   remoteEnabled: boolean;
   remotePort: number;
   /** Look for a new version at launch and every few hours, and download it in the background. */

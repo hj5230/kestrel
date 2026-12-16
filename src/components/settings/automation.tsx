@@ -1,18 +1,33 @@
-// Settings > Titles & context: the side models for titles and compaction, and when compaction runs.
+// Settings > General (lower sections): command execution limits and context compaction.
 import type { AppSettings } from "@shared/protocol"
 import { Switch } from "@/components/ui/switch"
 import { Slider } from "@/components/ui/slider"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Panel, Row, Section } from "@/components/settings/layout"
 import { t } from "@/lib/i18n"
-import { save, ModelRow } from "./fields"
+import { BlurInput, ModelRow, save } from "./fields"
 
 export function Automation({ s }: { s: AppSettings }) {
   return (
     <div className="grid gap-8">
-      <Section title={t("settings.titleModel")}>
+      <Section title={t("settings.commands")}>
         <Panel>
-          <ModelRow label={t("settings.titleModel")} info={t("settings.titleModelDesc")} value={s.titleModel} none={t("settings.titleSame")} onChange={(v) => save({ titleModel: v })} />
+          <Row label={t("settings.bashTimeout")} info={t("settings.bashTimeoutDesc")}>
+            <BlurInput
+              type="number"
+              className="w-24 text-right"
+              value={String(s.bashTimeoutSec)}
+              onCommit={(v) => save({ bashTimeoutSec: Math.max(5, Math.min(600, Number(v)) || 120) })}
+            />
+          </Row>
+          <Row label={t("settings.bashConcurrency")} info={t("settings.bashConcurrencyDesc")}>
+            <BlurInput
+              type="number"
+              className="w-24 text-right"
+              value={String(s.bashConcurrency)}
+              onCommit={(v) => save({ bashConcurrency: Math.max(1, Math.min(16, Math.floor(Number(v)) || 6)) })}
+            />
+          </Row>
         </Panel>
       </Section>
       <Section title={t("settings.context")} desc={t("settings.contextDesc")}>

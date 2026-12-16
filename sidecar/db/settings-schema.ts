@@ -63,6 +63,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   browserMode: "managed",
   browserHeadless: true,
   browserPath: "",
+  computerBeta: false,
+  computerDriverPath: "",
   remoteEnabled: false,
   remotePort: 47830,
   updateAutoCheck: true,

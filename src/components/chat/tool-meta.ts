@@ -1,6 +1,6 @@
 // How a tool call is named and summarized in one line: its icon, label and the argument worth showing.
 import type { ComponentType } from "preact"
-import { BotIcon, BrainIcon, CalendarClockIcon, CameraIcon, ChartColumnIcon, CircleHelpIcon, CodeIcon, FileTextIcon, FilePenLineIcon, FilePlusIcon, FolderOpenIcon, FolderSearchIcon, GlobeIcon, HistoryIcon, LayersIcon, ListChecksIcon, MessagesSquareIcon, MousePointerClickIcon, PlugIcon, ScanTextIcon, ScrollTextIcon, SearchIcon, SparklesIcon, SquareIcon, TerminalIcon, WrenchIcon } from "lucide-react"
+import { AppWindowIcon, BotIcon, BrainIcon, CalendarClockIcon, CameraIcon, ChartColumnIcon, CircleHelpIcon, CodeIcon, FileTextIcon, FilePenLineIcon, FilePlusIcon, FolderOpenIcon, FolderSearchIcon, GlobeIcon, HistoryIcon, LayersIcon, ListChecksIcon, MessagesSquareIcon, MonitorIcon, MousePointerClickIcon, PlugIcon, ScanTextIcon, ScrollTextIcon, SearchIcon, SparklesIcon, SquareIcon, TerminalIcon, WrenchIcon } from "lucide-react"
 import type { Todo, ToolCallBlock, ToolResultMsg } from "@shared/protocol"
 import { shortPath } from "@/lib/format"
 import { appInfo } from "@/lib/application/state"
@@ -26,6 +26,9 @@ export const ICONS: Record<string, ComponentType<{ className?: string }>> = {
   browser_screenshot: CameraIcon,
   browser_tabs: LayersIcon,
   browser_eval: CodeIcon,
+  computer_desktop: MonitorIcon,
+  computer_window: AppWindowIcon,
+  computer_act: MousePointerClickIcon,
   todo_write: ListChecksIcon,
   task: BotIcon,
   ask_user: CircleHelpIcon,
@@ -87,6 +90,22 @@ export function summary(call: ToolCallBlock): string {
     case "browser_snapshot":
     case "browser_screenshot":
       return a.tab_id ? String(a.tab_id) : ""
+    case "computer_desktop":
+      return [a.action, a.pid ? `pid:${a.pid}` : ""].filter(Boolean).join(" ")
+    case "computer_window":
+      return [a.pid ? `pid:${a.pid}` : "", a.window_id ? `win:${a.window_id}` : "", a.zoom ? "zoom" : ""].filter(Boolean).join(" ")
+    case "computer_act":
+      return [
+        a.action,
+        a.bundle_id ?? a.app_name,
+        a.element_index !== undefined ? `#${a.element_index}` : "",
+        a.key,
+        Array.isArray(a.keys) ? a.keys.join("+") : "",
+        Array.isArray(a.menu_path) ? a.menu_path.join(" → ") : "",
+        a.text ? JSON.stringify(String(a.text).slice(0, 40)) : "",
+      ]
+        .filter(Boolean)
+        .join(" ")
     case "web_search":
     case "search_sessions":
       return a.query ?? ""
