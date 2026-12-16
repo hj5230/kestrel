@@ -1,6 +1,7 @@
 /* Rendered Markdown in the transcript, code highlighting, and the composer's live Markdown highlighting. */
 
 .markdown {
+    min-width: 0;
     line-height: 1.7;
     overflow-wrap: anywhere;
 }
@@ -53,15 +54,44 @@
     color: var(--muted-foreground);
 }
 .markdown pre code { display: block; padding: 0.8em 1em; overflow-x: auto; }
-/* Real scroll wrapper around a normal display:table avoids WebKit's display:block table clipping & CJK column collapse. */
-.markdown .md-table-wrap { margin: 0.65em 0; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.markdown .md-table-wrap table { margin: 0; border-collapse: collapse; width: 100%; font-size: 0.92em; }
+/* Real scroll wrapper + explicit fixed column proportions prevent WebKit from crushing CJK columns on mobile. */
+.markdown .md-table-wrap {
+    margin: 0.75em 0;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) * 1.1);
+}
+.markdown .md-table-wrap table {
+    margin: 0;
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 0.9em;
+    line-height: 1.5;
+}
+.markdown .md-table-wrap table.md-table-sized { table-layout: fixed; }
 /* Fallback if a bare <table> ever renders without a wrapper. */
-.markdown > table { border-collapse: collapse; display: block; overflow-x: auto; font-size: 0.92em; }
-.markdown th, .markdown td { border: 1px solid var(--border); padding: 0.4em 0.75em; text-align: left; vertical-align: top; overflow-wrap: break-word; }
-/* Keeping headers on one line prevents CJK headers (whose min-content width is 1 char) from stacking vertically,
-   while letting wide data cells wrap naturally instead of forcing a huge single-line first column. */
-.markdown th { background: var(--muted); font-weight: 600; white-space: nowrap; }
+.markdown > table { border-collapse: collapse; display: block; overflow-x: auto; font-size: 0.9em; }
+.markdown th, .markdown td {
+    border: 1px solid var(--border);
+    padding: 0.45em 0.75em;
+    text-align: left;
+    vertical-align: top;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.markdown .md-table-wrap th,
+.markdown .md-table-wrap td {
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+}
+.markdown .md-table-wrap tr > :last-child { border-right: 0; }
+.markdown .md-table-wrap tbody tr:last-child > td,
+.markdown .md-table-wrap thead:last-child tr:last-child > th { border-bottom: 0; }
+.markdown th { background: var(--muted); font-weight: 600; }
 .markdown img { max-width: 100%; border-radius: var(--radius); }
 .markdown .md-figure {
     margin: 0.85em 0;

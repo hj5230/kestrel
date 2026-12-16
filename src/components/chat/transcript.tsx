@@ -105,15 +105,15 @@ export function Transcript({
       case "text": {
         const media = row.meta ? turnMedia?.get(row.meta.seq) : undefined
         el = row.meta ? (
-          <div className="group/assistant">
-            <div data-quotable>
+          <div className="group/assistant min-w-0">
+            <div data-quotable className="min-w-0">
               <Markdown text={row.text} streaming={row.streaming} pace={row.pace} allowedImages={allowedImages} />
             </div>
             {media && <ReplySources sources={media.sources} images={media.images} />}
             <AssistantMeta meta={row.meta} hover onFork={readOnly ? undefined : onFork} />
           </div>
         ) : (
-          <div data-quotable>
+          <div data-quotable className="min-w-0">
             <Markdown text={row.text} streaming={row.streaming} pace={row.pace} allowedImages={allowedImages} />
           </div>
         )
@@ -177,7 +177,7 @@ export function Transcript({
         el
       )
       rendered.push(
-        <div key={`${view}:${row.key}`} data-prompt={row.k === "user" ? "" : undefined} className={cn(cls, (row.k === "text" || row.k === "meta" || !!attachedMeta) && "relative")}>
+        <div key={`${view}:${row.key}`} data-prompt={row.k === "user" ? "" : undefined} className={cn("min-w-0", cls, (row.k === "text" || row.k === "meta" || !!attachedMeta) && "relative")}>
           {body}
         </div>,
       )
@@ -190,7 +190,7 @@ export function Transcript({
 
   return (
     <ImageSessionContext.Provider value={d.session.id}>
-    <div className="flex flex-col">
+    <div className="flex min-w-0 flex-col">
       {win.sentinel}
       {rendered}
       {d.questions.filter((q) => !rows.some((r) => r.k === "ask" && r.block.id === q.toolCallId)).map((q) => (

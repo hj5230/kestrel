@@ -2,6 +2,7 @@ import DOMPurify from "dompurify"
 import hljs from "highlight.js/lib/common"
 import { Marked, type MarkedExtension } from "marked"
 import { lang, t, t as t_ } from "./i18n"
+import { wrapTables } from "./markdown-table"
 
 // Replies follow Markdown's own line rules; what the user typed keeps every line break they made.
 const marked = new Marked({ gfm: true, breaks: false })
@@ -88,12 +89,6 @@ function groupFigures(html: string): string {
   if (!html.includes('class="md-figure"')) return html
   const unwrapped = html.replace(FIGURE_ONLY_P, (_, inner: string) => inner.replace(/<br\s*\/?>/g, ""))
   return unwrapped.replace(ADJACENT_FIGURES, (run) => `<div class="md-gallery">${run.replace(/<br\s*\/?>/g, "")}</div>`)
-}
-
-/** Wraps rendered tables in a real scroll container so WebKit never collapses CJK columns or clips the left edge. */
-function wrapTables(html: string): string {
-  if (!html.includes("<table")) return html
-  return html.replace(/<table\b[\s\S]*?<\/table>/g, (m) => `<div class="md-table-wrap">${m}</div>`)
 }
 
 const cache = new Map<string, string>()
