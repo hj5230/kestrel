@@ -96,9 +96,16 @@ export function ChatView({ sessionId }: { sessionId: string }) {
                   view={settings.value?.transcriptView ?? "compact"}
                   d={d}
                   onOpenSubagent={setSubagent}
-                  onEdit={(seq, text) => {
+                  onEdit={async (seq, text) => {
                     const msg = d.messages.find(item => item.seq === seq)?.message
-                    if (msg?.role === "user") setEditing(editInput(seq, text, msg, t("common.image"), Date.now()))
+                    if (msg?.role !== "user") return
+                    // Pictures the Mac left out of this transcript are fetched first, so editing resends them intact.
+                    const content = typeof msg.content === "string" ? msg.content : await Promise.all(msg.content.map(async (block, index) => {
+                      if (block.type !== "image" || !block.omitted) return block
+                      const img = await invoke(Events["sessions.image"], { sessionId: s.id, seq, index }).catch(() => null)
+                      return img?.data ? { type: "image" as const, data: img.data, mimeType: img.mimeType } : block
+                    }))
+                    setEditing(editInput(seq, text, { ...msg, content }, t("common.image"), Date.now()))
                   }}
                   onFork={actions.fork}
                   onRetry={() => {

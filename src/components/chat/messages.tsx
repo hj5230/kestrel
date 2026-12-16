@@ -4,7 +4,7 @@ import { Markdown } from "./markdown"
 import type { ComponentChildren } from "preact"
 import { useLayoutEffect, useRef, useState } from "preact/hooks"
 import { BrainIcon, ChevronDownIcon, ChevronRightIcon, CopyIcon, FileIcon, GitBranchIcon, PencilIcon, CheckIcon } from "lucide-react"
-import type { StoredMessage, UserMsg } from "@shared/protocol"
+import type { ImageBlock, StoredMessage, UserMsg } from "@shared/protocol"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
 import { stepChevron, stepGuide, stepRow } from "./step-row"
 import { Fold } from "./fold"
+import { useImageSrc } from "./use-image-src"
 export { AssistantMeta, type TurnStats, type ReplyMeta } from "./reply-meta"
 export { MergeNote, CompactionDivider } from "./dividers"
 
@@ -58,7 +59,16 @@ export function userText(m: UserMsg): string {
 
 function userImages(m: UserMsg) {
   if (typeof m.content === "string") return []
-  return m.content.filter((c) => c.type === "image") as { data: string; mimeType: string }[]
+  return m.content.flatMap((c, index) => (c.type === "image" ? [{ block: c, index }] : []))
+}
+
+function UserImage({ seq, block, index, onOpen }: { seq: number; block: ImageBlock; index: number; onOpen: (src: string) => void }) {
+  const src = useImageSrc(block, { seq, index })
+  return (
+    <button type="button" onClick={() => src && onOpen(src)} className="size-20 shrink-0 overflow-hidden rounded-xl border bg-muted/40 transition-opacity hover:opacity-90">
+      {src && <img src={src} className="size-full object-cover" />}
+    </button>
+  )
 }
 
 function fileExt(name: string): string | null {
@@ -131,14 +141,9 @@ export function UserMessage({
     <div className="group/user relative flex flex-col items-end gap-1">
       {(images.length > 0 || (m.files && m.files.length > 0)) && (
         <div className="flex max-w-[85%] flex-wrap justify-end gap-2">
-          {images.map((img, i) => {
-            const src = `data:${img.mimeType};base64,${img.data}`
-            return (
-              <button key={`img-${i}`} type="button" onClick={() => setPreview(src)} className="size-20 shrink-0 overflow-hidden rounded-xl border bg-muted/40 transition-opacity hover:opacity-90">
-                <img src={src} className="size-full object-cover" />
-              </button>
-            )
-          })}
+          {images.map(({ block, index }) => (
+            <UserImage key={`img-${index}`} seq={stored.seq} block={block} index={index} onOpen={setPreview} />
+          ))}
           {m.files?.map((f, i) => {
             const ext = fileExt(f.name)
             return (

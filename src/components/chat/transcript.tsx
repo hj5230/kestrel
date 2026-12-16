@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils"
 import { StepView, ProcessGroup } from "./process-group"
 import { buildItems, isDisplayRow, toRows, type Runtime, type Row } from "./transcript-rows"
 import { useRowWindow } from "./use-row-window"
+import { ImageSessionContext } from "./use-image-src"
 
 /** The gap between turns: wide enough for the hover actions drawn under a prompt or a reply (26px). */
 const TURN = "mt-7"
@@ -187,6 +188,7 @@ export function Transcript({
   const tail = !rendered.length || !lastVisible ? "" : endsTurn(lastVisible) ? TURN : "mt-3"
 
   return (
+    <ImageSessionContext.Provider value={d.session.id}>
     <div className="flex flex-col">
       {win.sentinel}
       {rendered}
@@ -215,5 +217,6 @@ export function Transcript({
         </div>
       )}
     </div>
+    </ImageSessionContext.Provider>
   )
 }

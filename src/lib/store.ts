@@ -12,6 +12,8 @@ import { getPairedMac, listMacs, type PairedMac } from "./pairing"
 import { isMobileApp } from "./platform"
 import { buildDetailFromCache, readMacCache, scheduleCacheWrite, writeMacCache } from "./store/cache"
 import { handleEvents } from "./store/events"
+import { hydrateDetailSync, loadDetail as loadDetailWindowed } from "./store/detail-load"
+import { warmRecentDetails } from "./store/detail-warm"
 import { resetReconciler, touchDetailLru } from "./store/reconcile"
 import { logger, setLogVerbosity } from "./log"
 export { adoptPairedMac, switchMac, forgetPairedMac, unpairMac } from "./store/macs"
@@ -24,6 +26,8 @@ export type Route =
 
 export interface DetailState extends SessionDetail {
   compacting: boolean
+  /** Mobile: older messages exist on the Mac and are still being fetched. */
+  hasOlder?: boolean
 }
 
 // Desktop restores the route per window session; iOS kills backgrounded apps, so the phone keeps
@@ -106,21 +110,11 @@ export const details = new Map<string, Signal<DetailState | null>>()
 
 export function detailSignal(id: string): Signal<DetailState | null> {
   let s = details.get(id)
-  if (!s) {
-    s = signal<DetailState | null>(null)
-    details.set(id, s)
-  }
+  if (!s) details.set(id, (s = signal<DetailState | null>(null)))
   return s
 }
 
-export async function loadDetail(id: string) {
-  const d = await rpc<SessionDetail>("sessions.get", { id })
-  const sig = detailSignal(id)
-  sig.value = { ...d, compacting: d.compacting ?? false }
-  touchDetailLru(id)
-  persistCurrentMacCache()
-  return sig.value
-}
+export const loadDetail = (id: string) => loadDetailWindowed(id)
 
 export function persistCurrentMacCache() {
   const fp = pairedMac.value?.fingerprint
@@ -198,6 +192,7 @@ export async function reloadSettings() {
 }
 
 export function openSession(id: string) {
+  hydrateDetailSync(id)
   route.value = { name: "chat", sessionId: id }
 }
 
@@ -254,6 +249,7 @@ export async function boot() {
       if (connectionGeneration.current(generation)) {
         connectEvents()
         void fetchRouteInfo().then((r) => r && setConnectionRoute(r.route))
+        void warmRecentDetails()
       }
       return
     }
@@ -269,14 +265,14 @@ export async function boot() {
       await Promise.all([refreshSessions(), refreshProviders()])
       const r = route.value
       if (r.name === "chat" && !sessions.value.some((x) => x.id === r.sessionId)) {
-        await rpc("sessions.get", { id: r.sessionId }).catch(() => (route.value = { name: "home" }))
+        await rpc("sessions.get", { id: r.sessionId, tail: 1 }).catch(() => (route.value = { name: "home" }))
       }
     } catch (e) {
       // Settings already loaded; keep the app interactive and let the event stream reconciler recover.
       logger("boot").warn("initial list load failed, deferring to event reconciler", { error: e })
     }
     persistCurrentMacCache()
-    if (connectionGeneration.current(generation)) connectEvents()
+    if (connectionGeneration.current(generation)) { connectEvents(); void warmRecentDetails() }
   } catch (e: any) {
     if (!connectionGeneration.current(generation)) return
     const msg = e?.message ?? String(e)

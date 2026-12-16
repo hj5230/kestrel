@@ -7,6 +7,8 @@ import type { AppInfo, MergeJob, SequencedServerEvent, SessionDetail, SessionInf
 import { toast } from "sonner"
 import { clearRevealsForStored } from "../../hooks/use-text-reveal"
 import { rpc } from "../api"
+import { commitDetail, fetchDetail } from "./detail-load"
+import { warmRecentDetails } from "./detail-warm"
 import { connectionGeneration } from "../connection-generation"
 import { bumpResyncEpoch } from "../connection-state"
 import { t } from "../i18n"
@@ -18,7 +20,6 @@ import {
   appInfo,
   backRoute,
   details,
-  detailSignal,
   loadDetail,
   memoryRev,
   mergeJobs,
@@ -133,6 +134,7 @@ export function onSyncEvent(
     if (activeId && (!details.get(activeId)?.value || staleDetails.has(activeId))) void loadDetail(activeId).catch(() => {})
     const subId = activeSubagentId.value
     if (subId && (!details.get(subId)?.value || staleDetails.has(subId))) void loadDetail(subId).catch(() => {})
+    void warmRecentDetails()
     return
   }
   void fullReconcile(apply)
@@ -142,14 +144,12 @@ async function fetchPriority1(activeId: string | null, subId: string | null) {
   const [list, activeRes, subRes] = await Promise.all([
     rpc<SessionInfo[]>("sessions.list", {}),
     activeId
-      ? rpc<SessionDetail>("sessions.get", { id: activeId }).then(
-          (d) => ({ ok: true as const, detail: d }),
+      ? fetchDetail(activeId).then(
+          (r) => ({ ok: true as const, ...r }),
           (e: any) => ({ ok: false as const, error: e?.message ?? String(e) }),
         )
       : Promise.resolve(null),
-    subId && subId !== activeId
-      ? rpc<SessionDetail>("sessions.get", { id: subId }).catch(() => null)
-      : Promise.resolve(null),
+    subId && subId !== activeId ? fetchDetail(subId).catch(() => null) : Promise.resolve(null),
   ])
   if (activeRes && !activeRes.ok && !/session not found|not found/i.test(activeRes.error)) {
     throw new Error(activeRes.error)
@@ -199,10 +199,8 @@ export async function fullReconcile(apply: (ev: SequencedServerEvent) => void) {
   let snapshotSeq = 0
   if (activeId && activeRes) {
     if (activeRes.ok) {
-      const d = activeRes.detail
-      snapshotSeq = Math.max(snapshotSeq, d.eventSeq ?? 0)
-      detailSignal(activeId).value = { ...d, compacting: Boolean(d.compacting) }
-      touchDetailLru(activeId)
+      snapshotSeq = Math.max(snapshotSeq, activeRes.eventSeq)
+      const d = commitDetail(activeId, activeRes.next)
       reconcilePacesAfterSnapshot(d)
     } else {
       details.delete(activeId)
@@ -214,10 +212,8 @@ export async function fullReconcile(apply: (ev: SequencedServerEvent) => void) {
     }
   }
   if (subId && subRes) {
-    snapshotSeq = Math.max(snapshotSeq, subRes.eventSeq ?? 0)
-    detailSignal(subId).value = { ...subRes, compacting: Boolean(subRes.compacting) }
-    touchDetailLru(subId)
-    reconcilePacesAfterSnapshot(subRes)
+    snapshotSeq = Math.max(snapshotSeq, subRes.eventSeq)
+    reconcilePacesAfterSnapshot(commitDetail(subId, subRes.next))
   }
 
   for (const id of details.keys()) {
@@ -231,6 +227,7 @@ export async function fullReconcile(apply: (ev: SequencedServerEvent) => void) {
   replayAfterSnapshot(toDrain, snapshotSeq, apply)
   bumpResyncEpoch()
   persistCurrentMacCache()
+  void warmRecentDetails()
 
   // Priority 2: non-blocking global state refresh.
   void Promise.allSettled([

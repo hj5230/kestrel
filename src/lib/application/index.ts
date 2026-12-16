@@ -16,8 +16,10 @@ import { extensionsCommands, extensionsQueries } from "./extensions"
 import { createRegistry } from "./registry"
 import { remoteCommands, remoteQueries } from "./remote"
 import { startSession, sendDraft } from "./draft"
+import { prefetchDetail } from "../store/detail-load"
 import { pickFilePaths } from "../attach"
 import { openLink } from "../links"
+import { loadStoredImage, type StoredImageRef } from "../stored-image"
 import { systemCommands, systemQueries } from "./system"
 import { appEvents } from "./topics"
 
@@ -34,7 +36,10 @@ export const { invoke, Events } = createRegistry({
   "history.rebuild": systemCommands["history.rebuild"],
   "remote.tailscaleInstall": remoteCommands["remote.tailscaleInstall"],
   "app.boot": () => boot(),
-  "navigation.go": (next: Route) => { route.value = next },
+  "navigation.go": (next: Route) => {
+    if (next.name === "chat") openSession(next.sessionId)
+    else route.value = next
+  },
   "navigation.openSession": (id: string) => openSession(id),
   "navigation.closeSettings": () => { route.value = backRoute.value },
   "navigation.leaveSession": (id: string) => {
@@ -49,6 +54,8 @@ export const { invoke, Events } = createRegistry({
   "chat.sendDraft": sendDraft,
   "files.pick": () => pickFilePaths(),
   "sessions.loadDetail": (id: string) => loadDetail(id),
+  "sessions.prefetch": (id: string) => prefetchDetail(id),
+  "sessions.image": (ref: StoredImageRef) => loadStoredImage(ref),
   "sessions.refresh": () => refreshSessions(),
   "sessions.refreshMergeJobs": async () => {
     const jobs = await conversationQueries["sessions.mergeJobs"]()

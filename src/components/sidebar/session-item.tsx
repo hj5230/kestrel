@@ -90,6 +90,7 @@ export function SessionItem({
     <SidebarMenuItem className={branch && branchLine[branch]}>
       <SidebarMenuButton
         isActive={active}
+        onPointerDown={() => invoke(Events["sessions.prefetch"], s.id)}
         onClick={() => (invoke(Events["navigation.go"], { name: "chat", sessionId: s.id }))}
         className={rowClass}
         aria-expanded={onToggleFold ? !folded : undefined}

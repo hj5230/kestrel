@@ -1,7 +1,7 @@
 // What an expanded tool call shows: output, diffs, todo lists, and a subagent's progress.
 import { useState } from "preact/hooks"
 import { BotIcon, ChevronRightIcon, CircleDashedIcon, CircleIcon, CircleCheckIcon, ExternalLinkIcon } from "lucide-react"
-import type { BashDetails, EditDetails, SubagentDetails, Todo, ToolCallBlock, ToolResultMsg } from "@shared/protocol"
+import type { BashDetails, EditDetails, ImageBlock, SubagentDetails, Todo, ToolCallBlock, ToolResultMsg } from "@shared/protocol"
 import { Spinner } from "@/components/ui/spinner"
 import { Button } from "@/components/ui/button"
 import { DiffView, simpleDiff } from "./diff-view"
@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
 import { ICONS, resultText, type ToolState } from "./tool-meta"
 import { Sources } from "./sources"
+import { useImageSrc } from "./use-image-src"
 
 /** `live` is false once the turn that wrote the list is over: nothing is in progress any more. */
 export function TodoList({ todos, live = true }: { todos: Todo[]; live?: boolean }) {
@@ -48,6 +49,11 @@ export function stripLineNumbers(t: string) {
     .split("\n")
     .map((l) => l.replace(/^\s*\d+\t/, ""))
     .join("\n")
+}
+
+function ToolImage({ block, toolCallId, index }: { block: ImageBlock; toolCallId: string; index: number }) {
+  const src = useImageSrc(block, { toolCallId, index })
+  return src ? <img src={src} className="max-h-96 rounded-md p-2" /> : <div className="m-2 h-40 rounded-md bg-muted/40" />
 }
 
 export function Body({ call, result, partial, state }: { call: ToolCallBlock; result?: ToolResultMsg; partial?: any; state: ToolState }) {
@@ -92,8 +98,8 @@ export function Body({ call, result, partial, state }: { call: ToolCallBlock; re
     )
   }
   if ((call.name === "read" || call.name === "browser_screenshot") && !result?.isError) {
-    const img = result?.content.find((c) => c.type === "image") as any
-    if (img?.data) return <img src={`data:${img.mimeType};base64,${img.data}`} className="max-h-96 rounded-md p-2" />
+    const index = result?.content.findIndex((c) => c.type === "image") ?? -1
+    if (result && index >= 0) return <ToolImage block={result.content[index] as ImageBlock} toolCallId={result.toolCallId} index={index} />
     return <OutputBlock text={call.name === "read" ? stripLineNumbers(text) : text} language={call.name === "read" ? languageFromPath(String(a.path ?? "")) : undefined} />
   }
   if (call.name === "web_search" && details?.results) return <Sources results={details.results} />
