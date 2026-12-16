@@ -202,7 +202,7 @@ export function Transcript({
       )}
       {standalonePhase && (
         <div className={cn("flex min-w-0 items-center gap-2 py-1 text-[13px] pointer-coarse:text-sm text-muted-foreground pointer-coarse:min-h-10", tail)}>
-          <Spinner className="size-3.5 shrink-0 -translate-y-px" />
+          <Spinner className="size-3.5 shrink-0" />
           <span className="min-w-0 truncate text-shimmer">{standalonePhase}</span>
         </div>
       )}
