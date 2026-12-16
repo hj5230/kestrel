@@ -11,6 +11,7 @@ export function noteHeader(m: MemoryEntry, extra?: string): string {
   const parts = [
     m.id,
     escaped(m.locator),
+    ...(m.title && m.title !== m.name ? [escaped(m.title)] : []),
     `[${m.kind}]`,
     ...(m.when ? [`when=${escaped(m.when)}`] : []),
     ...(m.tags.length ? [`tags=${escaped(m.tags.join(","))}`] : []),

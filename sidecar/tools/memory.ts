@@ -4,7 +4,7 @@ import { Type } from "typebox";
 import type { MemoryKind, TagDimensionFormat } from "../../shared/protocol";
 import * as store from "../db";
 import { emit } from "../hub";
-import { deleteMemory, getMemory, MEMORY_KINDS, writeMemory } from "../memory";
+import { deleteMemory, getMemory, KIND_DIR, MEMORY_KINDS, writeMemory } from "../memory";
 import { discloseSearchResults, indexMemories, recallMemory } from "../memory-retrieval";
 import { createRecallWindowState, runMemoryRecall } from "../memory/recall";
 import { text, defineTool, type KestrelTool, type ToolContext } from "./types";
@@ -137,13 +137,14 @@ export function memoryTools(ctx: ToolContext, opts: { readOnly: boolean; include
       `To update an existing note, call memory_read first and pass its id. Never save credentials.`,
     parameters: Type.Object({
       id: Type.Optional(Type.String({ description: "Existing stable id for updates; omit only for a new note" })),
-      topic: Type.String({ description: "Folder/category slug (e.g. 'self', 'people', 'projects', 'rules'; journals use 'journal/day|week|month')" }),
-      name: Type.String({ description: "Short file slug (e.g. 'current', 'liuzhiruo', '2026-12-14')" }),
       kind: KIND,
+      title: Type.String({ maxLength: 80, description: "Human-readable title in the user's language (e.g. '舒国恒', '自研 Kestrel Agent', '沟通风格边界'). Never use raw pinyin or hyphenated English slugs." }),
+      topic: Type.Optional(Type.String({ description: "Folder slug; defaults to canonical folder for kind ('self', 'people', 'settings', 'periods', 'events', 'projects', 'rules', 'knowledge'; journals require 'journal/day|week|month')" })),
+      name: Type.String({ description: "Short file slug (e.g. 'current', 'shuguoheng', '2026-12-14')" }),
       description: Type.String({ maxLength: 200, description: "One-line summary (<200 chars)" }),
       content: Type.String({ maxLength: 3000, description: "Complete note body (<=2000 chars for normal notes, <=3000 for journals)" }),
       aliases: Type.Optional(Type.Array(Type.String({ maxLength: 120 }), { maxItems: 30 })),
-      tags: Type.Optional(Type.Array(Type.String({ maxLength: 120 }), { maxItems: 20, description: 'Structured tags in "dim:value" format' })),
+      tags: Type.Optional(Type.Array(Type.String({ maxLength: 120 }), { maxItems: 20, description: 'Structured tags in "dim:value" format (do not duplicate when)' })),
       when: Type.Optional(Type.String({ description: "Fuzzy date when event/period occurred (required for kind='event')" })),
       defineDimensions: Type.Optional(Type.Array(Type.Object({
         name: Type.String(),
@@ -156,14 +157,16 @@ export function memoryTools(ctx: ToolContext, opts: { readOnly: boolean; include
     async execute(_id, params, signal) {
       const s = ctx.settings();
       try {
-        const previous = params.id ? getMemory(params.id) : getMemory(`${params.topic}/${params.name}`);
+        const resolvedTopic = params.topic?.trim() || KIND_DIR[params.kind as MemoryKind];
+        const previous = params.id ? getMemory(params.id) : getMemory(`${resolvedTopic}/${params.name}`);
         if (previous && !params.id) {
           throw new Error(`This subject already exists as ${previous.id} (${previous.locator}). Call memory_read on it first, then update using its id.`);
         }
         const { entry, created } = writeMemory(
           {
-            topic: params.topic,
+            topic: resolvedTopic,
             name: params.name,
+            title: params.title,
             kind: params.kind as MemoryKind,
             description: params.description,
             content: params.content,

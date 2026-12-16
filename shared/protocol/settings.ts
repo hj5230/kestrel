@@ -68,6 +68,8 @@ export interface MemorySummary {
   aliases: string[];
   topic: string;
   name: string;
+  /** Human-readable display title in the user's language (never a raw filename slug). */
+  title: string;
   kind: MemoryKind;
   /** Back-compat alias for `kind`. */
   type: MemoryKind;

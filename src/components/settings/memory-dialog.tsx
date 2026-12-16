@@ -1,4 +1,4 @@
-// Viewing and editing one memory note: topic, kind, tags, when, aliases, description, content.
+// Viewing and editing one memory note with clean human-readable title, official kind, and metadata.
 import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
 import { ExternalLinkIcon, Trash2Icon } from "lucide-react"
@@ -15,11 +15,16 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { t, type MessageKey } from "@/lib/i18n"
 import { sessions } from "@/lib/application/state"
 
-export const KINDS: MemoryKind[] = ["self", "person", "setting", "period", "event", "project", "rule", "knowledge", "journal"]
+export const KINDS: MemoryKind[] = ["self", "person", "rule", "setting", "period", "event", "project", "knowledge", "journal"]
 export const MEMORY_DIR = "~/.kestrel/memory"
 
-export interface Draft {
-  topic: string
+const KIND_DIR: Record<MemoryKind, string> = {
+  self: "self", person: "people", setting: "settings", period: "periods",
+  event: "events", project: "projects", rule: "rules", knowledge: "knowledge", journal: "journal/day",
+}
+
+interface Draft {
+  title: string
   name: string
   kind: MemoryKind
   when: string
@@ -29,15 +34,15 @@ export interface Draft {
   content: string
 }
 
-export const EMPTY: Draft = { topic: "", name: "", kind: "self", when: "", tagsText: "", aliasesText: "", description: "", content: "" }
-
+const EMPTY: Draft = { title: "", name: "", kind: "self", when: "", tagsText: "", aliasesText: "", description: "", content: "" }
 const csv = (s: string) => s.split(/[,，]/).map((x) => x.trim()).filter(Boolean)
+const slugify = (s: string) => s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 50) || `note-${Date.now().toString(36)}`
 
-export function MemoryDialog({ open, entry, topics, onClose }: { open: boolean; entry: MemorySummary | null; topics: string[]; onClose: () => void }) {
+export function MemoryDialog({ open, entry, onClose }: { open: boolean; entry: MemorySummary | null; onClose: () => void }) {
   const [draft, setDraft] = useState<Draft>(
     entry
       ? {
-          topic: entry.topic, name: entry.name, kind: entry.kind,
+          title: entry.title || entry.name, name: entry.name, kind: entry.kind,
           when: entry.when ?? "", tagsText: (entry.tags ?? []).join(", "), aliasesText: (entry.aliases ?? []).join(", "),
           description: entry.description, content: "",
         }
@@ -56,7 +61,7 @@ export function MemoryDialog({ open, entry, topics, onClose }: { open: boolean; 
     invoke(Events["memory.get"], { id: entry.id })
       .then((m) => {
         set({
-          topic: m.topic, name: m.name, kind: m.kind, when: m.when ?? "",
+          title: m.title || m.name, name: m.name, kind: m.kind, when: m.when ?? "",
           tagsText: (m.tags ?? []).join(", "), aliasesText: (m.aliases ?? []).join(", "),
           description: m.description, content: m.content,
         })
@@ -74,9 +79,15 @@ export function MemoryDialog({ open, entry, topics, onClose }: { open: boolean; 
     try {
       await invoke(Events["memory.save"], {
         input: {
-          topic: draft.topic, name: draft.name, kind: draft.kind, type: draft.kind,
-          description: draft.description, content: draft.content,
-          tags: csv(draft.tagsText), aliases: csv(draft.aliasesText),
+          topic: KIND_DIR[draft.kind],
+          name: entry ? draft.name : slugify(draft.title),
+          title: draft.title.trim(),
+          kind: draft.kind,
+          type: draft.kind,
+          description: draft.description,
+          content: draft.content,
+          tags: csv(draft.tagsText),
+          aliases: csv(draft.aliasesText),
           ...(draft.when.trim() ? { when: draft.when.trim() } : {}),
         },
         from: entry?.id,
@@ -111,20 +122,13 @@ export function MemoryDialog({ open, entry, topics, onClose }: { open: boolean; 
           <form onSubmit={save} className="grid gap-4">
             <DialogHeader>
               <DialogTitle>{entry ? t("memory.edit") : t("memory.add")}</DialogTitle>
-              <DialogDescription>{t("memory.dialogDesc")}</DialogDescription>
+              <DialogDescription>{entry ? entry.locator : t("memory.dialogDesc")}</DialogDescription>
             </DialogHeader>
             <FieldGroup className="gap-3">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel>{t("memory.topic")}</FieldLabel>
-                  <Input list="memory-topics" value={draft.topic} disabled={isJournal} onInput={(e) => set({ topic: e.currentTarget.value })} placeholder="people" required />
-                  <datalist id="memory-topics">{topics.map((tp) => <option key={tp} value={tp} />)}</datalist>
-                </Field>
-                <Field>
-                  <FieldLabel>{t("common.name")}</FieldLabel>
-                  <Input value={draft.name} disabled={isJournal} onInput={(e) => set({ name: e.currentTarget.value })} placeholder="current" required />
-                </Field>
-              </div>
+              <Field>
+                <FieldLabel>{t("memory.titleField")}</FieldLabel>
+                <Input value={draft.title} maxLength={80} disabled={isJournal} onInput={(e) => set({ title: e.currentTarget.value })} required />
+              </Field>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel>{t("memory.type")}</FieldLabel>
@@ -138,18 +142,18 @@ export function MemoryDialog({ open, entry, topics, onClose }: { open: boolean; 
                   </Select>
                 </Field>
                 <Field>
-                  <FieldLabel>when</FieldLabel>
-                  <Input value={draft.when} disabled={isJournal} onInput={(e) => set({ when: e.currentTarget.value })} placeholder="2026-12 or 2024..2025" />
+                  <FieldLabel>{t("memory.whenField")}</FieldLabel>
+                  <Input value={draft.when} disabled={isJournal} onInput={(e) => set({ when: e.currentTarget.value })} placeholder="2026-12 / 2024..2025" />
                 </Field>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field>
-                  <FieldLabel>Tags (dim:value)</FieldLabel>
-                  <Input value={draft.tagsText} disabled={isJournal} onInput={(e) => set({ tagsText: e.currentTarget.value })} placeholder="person:Alice, topic:work" />
+                  <FieldLabel>{t("memory.aliasesField")}</FieldLabel>
+                  <Input value={draft.aliasesText} disabled={isJournal} onInput={(e) => set({ aliasesText: e.currentTarget.value })} />
                 </Field>
                 <Field>
-                  <FieldLabel>Aliases</FieldLabel>
-                  <Input value={draft.aliasesText} disabled={isJournal} onInput={(e) => set({ aliasesText: e.currentTarget.value })} placeholder="nickname1, nickname2" />
+                  <FieldLabel>{t("memory.tagsField")}</FieldLabel>
+                  <Input value={draft.tagsText} disabled={isJournal} onInput={(e) => set({ tagsText: e.currentTarget.value })} placeholder="person:张三, topic:work" />
                 </Field>
               </div>
               <Field>
@@ -189,7 +193,7 @@ export function MemoryDialog({ open, entry, topics, onClose }: { open: boolean; 
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("memory.deleteTitle", { id: entry?.locator ?? "" })}</AlertDialogTitle>
+            <AlertDialogTitle>{t("memory.deleteTitle", { id: entry?.title || entry?.locator || "" })}</AlertDialogTitle>
             <AlertDialogDescription>{t("memory.deleteBody")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

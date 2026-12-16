@@ -10,6 +10,18 @@ import { atomicWrite } from "./memory/write";
 export { validateMemoryInput, writeMemory, deleteMemory, type MemoryInput } from "./memory/write";
 
 export const MEMORY_KINDS: MemoryKind[] = ["self", "person", "setting", "period", "event", "project", "rule", "knowledge", "journal"];
+/** Canonical directory for each official memory kind. */
+export const KIND_DIR: Record<MemoryKind, string> = {
+  self: "self",
+  person: "people",
+  setting: "settings",
+  period: "periods",
+  event: "events",
+  project: "projects",
+  rule: "rules",
+  knowledge: "knowledge",
+  journal: "journal/day",
+};
 /** Back-compat alias. */
 export const MEMORY_TYPES: MemoryKind[] = MEMORY_KINDS;
 
@@ -73,6 +85,19 @@ export interface Located {
   file: string;
 }
 
+export function deriveTitle(rawTitle: string | undefined, content: string, name: string, kind: MemoryKind, topic: string): string {
+  const explicit = rawTitle?.trim();
+  if (explicit) return explicit.slice(0, 80);
+  if (kind === "journal") {
+    if (topic === "journal/day") return `${name} 日记`;
+    if (topic === "journal/week") return `${name} 周记`;
+    if (topic === "journal/month") return `${name} 月记`;
+  }
+  const heading = content.split("\n").map((l) => l.trim()).find((l) => /^#{1,3}\s+\S/.test(l));
+  if (heading) return heading.replace(/^#{1,3}\s+/, "").trim().slice(0, 80);
+  return name;
+}
+
 function load(file: string, topic: string, name: string): Located | null {
   let src: string;
   let mtime: number;
@@ -102,6 +127,7 @@ function load(file: string, topic: string, name: string): Located | null {
       evidence: metadata<MemoryEvidence>(attrs.evidence).filter((e) => e && typeof e.sessionId === "string" && Number.isInteger(e.seq) && typeof e.quote === "string"),
       topic,
       name,
+      title: deriveTitle(attrs.title, content, name, kind, topic),
       kind,
       type: kind,
       tags,

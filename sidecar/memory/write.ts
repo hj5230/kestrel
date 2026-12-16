@@ -4,14 +4,15 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import type { MemoryEntry, MemoryEvidence, MemoryKind, MemorySummary, TagDimensionSchema } from "../../shared/protocol";
 import { logger } from "../log";
-import { MEMORY_KINDS, LIMITS, hashMemory, TRASH, memoryDir, slug, findSecret, scan, summary, type Located } from "../memory";
+import { MEMORY_KINDS, KIND_DIR, LIMITS, deriveTitle, hashMemory, TRASH, memoryDir, slug, findSecret, scan, summary, type Located } from "../memory";
 import { loadTagSchema, normalizeAndValidateTags, registerDimensions, validateFuzzyDate } from "./tags";
 
 export interface MemoryInput {
   aliases?: string[];
   evidence?: MemoryEvidence[];
-  topic: string;
+  topic?: string;
   name: string;
+  title?: string;
   kind?: MemoryKind;
   /** Back-compat alias for `kind`. */
   type?: MemoryKind;
@@ -34,7 +35,7 @@ export const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
 export function validateMemoryInput(
   input: MemoryInput,
   opts: { allowJournalWrite?: boolean } = {},
-): { topic: string; name: string; kind: MemoryKind; description: string; content: string; tags: string[]; when?: string } {
+): { topic: string; name: string; title: string; kind: MemoryKind; description: string; content: string; tags: string[]; when?: string } {
   const kind = (input.kind ?? input.type) as MemoryKind;
   if (!MEMORY_KINDS.includes(kind)) {
     throw new Error(`kind must be one of: ${MEMORY_KINDS.join(", ")} (got "${String(kind)}"). Examples: "person", "event", "rule", "project", "self", "knowledge".`);
@@ -54,7 +55,7 @@ export function validateMemoryInput(
       throw new Error(`Invalid journal name "${name}" for ${topic}. Expected ${jm[1] === "month" ? "YYYY-MM" : "YYYY-MM-DD"}.`);
     }
   } else {
-    topic = slug(input.topic, LIMITS.topic);
+    topic = slug(input.topic?.trim() || KIND_DIR[kind], LIMITS.topic);
     name = slug(input.name, LIMITS.name);
     if (!topic) throw new Error("topic must contain letters or digits");
     if (!name) throw new Error("name must contain letters or digits");
@@ -84,10 +85,12 @@ export function validateMemoryInput(
   const schema = input.defineDimensions?.length ? registerDimensions(input.defineDimensions).schema : loadTagSchema();
   const rawTags = Array.isArray(input.tags) ? input.tags : [];
   if (rawTags.length > LIMITS.tags) throw new Error(`Too many tags (${rawTags.length}); keep at most ${LIMITS.tags} tags.`);
-  const tags = normalizeAndValidateTags(rawTags, schema);
-  const secret = findSecret(`${description}\n${content}\n${JSON.stringify({ aliases: input.aliases, evidence: input.evidence, tags })}`);
+  // Drop redundant when:<same> tag when `when` already holds the date.
+  const tags = normalizeAndValidateTags(rawTags, schema).filter((t) => !(when && t === `when:${when}`));
+  const title = deriveTitle(input.title, content, name, kind, topic);
+  const secret = findSecret(`${title}\n${description}\n${content}\n${JSON.stringify({ aliases: input.aliases, evidence: input.evidence, tags })}`);
   if (secret) throw new Error(`Refusing to save: this looks like it contains a secret (${secret}). Describe where it lives instead of storing its value.`);
-  return { topic, name, kind, description, content, tags, when };
+  return { topic, name, title, kind, description, content, tags, when };
 }
 
 export const field = (k: string, v: string) => `${k}: "${oneLine(v)}"`;
@@ -154,6 +157,7 @@ export function writeMemory(
   const source = opts.source ?? target?.entry.source ?? "";
   const tags = input.tags !== undefined ? v.tags : (target?.entry.tags ?? []);
   const when = input.when !== undefined ? v.when : target?.entry.when;
+  const title = input.title?.trim() ? v.title : (target?.entry.title && target.entry.title !== target.entry.name ? target.entry.title : v.title);
   const text = [
     "---",
     field("memory_id", id),
@@ -161,6 +165,7 @@ export function writeMemory(
     field("kind", v.kind),
     field("type", v.kind),
     field("name", v.name),
+    field("title", title),
     field("description", v.description),
     field("aliases", JSON.stringify(aliases)),
     field("tags", JSON.stringify(tags)),
@@ -182,7 +187,7 @@ export function writeMemory(
   return {
     created: !existing && !prev,
     entry: {
-      id, locator, revision: hashMemory(text), aliases, evidence, topic: v.topic, name: v.name,
+      id, locator, revision: hashMemory(text), aliases, evidence, topic: v.topic, name: v.name, title,
       kind: v.kind, type: v.kind, tags, ...(when ? { when } : {}), description: v.description,
       source, createdAt, modifiedAt, content: v.content,
     },
