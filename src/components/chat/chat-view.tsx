@@ -2,9 +2,7 @@
 import { Events, invoke } from "@/lib/application"
 import { useEffect, useMemo, useRef, useState } from "preact/hooks"
 import { toast } from "sonner"
-import { RotateCcwIcon, TriangleAlertIcon } from "lucide-react"
 import type { SessionInfo } from "@shared/protocol"
-import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { ConfirmDeleteDialog, MergeDialog, RenameDialog } from "@/components/session-dialogs"
 import { type StagedFile } from "@/lib/api"
@@ -30,29 +28,16 @@ export function ChatView({ sessionId }: { sessionId: string }) {
   const [renaming, setRenaming] = useState<SessionInfo | null>(null)
   const [deleting, setDeleting] = useState<SessionInfo | null>(null)
   const [merging, setMerging] = useState<{ source: SessionInfo; target: SessionInfo | null } | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
-  const [loadTick, setLoadTick] = useState(0)
   const isOnline = connected.value
   const epoch = resyncEpoch.value
 
   useEffect(() => {
-    let alive = true
-    setLoadError(null)
-    invoke(Events["sessions.loadDetail"], sessionId).catch((e) => {
-      if (!alive) return
-      const msg = e?.message ?? String(e)
-      if (detailSignal(sessionId).peek()) toast.error(msg)
-      else setLoadError(msg)
-    })
-    return () => { alive = false }
-  }, [sessionId, loadTick])
+    invoke(Events["sessions.loadDetail"], sessionId).catch((e) => toast.error(e.message))
+  }, [sessionId])
 
+  // A load that failed while offline is tried again once the connection is back.
   useEffect(() => {
-    if (d && loadError) setLoadError(null)
-  }, [d, loadError])
-
-  useEffect(() => {
-    if (!d && loadError && isOnline) setLoadTick((n) => n + 1)
+    if (!d && isOnline) invoke(Events["sessions.loadDetail"], sessionId).catch(() => {})
   }, [isOnline, epoch])
 
   const { ref, spacer, below, hold, jump } = useTurnScroll(sessionId, resyncEpoch.value)
@@ -66,19 +51,8 @@ export function ChatView({ sessionId }: { sessionId: string }) {
 
   if (!d) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-        {loadError ? (
-          <>
-            <TriangleAlertIcon className="size-5 text-destructive" />
-            <div className="max-w-sm text-xs text-muted-foreground">{loadError}</div>
-            <Button variant="outline" size="sm" onClick={() => setLoadTick((n) => n + 1)}>
-              <RotateCcwIcon />
-              {t("common.retry")}
-            </Button>
-          </>
-        ) : (
-          <Spinner />
-        )}
+      <div className="flex h-full items-center justify-center">
+        <Spinner />
       </div>
     )
   }
