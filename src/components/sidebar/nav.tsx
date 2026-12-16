@@ -1,23 +1,36 @@
 // The sidebar's top: new session, search and a More menu (usage and what comes next), under the window's drag area
 import { Events, invoke } from "@/lib/application"
 // (or the status bar on phones).
+import { useEffect, useState } from "preact/hooks"
 import { BarChart3Icon, CableIcon, CalendarClockIcon, MoreHorizontalIcon, PlusIcon, SearchIcon } from "lucide-react"
 import { ActionMenu, type MenuNode } from "@/components/action-menu"
 import { SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar"
-import { route } from "@/lib/application/state"
+import { route, routinesRev } from "@/lib/application/state"
 import { isDesktopApp, isPhoneShell } from "@/lib/platform"
 import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
 import { rowClass } from "./session-item"
 
-const more = (): MenuNode[] => [
+const more = (unreadCount: number): MenuNode[] => [
   { kind: "item", label: t("nav.usage"), icon: BarChart3Icon, onSelect: () => (invoke(Events["navigation.go"], { name: "usage" })) },
-  { kind: "item", label: t("nav.schedule"), icon: CalendarClockIcon, onSelect: () => {}, disabled: true, hint: t("common.soon") },
+  {
+    kind: "item",
+    label: t("nav.schedule"),
+    icon: CalendarClockIcon,
+    onSelect: () => (invoke(Events["navigation.go"], { name: "schedule" })),
+    hint: unreadCount > 0 ? String(unreadCount) : undefined,
+  },
   { kind: "item", label: t("nav.connectors"), icon: CableIcon, onSelect: () => {}, disabled: true, hint: t("common.soon") },
 ]
 
 export function SidebarNav() {
   const r = route.value
+  const [unreadCount, setUnreadCount] = useState(0)
+  useEffect(() => {
+    invoke(Events["routines.list"])
+      .then((list) => setUnreadCount(list.filter((x) => x.unread).length))
+      .catch(() => {})
+  }, [routinesRev.value])
   const nav = [
     { key: "home", label: t("nav.newSession"), icon: PlusIcon, kbd: "⌘N", onClick: () => (invoke(Events["navigation.go"], { name: "home" })) },
     { key: "search", label: t("nav.search"), icon: SearchIcon, kbd: "⌘K", onClick: () => (invoke(Events["palette.setOpen"], true)) },
@@ -47,11 +60,12 @@ export function SidebarNav() {
             align="start"
             anchorClassName="w-full"
             className="w-52"
-            nodes={more()}
+            nodes={more(unreadCount)}
             trigger={
-              <SidebarMenuButton isActive={r.name === "usage"} className={rowClass}>
+              <SidebarMenuButton isActive={r.name === "usage" || r.name === "schedule"} className={rowClass}>
                 <MoreHorizontalIcon />
                 <span className="min-w-0 flex-1 truncate">{t("nav.more")}</span>
+                {unreadCount > 0 && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-primary" aria-label={t("schedule.unread")} />}
               </SidebarMenuButton>
             }
           />

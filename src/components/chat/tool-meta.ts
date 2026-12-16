@@ -1,6 +1,6 @@
 // How a tool call is named and summarized in one line: its icon, label and the argument worth showing.
 import type { ComponentType } from "preact"
-import { BotIcon, BrainIcon, CameraIcon, ChartColumnIcon, CircleHelpIcon, CodeIcon, FileTextIcon, FilePenLineIcon, FilePlusIcon, FolderOpenIcon, FolderSearchIcon, GlobeIcon, HistoryIcon, LayersIcon, ListChecksIcon, MessagesSquareIcon, MousePointerClickIcon, PlugIcon, ScanTextIcon, ScrollTextIcon, SearchIcon, SparklesIcon, SquareIcon, TerminalIcon, WrenchIcon } from "lucide-react"
+import { BotIcon, BrainIcon, CalendarClockIcon, CameraIcon, ChartColumnIcon, CircleHelpIcon, CodeIcon, FileTextIcon, FilePenLineIcon, FilePlusIcon, FolderOpenIcon, FolderSearchIcon, GlobeIcon, HistoryIcon, LayersIcon, ListChecksIcon, MessagesSquareIcon, MousePointerClickIcon, PlugIcon, ScanTextIcon, ScrollTextIcon, SearchIcon, SparklesIcon, SquareIcon, TerminalIcon, WrenchIcon } from "lucide-react"
 import type { Todo, ToolCallBlock, ToolResultMsg } from "@shared/protocol"
 import { shortPath } from "@/lib/format"
 import { appInfo } from "@/lib/application/state"
@@ -38,6 +38,7 @@ export const ICONS: Record<string, ComponentType<{ className?: string }>> = {
   memory_read: BrainIcon,
   memory_write: BrainIcon,
   memory_delete: BrainIcon,
+  schedule: CalendarClockIcon,
 }
 
 export const p = (v: unknown) => shortPath(String(v ?? ""), appInfo.value?.home)
@@ -109,6 +110,8 @@ export function summary(call: ToolCallBlock): string {
       return a.id ?? ""
     case "memory_search":
       return [a.query, a.kind && `[${a.kind}]`, a.topic && `in ${a.topic}`].filter(Boolean).join("  ")
+    case "schedule":
+      return [a.action, a.name || a.id].filter(Boolean).join(" ")
     case "todo_write":
       return `${(a.todos ?? []).filter((t: Todo) => t.status === "completed").length}/${(a.todos ?? []).length}`
     default:

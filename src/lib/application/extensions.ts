@@ -1,6 +1,7 @@
 // Typed extensions operation contracts at the sidecar boundary.
 import type {
   AppSettings,
+  CreateRoutineInput,
   McpServerConfig,
   McpServerStatus,
   MemoryEntry,
@@ -13,11 +14,14 @@ import type {
   SlashCommandInfo,
   TagDimensionSchema,
   TagVocabularyEntry,
+  UpdateRoutinePatch,
 } from "@shared/protocol"
 import { wire, empty } from "./wire"
 
 type Id = { id: string }
-type MemoryInput = Pick<MemoryEntry, "topic" | "name" | "kind" | "description" | "content"> & {
+type MemoryInput = Pick<MemoryEntry, "name" | "kind" | "description" | "content"> & {
+  topic?: string
+  title?: string
   type?: MemoryEntry["kind"]
   tags?: string[]
   when?: string
@@ -47,6 +51,9 @@ export const extensionsCommands = {
   "memory.retry": empty<true>("memory.retry"),
   "memory.save": wire<{ input: MemoryInput; from?: string; revision?: string }, MemoryEntry>("memory.save"),
   "memory.delete": wire<Id, true>("memory.delete"),
+  "routines.create": wire<CreateRoutineInput, RoutineInfo>("routines.create"),
+  "routines.update": wire<{ id: string; patch: UpdateRoutinePatch }, RoutineInfo>("routines.update"),
+  "routines.delete": wire<Id, true>("routines.delete"),
+  "routines.markRead": wire<{ id?: string }, true>("routines.markRead"),
   "routines.runNow": wire<Id, true>("routines.runNow"),
-  "routines.update": wire<{ id: string; patch: { enabled?: boolean; schedule?: Record<string, unknown> } }, RoutineInfo>("routines.update"),
 }

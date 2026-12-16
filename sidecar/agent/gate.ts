@@ -108,6 +108,12 @@ export async function beforeToolCall(runner: SessionRunner, ctx: { toolCall: any
     log.info("tool call denied by rule", { sessionId: runner.id, tool: tool.name, reason: perm.reason });
     return { block: true, reason: perm.reason };
   }
+  if (runner.routineContext?.unattended) {
+    const detail = perm.note?.detail ? ` (${perm.note.detail})` : "";
+    const reason = `Denied in unattended scheduled run: "${tool.name}" requires interactive approval${detail}.`;
+    log.info("tool call denied in unattended routine", { sessionId: runner.id, tool: tool.name, detail: perm.note?.detail });
+    return { block: true, reason };
+  }
 
   const request: ApprovalRequest = {
     id: newId("ap_"),

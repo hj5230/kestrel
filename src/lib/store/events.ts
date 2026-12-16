@@ -162,6 +162,11 @@ export function applyServerEvent(e: SequencedServerEvent) {
     case "routines_updated":
       routinesRev.value++
       break
+    case "routine_notified":
+      routinesRev.value++
+      feedback(e.ok ? "done" : "error")
+      if (settings.value?.notifyOnFinish) notify(e.title, e.summary || (e.ok ? t("notify.done") : t("notify.failed")))
+      break
     case "models_updated":
       void refreshProviders().catch(() => {})
       break

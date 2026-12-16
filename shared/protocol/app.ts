@@ -90,6 +90,7 @@ export type ServerEvent =
   | { type: "mcp_status"; servers: McpServerStatus[] }
   | { type: "memory_changed" }
   | { type: "routines_updated" }
+  | { type: "routine_notified"; routineId: string; title: string; summary: string; ok: boolean; sessionId: string }
   | { type: "models_updated" }
   /** Carries no values: clients read them again with settings.get, so the event never holds API keys. */
   | { type: "settings_changed" }

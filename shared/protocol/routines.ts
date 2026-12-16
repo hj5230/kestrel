@@ -1,4 +1,5 @@
-// Memory v2 tag schemas, routines, and A/B telemetry contracts shared across sidecar and frontend.
+// Memory v2 tag schemas, unified Schedule routines, and A/B telemetry contracts shared across sidecar and frontend.
+import type { PermissionMode } from "./models";
 
 export type TagDimensionFormat = "text" | "slug" | "date" | "fuzzy_date" | "enum" | "path";
 
@@ -37,16 +38,36 @@ export interface MemoryGovernanceEvent {
   createdAt: number;
 }
 
-export type RoutineKind = "journal" | "governance";
+export type RoutineKind = "journal" | "governance" | "custom";
+
+export type RoutineSchedule =
+  | { mode: "interval"; everyMinutes: number }
+  | { mode: "daily"; hour: number; minute: number }
+  | { mode: "weekly"; days: number[]; hour: number; minute: number }
+  | { mode: "monthly"; day: number; hour: number; minute: number }
+  | { mode: "once"; at: number }
+  | { mode: "cron"; expr: string };
+
+export type RoutinePausedReason = "consecutive_failures" | "target_session_deleted" | "completed_once" | "missed_once";
 
 export interface RoutineInfo {
   id: string;
   name: string;
   kind: RoutineKind;
+  system: boolean;
   enabled: boolean;
   sessionId: string;
-  schedule: Record<string, unknown>;
+  targetSessionId: string | null;
+  prompt: string;
+  cwd: string;
+  model: string;
+  permissionMode: PermissionMode;
+  notify: boolean;
+  schedule: RoutineSchedule;
   state: Record<string, unknown>;
+  consecutiveFailures: number;
+  pausedReason: RoutinePausedReason | null;
+  unread: boolean;
   lastRunAt: number | null;
   nextRunAt: number | null;
   lastRun?: RoutineRunInfo | null;
@@ -55,9 +76,34 @@ export interface RoutineInfo {
   updatedAt: number;
 }
 
+export interface CreateRoutineInput {
+  name: string;
+  prompt: string;
+  schedule: RoutineSchedule;
+  notify?: boolean;
+  cwd?: string;
+  model?: string;
+  permissionMode?: PermissionMode;
+  targetSessionId?: string | null;
+  enabled?: boolean;
+}
+
+export interface UpdateRoutinePatch {
+  name?: string;
+  prompt?: string;
+  schedule?: RoutineSchedule;
+  notify?: boolean;
+  cwd?: string;
+  model?: string;
+  permissionMode?: PermissionMode;
+  targetSessionId?: string | null;
+  enabled?: boolean;
+}
+
 export interface RoutineRunInfo {
   id: string;
   routineId: string;
+  sessionId: string | null;
   trigger: "scheduled" | "manual" | "chat";
   status: "running" | "succeeded" | "skipped" | "failed";
   skippedReason: string | null;
@@ -72,6 +118,7 @@ export interface RoutineRunInfo {
   usageCacheRead: number;
   usageCost: number;
   error: string | null;
+  unread: boolean;
 }
 
 export interface MemoryMetricsSummary {

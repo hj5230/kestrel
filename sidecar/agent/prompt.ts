@@ -146,7 +146,7 @@ ${kinds}
 ${tags}${journalDoc}`;
 }
 
-export function buildSystemPrompt(opts: { cwd: string; permissionMode: PermissionMode; modelName: string; subagent?: boolean; routine?: boolean; mcpServers: string[] }): string {
+export function buildSystemPrompt(opts: { cwd: string; permissionMode: PermissionMode; modelName: string; subagent?: boolean; routine?: boolean; scheduled?: boolean; mcpServers: string[] }): string {
   const settings = store.getSettings();
   const now = new Date();
   const date = now.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", weekday: "long" });
@@ -160,9 +160,9 @@ export function buildSystemPrompt(opts: { cwd: string; permissionMode: Permissio
   const parts: string[] = [BASE];
   if (!opts.subagent && settings.richWebMedia) parts.push(WEB_MEDIA);
   if (!opts.subagent && settings.visualBeta) parts.push(VISUAL);
-  if (!opts.subagent && settings.subagentsBeta) parts.push(SUBAGENTS);
+  if (!opts.subagent && !opts.scheduled && settings.subagentsBeta) parts.push(SUBAGENTS);
   if (!opts.subagent && settings.browserBeta) parts.push(BROWSER);
-  if (!opts.subagent) parts.push(ASK);
+  if (!opts.subagent && !opts.scheduled) parts.push(ASK);
 
   parts.push(
     `# Environment
@@ -180,6 +180,12 @@ export function buildSystemPrompt(opts: { cwd: string; permissionMode: Permissio
     parts.push(
       `# You are a subagent
 You were launched by another agent to complete one self-contained task. You cannot talk to the user. Work autonomously, then finish with a concise, factual report of what you found or did (include file paths and key evidence). The report is your final message.`,
+    );
+  }
+  if (opts.scheduled) {
+    parts.push(
+      `# Scheduled execution
+You are running unattended on a schedule. Never ask the user clarifying questions or wait for approval. Complete the task autonomously within your granted permissions and finish with a concise, actionable summary. If this is a monitoring or check task and nothing warrants notifying the user, reply with exactly \`[NOOP]\`.`,
     );
   }
 

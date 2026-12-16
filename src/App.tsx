@@ -10,6 +10,7 @@ import { PairScreen } from "@/components/pair-screen"
 import { ErrorBoundary } from "@/components/error-boundary"
 import { ChatView } from "@/components/chat/chat-view"
 import { HomeView } from "@/pages/home"
+import { SchedulePage } from "@/pages/schedule"
 import { UsagePage } from "@/pages/usage"
 import { SettingsPage } from "@/pages/settings"
 import { isDesktopApp, isMobileApp, isPhoneShell } from "@/lib/platform"
@@ -36,6 +37,7 @@ function Main() {
   const r = route.value.name === "settings" ? backRoute.value : route.value
   if (r.name === "chat") return <ChatView key={r.sessionId} sessionId={r.sessionId} />
   if (r.name === "usage") return <UsagePage />
+  if (r.name === "schedule") return <SchedulePage />
   return <HomeView />
 }
 

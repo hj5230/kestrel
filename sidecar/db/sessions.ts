@@ -136,6 +136,11 @@ export function deleteSession(id: string): string[] {
     const children = db.query("SELECT id FROM sessions WHERE parent_id = ? AND kind = 'subagent'").all(sessionId) as { id: string }[];
     for (const c of children) walk(c.id);
     db.run("DELETE FROM messages_fts WHERE session_id = ?", [sessionId]);
+    // Pause any chat-bound schedules targeting this deleted session so they never become orphan jobs.
+    db.run(
+      "UPDATE routines SET enabled = 0, next_run_at = NULL, paused_reason = 'target_session_deleted', updated_at = ? WHERE target_session_id = ?",
+      [Date.now(), sessionId],
+    );
     const res = db.run("DELETE FROM sessions WHERE id = ?", [sessionId]);
     // An id that matches no session must not be reported as deleted: the caller removes files by these ids.
     if (res.changes > 0) deleted.push(sessionId);

@@ -23,7 +23,7 @@ export function contextBreakdown(runner: SessionRunner): ContextBreakdown {
   const settings = store.getSettings();
   const cfg = s.providerId && s.modelId ? store.getModel(s.providerId, s.modelId) : null;
   const window = cfg?.contextWindow ?? 128000;
-  const role = s.kind === "subagent" ? "subagent" : s.kind === "routine" ? "routine" : "chat";
+  const role = setup.resolveRole(runner);
   const tools = setup.buildTools(runner, role);
   const schema = (t: KestrelTool) => estimateTextTokens(JSON.stringify([t.name, t.description, t.parameters]));
   const mcp = tools.filter((t) => t.category === "mcp");
@@ -34,6 +34,7 @@ export function contextBreakdown(runner: SessionRunner): ContextBreakdown {
     modelName: cfg?.name ?? s.modelId,
     subagent: role === "subagent",
     routine: role === "routine",
+    scheduled: role === "scheduled",
     mcpServers: role === "routine" ? [] : mcpStatuses().filter((m) => m.state === "connected").map((m) => m.name),
   });
   const instructions = collectInstructions(s.cwd).reduce((n, f) => n + estimateTextTokens(f.content), estimateTextTokens(settings.systemPromptAppend));

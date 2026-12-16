@@ -42,6 +42,8 @@ test("legacy provider migration preserves IDs, credentials, model settings and s
   for (const column of ["fork_of", "fork_seq", "merged_into"]) store.db.run(`ALTER TABLE sessions DROP COLUMN ${column}`);
   store.db.run("DROP TABLE pending_questions");
   store.db.run("DROP TABLE merge_jobs");
+  store.db.run("DROP TABLE IF EXISTS routine_runs");
+  store.db.run("DROP TABLE IF EXISTS routines");
   const rename = MIGRATIONS.findIndex((sql) => sql.includes("UPDATE providers SET kind")) + 1;
   store.db.run("DELETE FROM _migrations WHERE version >= ?", [rename]);
   store.db.close();

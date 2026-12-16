@@ -63,7 +63,7 @@ export async function runJournalRoutine(routine: RoutineInfo, trigger: RoutineRu
 
   if (transcripts.messageCount === 0 && recentMems.length === 0 && !crossedDay && !missingCurrentDay) {
     const runId = `run_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
-    insertRoutineRun({ id: runId, routineId: routine.id, trigger, inputSummary: "0 new messages, 0 new memories" });
+    insertRoutineRun({ id: runId, routineId: routine.id, sessionId: routine.sessionId, trigger, inputSummary: "0 new messages, 0 new memories" });
     const skipped = finishRoutineRun(runId, { status: "skipped", skippedReason: "no_new_input" });
     updateRoutine(routine.id, { lastRunAt: now });
     store.recordMemoryEvent("routine_run", { routineId: routine.id, trigger, status: "skipped", skippedReason: "no_new_input" });

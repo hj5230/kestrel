@@ -13,7 +13,20 @@ import type { SessionRunner } from "./session-runner";
 import * as gate from "./gate";
 import * as subagents from "./subagents";
 
-export function buildTools(runner: SessionRunner, role: "chat" | "subagent" | "routine"): KestrelTool[] {
+export type AgentRole = "chat" | "subagent" | "routine" | "scheduled";
+
+export function resolveRole(runner: SessionRunner): AgentRole {
+  if (runner.routineContext?.profile) return runner.routineContext.profile;
+  const s = runner.info();
+  if (s.kind === "subagent") return "subagent";
+  if (s.kind === "routine") {
+    const row = store.db.query("SELECT kind FROM routines WHERE session_id = ? LIMIT 1").get(s.id) as { kind: string } | null;
+    return row && row.kind === "custom" ? "chat" : "routine";
+  }
+  return "chat";
+}
+
+export function buildTools(runner: SessionRunner, role: AgentRole): KestrelTool[] {
   const ctx: ToolContext = {
     sessionId: runner.id,
     cwd: () => runner.info().cwd,
@@ -40,27 +53,28 @@ export function prepare(runner: SessionRunner) {
   if (!fs.existsSync(s.cwd)) throw new Error(st("cwdMissing", { path: s.cwd }));
   const cfg = resolveModel(s.providerId, s.modelId);
   const model = toPiModel(cfg);
-  const role: "chat" | "subagent" | "routine" = s.kind === "subagent" ? "subagent" : s.kind === "routine" ? "routine" : "chat";
+  const role = resolveRole(runner);
   runner.agent.state.model = model;
   runner.agent.state.thinkingLevel = (cfg.reasoning ? (resolveThinking(s.thinking, cfg.efforts, cfg.effortDefault) ?? "off") : "off") as any;
   runner.agent.state.tools = buildTools(runner, role);
 
   const cutSeq = runner.compaction?.cutSeq ?? 0;
   // Freeze the system prompt once built for this compaction epoch so prompt cache prefixes never drift mid-conversation.
-  if (!runner.frozenSystemPrompt || runner.frozenSystemPrompt.cutSeq !== cutSeq) {
+  if (!runner.frozenSystemPrompt || runner.frozenSystemPrompt.cutSeq !== cutSeq || runner.frozenSystemPrompt.role !== role) {
     const prompt = buildSystemPrompt({
       cwd: s.cwd,
       permissionMode: s.permissionMode,
       modelName: cfg.name,
       subagent: role === "subagent",
       routine: role === "routine",
+      scheduled: role === "scheduled",
       mcpServers: role === "routine"
         ? []
         : mcpStatuses()
             .filter((m) => m.state === "connected")
             .map((m) => m.name),
     });
-    runner.frozenSystemPrompt = { cutSeq, prompt };
+    runner.frozenSystemPrompt = { cutSeq, role, prompt };
   }
   runner.agent.state.systemPrompt = runner.frozenSystemPrompt.prompt;
 }

@@ -228,4 +228,17 @@ export const MIGRATIONS: string[] = [
     error TEXT
   );
   CREATE INDEX IF NOT EXISTS routine_runs_lookup ON routine_runs(routine_id, started_at DESC);`,
+  `ALTER TABLE routines ADD COLUMN system INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE routines ADD COLUMN prompt TEXT NOT NULL DEFAULT '';
+  ALTER TABLE routines ADD COLUMN cwd TEXT NOT NULL DEFAULT '';
+  ALTER TABLE routines ADD COLUMN model TEXT NOT NULL DEFAULT '';
+  ALTER TABLE routines ADD COLUMN permission_mode TEXT NOT NULL DEFAULT 'auto';
+  ALTER TABLE routines ADD COLUMN notify INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE routines ADD COLUMN target_session_id TEXT;
+  ALTER TABLE routines ADD COLUMN consecutive_failures INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE routines ADD COLUMN paused_reason TEXT;
+  ALTER TABLE routines ADD COLUMN unread INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE routine_runs ADD COLUMN session_id TEXT;
+  ALTER TABLE routine_runs ADD COLUMN unread INTEGER NOT NULL DEFAULT 0;
+  UPDATE routines SET system = 1, notify = 0 WHERE kind IN ('journal', 'governance');`,
 ];

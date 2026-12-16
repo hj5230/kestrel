@@ -9,6 +9,7 @@ import { createEditTool, createGlobTool, createGrepTool, createLsTool, createRea
 import { memoryTools } from "../tools/memory";
 import { createReadSessionTool, createSearchSessionsTool, createSkillTool, createTaskTool, createTodoTool } from "../tools/meta";
 import { createRenderVisualTool } from "../tools/visual";
+import { createScheduleTool } from "../tools/schedule";
 import { browserTools } from "../tools/browser";
 import type { KestrelTool, ToolContext } from "../tools/types";
 import { createWebFetchTool, createWebSearchTool } from "../tools/web";
@@ -18,9 +19,10 @@ const builtin: Factory[] = [createReadTool, createWriteTool, createEditTool, cre
   createGrepTool, createBashTool, createBashOutputTool, createKillShellTool, createWebFetchTool,
   createSearchSessionsTool, createReadSessionTool];
 const profiles = {
-  chat: { builtin: [...builtin, createTodoTool, createAskUserTool], readOnlyMemory: false, includeRecall: true },
+  chat: { builtin: [...builtin, createTodoTool, createAskUserTool, createScheduleTool], readOnlyMemory: false, includeRecall: true },
   subagent: { builtin, readOnlyMemory: true, includeRecall: false },
   routine: { builtin: [createSearchSessionsTool, createReadSessionTool], readOnlyMemory: false, includeRecall: false },
+  scheduled: { builtin: [...builtin, createTodoTool], readOnlyMemory: false, includeRecall: true },
 };
 
 export function toolsFor(role: keyof typeof profiles, ctx: ToolContext): KestrelTool[] {
@@ -32,8 +34,8 @@ export function toolsFor(role: keyof typeof profiles, ctx: ToolContext): Kestrel
     return tools.map(withEmptyArgsHint);
   }
   if (role === "chat" && settings.subagentsBeta) tools.push(createTaskTool(ctx));
-  if (role === "chat" && settings.visualBeta) tools.push(createRenderVisualTool());
-  if (role === "chat" && settings.browserBeta) tools.push(...browserTools(ctx));
+  if ((role === "chat" || role === "scheduled") && settings.visualBeta) tools.push(createRenderVisualTool());
+  if ((role === "chat" || role === "scheduled") && settings.browserBeta) tools.push(...browserTools(ctx));
   if (settings.tavilyApiKey.trim()) tools.push(createWebSearchTool(ctx));
   if (discoverSkills(ctx.cwd()).length) tools.push(createSkillTool(ctx));
   if (settings.memoryEnabled) tools.push(...memoryTools(ctx, { readOnly: profile.readOnlyMemory, includeRecall: profile.includeRecall }));

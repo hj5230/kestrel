@@ -22,6 +22,7 @@ export type Route =
   | { name: "home" }
   | { name: "chat"; sessionId: string }
   | { name: "usage" }
+  | { name: "schedule" }
   | { name: "settings"; tab?: string }
 
 export interface DetailState extends SessionDetail {

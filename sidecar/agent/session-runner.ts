@@ -34,8 +34,8 @@ export class SessionRunner {
   readFiles = new Map<string, number>();
   readMemories = new Map<string, string>();
   recallState: RecallWindowState;
-  frozenSystemPrompt: { cutSeq: number; prompt: string } | null = null;
-  routineContext: { callerTag: string; allowJournalWrite: boolean } | null = null;
+  frozenSystemPrompt: { cutSeq: number; role: string; prompt: string } | null = null;
+  routineContext: { callerTag: string; allowJournalWrite: boolean; unattended?: boolean; profile?: "routine" | "scheduled" } | null = null;
   readonly queued: MessageQueue;
   streaming: AssistantMsg | null = null;
   phase: RunPhase | null = null;
