@@ -83,6 +83,26 @@ export interface SessionDetail {
   compacting?: boolean;
   /** Monotonic sidecar event sequence captured atomically when building this snapshot. */
   eventSeq?: number;
+  /** Set when `messages` is not the whole transcript (see DetailQuery). */
+  window?: DetailWindow;
+}
+
+/** What part of a transcript to send. Without any of these, the whole transcript. */
+export interface DetailQuery {
+  /** Only the last messages (about this many, starting at a prompt). */
+  tail?: number;
+  /** Only messages older than this seq (with `tail` as the page size). */
+  before?: number;
+  /** The client already holds everything up to this message: send only what came after, if that copy still matches.
+   *  `count` (messages up to `seq`) is checked too when given, i.e. when the client holds the transcript from its start. */
+  since?: { seq: number; timestamp: number; count?: number };
+}
+
+export interface DetailWindow {
+  /** `messages` follow the client's copy (everything after `since.seq`). */
+  delta?: boolean;
+  /** Messages older than `messages[0]` exist and were not sent. */
+  hasOlder: boolean;
 }
 
 export interface QueuedMessage {

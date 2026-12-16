@@ -1,11 +1,12 @@
 // The live runners, one per session that has been used since start, and the detail view of a session.
-import type { SessionDetail } from "../../shared/protocol";
+import type { DetailQuery, SessionDetail } from "../../shared/protocol";
 import * as store from "../db";
 import { st } from "../i18n";
 import { SessionRunner } from "./session-runner";
 import { approvals } from "./pending";
 import { listQuestions } from "../db/questions";
 import { currentSeq } from "../hub";
+import { selectMessages, slimMessage } from "./detail-window";
 
 export const runners = new Map<string, SessionRunner>();
 
@@ -32,31 +33,17 @@ export function dropRunner(id: string) {
   }
 }
 
-const REMOTE_TOOL_IMAGE_MAX_CHARS = 64_000;
-
-function slimRemoteMessages(messages: ReturnType<typeof store.loadMessages>) {
-  return messages.map((m) => {
-    if (m.message.role !== "toolResult") return m;
-    let changed = false;
-    const content = m.message.content.map((block) => {
-      if (block.type === "image" && block.data.length > REMOTE_TOOL_IMAGE_MAX_CHARS) {
-        changed = true;
-        return { ...block, data: "", omitted: true };
-      }
-      return block;
-    });
-    return changed ? { ...m, message: { ...m.message, content } } : m;
-  });
-}
-
-export function sessionDetail(id: string, opts?: { omitToolImages?: boolean }): SessionDetail {
+/** The detail view of a session. `remote` callers (a paired phone) get large pictures left out; `query` picks a part. */
+export function sessionDetail(id: string, opts?: { remote?: boolean; query?: DetailQuery }): SessionDetail {
   const info = store.getSession(id);
   if (!info) throw new Error(st("sessionNotFound"));
   const r = runners.get(id);
-  const rawMessages = store.loadMessages(id);
+  // Read the event sequence first: anything emitted while the snapshot is built is replayed on top of it, never lost.
+  const eventSeq = currentSeq();
+  const { messages, window } = selectMessages(id, opts?.query);
   return {
     session: info,
-    messages: opts?.omitToolImages ? slimRemoteMessages(rawMessages) : rawMessages,
+    messages: opts?.remote ? messages.map(slimMessage) : messages,
     compactions: store.listCompactions(id),
     approvals: [...approvals.values()].filter((a) => a.request.sessionId === id).map((a) => a.request),
     questions: listQuestions(id).map((q) => q.request),
@@ -65,7 +52,8 @@ export function sessionDetail(id: string, opts?: { omitToolImages?: boolean }): 
     runningTools: r?.runningTools ?? {},
     queued: r?.queued.snapshot() ?? [],
     compacting: r?.compacting ?? false,
-    eventSeq: currentSeq(),
+    eventSeq,
+    ...(window ? { window } : {}),
   };
 }
 

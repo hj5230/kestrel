@@ -21,6 +21,49 @@ export function loadMessages(sessionId: string): StoredMessage[] {
   }));
 }
 
+const toStored = (r: any): StoredMessage => ({ seq: r.seq, message: JSON.parse(r.data) });
+
+/** Messages after `seq`, oldest first. */
+export function loadMessagesAfter(sessionId: string, seq: number): StoredMessage[] {
+  return (db.query("SELECT seq, data FROM messages WHERE session_id = ? AND seq > ? ORDER BY seq").all(sessionId, seq) as any[]).map(toStored);
+}
+
+/** The last `limit` messages before `beforeSeq` (or the end), oldest first, and whether anything older exists. */
+export function loadMessagesPage(sessionId: string, limit: number, beforeSeq = Number.MAX_SAFE_INTEGER): { messages: StoredMessage[]; hasOlder: boolean } {
+  const rows = db.query("SELECT seq, data FROM messages WHERE session_id = ? AND seq < ? ORDER BY seq DESC LIMIT ?").all(sessionId, beforeSeq, limit) as any[];
+  const messages = rows.reverse().map(toStored);
+  const first = messages[0]?.seq ?? beforeSeq;
+  const older = db.query("SELECT 1 FROM messages WHERE session_id = ? AND seq < ? LIMIT 1").get(sessionId, first);
+  return { messages, hasOlder: !!older };
+}
+
+/** Whether a client's copy up to `seq` still matches: the same message there (history is only ever cut and appended,
+ *  so an unchanged message means an unchanged history before it), and, when given, the same number of messages. */
+export function prefixMatches(sessionId: string, seq: number, timestamp: number, count?: number): boolean {
+  const row = db.query("SELECT data FROM messages WHERE session_id = ? AND seq = ?").get(sessionId, seq) as { data: string } | null;
+  if (!row) return false;
+  try {
+    if (JSON.parse(row.data).timestamp !== timestamp) return false;
+  } catch {
+    return false;
+  }
+  if (count === undefined) return true;
+  const n = db.query("SELECT COUNT(*) AS n FROM messages WHERE session_id = ? AND seq <= ?").get(sessionId, seq) as { n: number };
+  return n.n === count;
+}
+
+export function loadMessage(sessionId: string, seq: number): StoredMessage | null {
+  const row = db.query("SELECT seq, data FROM messages WHERE session_id = ? AND seq = ?").get(sessionId, seq);
+  return row ? toStored(row) : null;
+}
+
+export function loadToolResult(sessionId: string, toolCallId: string): StoredMessage | null {
+  const row = db
+    .query("SELECT seq, data FROM messages WHERE session_id = ? AND role = 'toolResult' AND json_extract(data, '$.toolCallId') = ? ORDER BY seq DESC LIMIT 1")
+    .get(sessionId, toolCallId);
+  return row ? toStored(row) : null;
+}
+
 export function appendMessage(sessionId: string, message: ChatMessage, memoryEpoch?: string): StoredMessage {
   const row = db.query("SELECT COALESCE(MAX(seq), -1) + 1 AS next FROM messages WHERE session_id = ?").get(sessionId) as { next: number };
   const seq = row.next;

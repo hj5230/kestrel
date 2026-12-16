@@ -7,6 +7,8 @@ import * as store from "./db";
 import { HOME, SHELL, which } from "./env";
 import { settingsFilePath } from "./db/settings-file";
 import { currentSeq, instanceId, replaySince, subscribe } from "./hub";
+import { slimMessage } from "./agent/detail-window";
+import type { ServerEvent } from "../shared/protocol";
 import { st } from "./i18n";
 import { mcpStatuses } from "./mcp";
 import { storeUpload, UploadError } from "./uploads";
@@ -136,6 +138,9 @@ export const socketHandlers: WebSocketHandler<SocketData> = {
   sendPings: true,
   open(ws) {
     log.info("event stream opened", { remote: ws.data.caller.remote, deviceId: ws.data.caller.deviceId, resume: !!ws.data.resume });
+    // A phone gets new messages without their large pictures, like sessions.get; it asks for a picture when shown.
+    const out = (e: ServerEvent): ServerEvent =>
+      ws.data.caller.remote && e.type === "message_appended" ? { ...e, stored: slimMessage(e.stored) } : e;
     if (ws.data.resume) {
       const res = replaySince(ws.data.resume.instanceId, ws.data.resume.afterSeq);
       ws.send(JSON.stringify({
@@ -146,13 +151,13 @@ export const socketHandlers: WebSocketHandler<SocketData> = {
         replayed: res.mode === "resumed" ? res.events.length : undefined,
       }));
       if (res.mode === "resumed") {
-        for (const item of res.events) ws.send(JSON.stringify({ ...item.event, _seq: item.seq }));
+        for (const item of res.events) ws.send(JSON.stringify({ ...out(item.event), _seq: item.seq }));
       } else {
         ws.send(JSON.stringify({ type: "mcp_status", servers: mcpStatuses(), _seq: res.seq }));
       }
-      ws.data.unsub = subscribe((e, s) => ws.send(JSON.stringify({ ...e, _seq: s })));
+      ws.data.unsub = subscribe((e, s) => ws.send(JSON.stringify({ ...out(e), _seq: s })));
     } else {
-      ws.data.unsub = subscribe((e) => ws.send(JSON.stringify(e)));
+      ws.data.unsub = subscribe((e) => ws.send(JSON.stringify(out(e))));
       ws.send(JSON.stringify({ type: "mcp_status", servers: mcpStatuses() }));
     }
   },

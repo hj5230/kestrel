@@ -1,7 +1,8 @@
 // Sessions and what runs in them: create, update, fork, merge, export, chat turns, and answers to the agent.
 import fs from "node:fs";
-import type { FileAttachment, SessionInfo } from "../../shared/protocol";
+import type { DetailQuery, FileAttachment, SessionInfo } from "../../shared/protocol";
 import { dropRunner, getRunner, peekRunner, respondApproval, respondQuestion, sessionDetail } from "../agent/runner";
+import { messageImage } from "../agent/detail-window";
 import { collectInstructions } from "../agent/prompt";
 import * as store from "../db";
 import { collapseHome, expandHome } from "../env";
@@ -36,7 +37,9 @@ function isDuplicateClientMsg(sessionId: string, clientMsgId?: string): boolean 
 
 export const sessionHandlers: Record<string, Handler> = {
   "sessions.list": ({ archived } = {}) => store.listSessions({ archived }),
-  "sessions.get": ({ id }, caller) => sessionDetail(id, { omitToolImages: caller.remote }),
+  "sessions.get": ({ id, tail, before, since }: { id: string } & DetailQuery, caller) =>
+    sessionDetail(id, { remote: caller.remote, query: tail !== undefined || before !== undefined || since ? { tail, before, since } : undefined }),
+  "sessions.image": ({ id, seq, toolCallId, index }: { id: string; seq?: number; toolCallId?: string; index: number }) => messageImage(id, { seq, toolCallId }, index),
   "sessions.create": (input: Partial<SessionInfo>) => {
     const s = createSession(input);
     emit({ type: "session_updated", session: s });

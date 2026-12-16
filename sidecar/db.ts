@@ -8,7 +8,7 @@ export { db, dbPath } from "./db/connection";
 export { DEFAULT_SETTINGS, getSettings, saveSettings, onSettingsChanged, onConfigChanged, listMcpServers, upsertMcpServer, deleteMcpServer, type ConfigChange } from "./db/settings";
 export { listProviders, getProvider, upsertProvider, deleteProvider, listModels, getModel, upsertModel, backfillModels, deleteModel } from "./db/providers";
 export { listSessions, listForkTitles, getSession, insertSession, updateSession, addSessionUsage, setContextTokens, deleteSession } from "./db/sessions";
-export { loadMessages, appendMessage, truncateMessages, copyMessages, rewriteSessionPathPrefix, listCompactions, addCompaction, searchMessages } from "./db/messages";
+export { loadMessages, loadMessagesAfter, loadMessagesPage, prefixMatches, loadMessage, loadToolResult, appendMessage, truncateMessages, copyMessages, rewriteSessionPathPrefix, listCompactions, addCompaction, searchMessages } from "./db/messages";
 export { recordUsage, recordToolEvent, usageSummary } from "./db/usage";
 export { recordMemoryEvent, recordImpressions, recordOpens, getMemoryStatsMap, recordGovernanceEvent, listGovernanceEventsSince, memoryMetricsSummary } from "./db/telemetry";
 export { listDevices, addDevice, deviceByTokenHash, touchDevice, deleteDevice, deleteAllDevices, type DeviceRow } from "./db/devices";
