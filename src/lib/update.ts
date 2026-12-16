@@ -23,8 +23,8 @@ export const checkForUpdate = async () => (updateStatus.value = await rpc<Update
 /** The Mac has a newer version unpacked and ready to swap in. */
 export const updateReady = computed(() => isDesktopApp && updateStatus.value?.state === "ready" && !!updateStatus.value.stagedPath)
 
-/** A session is mid-run: restarting now would cut it off. */
-export const restartBlocked = computed(() => sessions.value.some((s) => s.status === "running" || s.status === "waiting"))
+/** A session is mid-run: restarting now would cut it off. Waiting-for-input sessions persist and recover across restarts. */
+export const restartBlocked = computed(() => sessions.value.some((s) => s.status === "running"))
 
 /** On the phone: a newer release than this phone's app, and where to get it. The Mac knows the newest
  *  release it has seen, or at least its own version, which is never older than what was published for it. */

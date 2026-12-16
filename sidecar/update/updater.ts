@@ -11,7 +11,7 @@ import { logger } from "../log";
 import { compareVersions, fetchManifest, fetchPointer, fetchRelease, sha256, tagOf } from "./release";
 
 const log = logger("update");
-const EVERY_MS = 6 * 60 * 60 * 1000;
+const EVERY_MS = 5 * 60 * 1000;
 let dir = "";
 let status: UpdateStatus = { current: "0.0.0", state: "idle", latest: null, progress: null, error: null, checkedAt: null, stagedPath: null };
 let running: Promise<UpdateStatus> | null = null;
@@ -33,7 +33,7 @@ export function initUpdater(opts: { dataDir: string; version: string; dev: boole
   const tick = () => {
     if (store.getSettings().updateAutoCheck) void checkForUpdate().catch((e) => log.warn("scheduled check failed", e));
   };
-  setTimeout(tick, 30_000).unref();
+  setTimeout(tick, 10_000).unref();
   timer = setInterval(tick, EVERY_MS);
   timer.unref();
 }
@@ -50,16 +50,21 @@ export function checkForUpdate(): Promise<UpdateStatus> {
 }
 
 async function run(): Promise<UpdateStatus> {
-  set({ state: "checking", error: null });
+  const alreadyReady = status.state === "ready" && !!status.latest && !!status.stagedPath && fs.existsSync(status.stagedPath);
+  if (!alreadyReady) set({ state: "checking", error: null });
   const t0 = Date.now();
   try {
     const pointer = await fetchPointer();
     const channel = store.getSettings().updateChannel;
-    log.info("checked for updates", { current: status.current, channel, beta: pointer.beta, stable: pointer.stable, ms: Date.now() - t0 });
+    log.debug("checked for updates", { current: status.current, channel, beta: pointer.beta, stable: pointer.stable, ms: Date.now() - t0 });
     const candidates = [pointer.stable, channel === "beta" ? pointer.beta : null].filter((v): v is string => !!v);
     const target = candidates.sort(compareVersions).pop();
     if (!target || compareVersions(target, status.current) <= 0) {
       set({ state: "idle", latest: null, progress: null, checkedAt: Date.now(), stagedPath: null });
+      return status;
+    }
+    if (alreadyReady && status.latest!.version === target) {
+      set({ checkedAt: Date.now() });
       return status;
     }
     log.info("new version found", { current: status.current, target });
