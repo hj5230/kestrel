@@ -66,10 +66,6 @@ export function BootScreen({ error }: { error: string | null }) {
                   <RefreshCwIcon />
                   {t("common.retry")}
                 </Button>
-                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <Spinner className="size-3" />
-                  {t("boot.autoRetrying")}
-                </p>
                 <Button variant="ghost" className="text-muted-foreground" onClick={() => (invoke(Events["pairing.setAddingMac"], true))}>
                   {t("boot.switchMac")}
                 </Button>

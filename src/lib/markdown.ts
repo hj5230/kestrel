@@ -90,6 +90,12 @@ function groupFigures(html: string): string {
   return unwrapped.replace(ADJACENT_FIGURES, (run) => `<div class="md-gallery">${run.replace(/<br\s*\/?>/g, "")}</div>`)
 }
 
+/** Wraps rendered tables in a real scroll container so WebKit never collapses CJK columns or clips the left edge. */
+function wrapTables(html: string): string {
+  if (!html.includes("<table")) return html
+  return html.replace(/<table\b[\s\S]*?<\/table>/g, (m) => `<div class="md-table-wrap">${m}</div>`)
+}
+
 const cache = new Map<string, string>()
 
 export function renderMarkdown(
@@ -113,7 +119,7 @@ export function renderMarkdown(
   const clean = DOMPurify.sanitize(raw, {
     ADD_ATTR: ["target", "data-copy", "data-open-link", "data-img-src", "data-img-alt", "referrerpolicy", "loading"],
   })
-  const html = groupFigures(clean)
+  const html = wrapTables(groupFigures(clean))
   // Text still being revealed changes every frame; caching it would only push finished replies out.
   if (!canCache) return html
   if (cache.size > 400) cache.clear()
