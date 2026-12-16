@@ -10,6 +10,7 @@ import { selectTaskModel } from "../model/inference";
 import { discoverSkills } from "../skills";
 import type { KestrelTool } from "../tools/types";
 import { estimateContextTokens, findCutIndex, summarize, summaryMessage } from "./compaction";
+import { pruneToolImages } from "./prune-images";
 import { estimateMessageTokens, estimateTextTokens } from "../model/tokens";
 import { buildSystemPrompt, collectInstructions } from "./prompt";
 import type { SessionRunner } from "./session-runner";
@@ -72,7 +73,17 @@ export async function transformContext(runner: SessionRunner, messages: AgentMes
   } catch {}
   const start = Math.min(runner.compaction?.cutSeq ?? 0, messages.length);
   const rest = messages.slice(start);
-  const context = runner.compaction ? [summaryMessage(runner.compaction.summary), ...rest] : rest;
+  const pruned = pruneToolImages(rest, start, runner.prunedImagesBeforeSeq);
+  if (pruned.nextPrunedBefore > runner.prunedImagesBeforeSeq) {
+    logger("agent").info("pruned old tool images", {
+      sessionId: runner.id,
+      beforeSeq: pruned.nextPrunedBefore,
+      omittedImages: pruned.omittedCount,
+      omittedMB: Number((pruned.omittedBytes / 1024 / 1024).toFixed(2)),
+    });
+    runner.prunedImagesBeforeSeq = pruned.nextPrunedBefore;
+  }
+  const context = runner.compaction ? [summaryMessage(runner.compaction.summary), ...pruned.messages] : pruned.messages;
   // No pre-LLM memory injection: memory_recall is an explicit tool inside the agent loop, keeping prefix cache intact.
   runner.setPhase("requesting");
   return context;

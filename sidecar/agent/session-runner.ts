@@ -42,6 +42,7 @@ export class SessionRunner {
   runningTools: SessionDetail["runningTools"] = {};
   compacting = false;
   compaction: { cutSeq: number; summary: string; at: number } | null = null;
+  prunedImagesBeforeSeq = 0;
   toolStarted = new Map<string, number>();
   lastStreamEmit = 0;
   streamTimer: ReturnType<typeof setTimeout> | null = null;
@@ -122,6 +123,7 @@ export class SessionRunner {
     this.compaction = last ? { cutSeq: last.cutSeq, summary: last.summary, at: last.createdAt } : null;
     if ((this.compaction?.cutSeq ?? 0) !== prevCut) {
       this.frozenSystemPrompt = null;
+      this.prunedImagesBeforeSeq = this.compaction?.cutSeq ?? 0;
       if (this.agent) {
         this.recallState = hydrateRecallWindowState(this.agent.state.messages as ChatMessage[], this.compaction?.cutSeq ?? 0);
       }
