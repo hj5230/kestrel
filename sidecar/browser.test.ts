@@ -29,11 +29,11 @@ beforeAll(() => {
   setBrowserDataDir(dir);
 });
 
-afterAll(() => {
+afterAll(async () => {
   shutdownBrowser();
   closeSettingsFile();
   store.db.close();
-  fs.rmSync(dir, { recursive: true, force: true });
+  await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }).catch(() => {});
 });
 
 describe("browserBeta gating & security", () => {

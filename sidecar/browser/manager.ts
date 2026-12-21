@@ -55,6 +55,9 @@ export function shutdownBrowser() {
   resetState();
   c?.close();
   if (proc && !proc.killed) {
+    if (process.platform === "win32" && proc.pid) {
+      try { spawn("taskkill", ["/PID", String(proc.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" }).unref(); } catch {}
+    }
     try { proc.kill(); } catch {}
   }
 }
