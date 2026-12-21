@@ -16,6 +16,8 @@ export const rowToSession = (r: any): SessionInfo => ({
   parentId: r.parent_id,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
+  lastUserAt: Math.max(r.created_at, r.last_user_at ?? 0),
+  unread: !!r.unread,
   status: r.status,
   todos: json(r.todos, []),
   usage: {
@@ -33,11 +35,14 @@ export const rowToSession = (r: any): SessionInfo => ({
   mergedInto: r.merged_into ?? null,
 });
 
-export const SESSION_SELECT = `SELECT s.*, (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id) AS message_count FROM sessions s`;
+export const SESSION_SELECT = `SELECT s.*,
+  (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id) AS message_count,
+  (SELECT MAX(m.created_at) FROM messages m WHERE m.session_id = s.id AND m.role = 'user') AS last_user_at
+FROM sessions s`;
 
 export function listSessions(opts: { archived?: boolean; kind?: string } = {}): SessionInfo[] {
   return db
-    .query(`${SESSION_SELECT} WHERE s.archived = ? AND s.kind = ? ORDER BY s.pinned DESC, s.updated_at DESC`)
+    .query(`${SESSION_SELECT} WHERE s.archived = ? AND s.kind = ? ORDER BY s.pinned DESC, MAX(s.created_at, COALESCE(last_user_at, 0)) DESC`)
     .all(opts.archived ? 1 : 0, opts.kind ?? "main")
     .map(rowToSession);
 }
@@ -91,6 +96,7 @@ export const SESSION_COLUMNS: Record<string, string> = {
   lastError: "last_error",
   mergedInto: "merged_into",
   forkOf: "fork_of",
+  unread: "unread",
 };
 
 export function updateSession(id: string, patch: Partial<SessionInfo>, touch = false) {

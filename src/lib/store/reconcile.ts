@@ -28,8 +28,7 @@ import {
   reloadSettings,
   route,
   sessions,
-  setUnseen,
-  unseen,
+  syncSessionsList,
 } from "../store"
 
 const log = logger("reconcile")
@@ -189,12 +188,7 @@ export async function fullReconcile(apply: (ev: SequencedServerEvent) => void) {
 
   const { list, activeRes, subRes } = result
   const missed = deriveMissedUnseen(prevSessions, list, activeId)
-  if (missed.length) {
-    const nextUnseen = new Set(unseen.value)
-    for (const id of missed) nextUnseen.add(id)
-    setUnseen(nextUnseen)
-  }
-  sessions.value = list
+  syncSessionsList(list, missed)
 
   let snapshotSeq = 0
   if (activeId && activeRes) {

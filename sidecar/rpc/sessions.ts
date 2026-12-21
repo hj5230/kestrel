@@ -3,6 +3,7 @@ import fs from "node:fs";
 import type { DetailQuery, FileAttachment, SessionInfo } from "../../shared/protocol";
 import { dropRunner, getRunner, peekRunner, respondApproval, respondQuestion, sessionDetail } from "../agent/runner";
 import { messageImage } from "../agent/detail-window";
+import { sessionFilePreview } from "../file-preview";
 import { collectInstructions } from "../agent/prompt";
 import * as store from "../db";
 import { collapseHome, expandHome } from "../env";
@@ -37,9 +38,18 @@ function isDuplicateClientMsg(sessionId: string, clientMsgId?: string): boolean 
 
 export const sessionHandlers: Record<string, Handler> = {
   "sessions.list": ({ archived } = {}) => store.listSessions({ archived }),
+  "sessions.markRead": ({ id }: { id: string }) => {
+    const cur = store.getSession(id);
+    if (!cur || !cur.unread) return true;
+    store.updateSession(id, { unread: false });
+    emit({ type: "session_updated", session: store.getSession(id)! });
+    return true;
+  },
   "sessions.get": ({ id, tail, before, since }: { id: string } & DetailQuery, caller) =>
     sessionDetail(id, { remote: caller.remote, query: tail !== undefined || before !== undefined || since ? { tail, before, since } : undefined }),
   "sessions.image": ({ id, seq, toolCallId, index }: { id: string; seq?: number; toolCallId?: string; index: number }) => messageImage(id, { seq, toolCallId }, index),
+  "sessions.file": ({ id, seq, index, name }: { id: string; seq?: number; index?: number; name?: string }, caller) =>
+    sessionFilePreview(appInfo().dataDir, { id, seq, index, name, remote: caller.remote }),
   "sessions.create": (input: Partial<SessionInfo>) => {
     const s = createSession(input);
     emit({ type: "session_updated", session: s });

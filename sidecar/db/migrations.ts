@@ -241,4 +241,5 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE routine_runs ADD COLUMN session_id TEXT;
   ALTER TABLE routine_runs ADD COLUMN unread INTEGER NOT NULL DEFAULT 0;
   UPDATE routines SET system = 1, notify = 0 WHERE kind IN ('journal', 'governance');`,
+  `ALTER TABLE sessions ADD COLUMN unread INTEGER NOT NULL DEFAULT 0;`,
 ];

@@ -22,3 +22,11 @@ test("title sorting never pulls a fork out of its tree", () => {
   expect(tree.top.map(s => s.id)).toEqual(["a", "p", "b"])
   expect(tree.children.get("a")?.map(s => s.id)).toEqual(["y", "x"])
 })
+
+test("concurrent assistant/tool updates bumping updatedAt never swap sessions ordered by lastUserAt", () => {
+  // User spoke in session B at t=200 after session A at t=100, then A's background tool calls bumped A.updatedAt to 999.
+  const a = row("a", "Older user prompt, active tools", 999, 50, { lastUserAt: 100 })
+  const b = row("b", "Newer user prompt", 210, 60, { lastUserAt: 200 })
+  const groups = groupSessions([a, b], "project", undefined, "activity")
+  expect(groups[0].items.map(s => s.id)).toEqual(["b", "a"])
+})

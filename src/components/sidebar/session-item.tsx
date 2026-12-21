@@ -2,7 +2,7 @@
 import { Events, invoke } from "@/lib/application"
 // sits, the row menu, and for forks the branch line under their source.
 import { useEffect, useRef, useState } from "preact/hooks"
-import { ArchiveIcon, ChevronDownIcon, CircleAlertIcon, CopyIcon, GitForkIcon, GitMergeIcon, MoreHorizontalIcon, PencilIcon, PinIcon, PinOffIcon, SplitIcon, Trash2Icon } from "lucide-react"
+import { ArchiveIcon, ChevronDownIcon, CopyIcon, GitForkIcon, GitMergeIcon, MoreHorizontalIcon, PencilIcon, PinIcon, PinOffIcon, SplitIcon, Trash2Icon } from "lucide-react"
 import type { SessionInfo } from "@shared/protocol"
 import { SidebarMenuAction, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -16,11 +16,11 @@ import { t } from "@/lib/i18n"
 export const rowClass =
   "h-8 rounded-md px-2.5 font-normal text-[13px] text-muted-foreground hover:bg-sidebar-hover hover:text-muted-foreground data-active:bg-sidebar-accent data-active:font-normal data-active:text-sidebar-accent-foreground data-active:hover:bg-sidebar-accent data-active:hover:text-sidebar-accent-foreground"
 
-/** Working: a gray dot that breathes. Needs an answer: yellow. Finished since last opened: blue. */
+/** Working: a gray dot that breathes. Needs an answer: yellow. Error: red. Finished since last opened: blue. */
 export function StatusDot({ status, unseen }: { status: SessionInfo["status"]; unseen?: boolean }) {
   if (status === "running") return <span className="size-1.5 animate-breathe rounded-full bg-muted-foreground" />
   if (status === "waiting") return <span className="size-1.5 rounded-full bg-warning" />
-  if (status === "error") return <CircleAlertIcon className="size-3.5 text-destructive" />
+  if (status === "error") return <span className="size-1.5 rounded-full bg-destructive" />
   if (unseen) return <span className="size-1.5 rounded-full bg-info" />
   return null
 }
@@ -93,7 +93,7 @@ export function SessionItem({
         onClick={() => (invoke(Events["navigation.go"], { name: "chat", sessionId: s.id }))}
         className={rowClass}
         aria-expanded={onToggleFold ? !folded : undefined}
-        title={`${title}\n${shortPath(s.cwd, appInfo.value?.home)}\n${relativeTime(s.updatedAt)}`}
+        title={`${title}\n${shortPath(s.cwd, appInfo.value?.home)}\n${relativeTime(s.lastUserAt ?? s.updatedAt)}`}
       >
         <FadeLabel text={title} className={cn(onToggleFold && "flex-initial", !s.title && !active && "text-muted-foreground/70")} />
         {onToggleFold && (

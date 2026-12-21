@@ -1,5 +1,5 @@
 // Typed conversation operation contracts at the sidecar boundary.
-import type { ApprovalDecision, CancelledQueuedMessage, ContextBreakdown, ImageBlock, FileAttachment, MergeJob, QuestionAnswer, SearchHit, SessionDetail, SessionInfo } from "@shared/protocol"
+import type { ApprovalDecision, CancelledQueuedMessage, ContextBreakdown, ImageBlock, FileAttachment, FilePreview, MergeJob, QuestionAnswer, SearchHit, SessionDetail, SessionInfo } from "@shared/protocol"
 import { wire, empty } from "./wire"
 
 type Id = { id: string }
@@ -14,6 +14,7 @@ export const conversationQueries = {
   "sessions.jsonl": wire<Id, string>("sessions.jsonl"),
   "sessions.contextBreakdown": wire<Id, ContextBreakdown>("sessions.contextBreakdown"),
   "sessions.search": wire<{ query: string; limit?: number }, SearchHit[]>("sessions.search"),
+  "sessions.file": wire<{ id: string; seq?: number; index?: number; name?: string }, FilePreview | null>("sessions.file"),
 }
 
 export const conversationCommands = {

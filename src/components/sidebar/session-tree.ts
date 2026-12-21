@@ -20,12 +20,14 @@ export interface SessionGroup {
   items: SessionInfo[]
 }
 
+const activityAt = (s: SessionInfo) => s.lastUserAt ?? s.updatedAt
+
 function sessionOrder(sort: SortMode) {
   const collator = sort === "title" ? new Intl.Collator(locale(), { numeric: true, sensitivity: "base" }) : null
   const title = (s: SessionInfo) => s.title || t(s.forkOf ? "sidebar.branch" : "common.untitled")
   return (a: SessionInfo, b: SessionInfo) =>
     (collator ? collator.compare(title(a), title(b)) : sort === "created" ? b.createdAt - a.createdAt : 0) ||
-    b.updatedAt - a.updatedAt || a.id.localeCompare(b.id)
+    activityAt(b) - activityAt(a) || a.id.localeCompare(b.id)
 }
 
 /** A fork of a fork goes under the same top-level session; one whose source is gone stands on its own again. */
@@ -59,12 +61,14 @@ export function groupSessions(top: SessionInfo[], mode: GroupMode, home?: string
     out.push({ id: "pinned", label, title: label, items: pinned })
   }
   const map = new Map<string, SessionGroup>()
-  for (const s of top) {
+  const source = mode === "time" ? [...top].sort((a, b) => activityAt(b) - activityAt(a)) : top
+  for (const s of source) {
     if (s.pinned) continue
-    const id = mode === "time" ? `time:${dayBucketId(s.updatedAt)}` : `project:${s.cwd}`
+    const at = activityAt(s)
+    const id = mode === "time" ? `time:${dayBucketId(at)}` : `project:${s.cwd}`
     let group = map.get(id)
     if (!group) {
-      const label = mode === "time" ? dayBucket(s.updatedAt) : basename(s.cwd)
+      const label = mode === "time" ? dayBucket(at) : basename(s.cwd)
       group = { id, label, title: mode === "time" ? label : shortPath(s.cwd, home), items: [] }
       map.set(id, group)
       out.push(group)

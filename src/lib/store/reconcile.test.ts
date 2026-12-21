@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { SessionDetail, SessionInfo } from "@shared/protocol"
 import { paceOf, setPace, startPace } from "../pacing"
+import { route, sessions, syncSessionsList, unseen, upsertSession } from "../store"
 import { deriveMissedUnseen, reconcilePacesAfterSnapshot, replayAfterSnapshot } from "./reconcile"
 
 function mkSession(id: string, status: SessionInfo["status"], extra: Partial<SessionInfo> = {}): SessionInfo {
@@ -97,5 +98,22 @@ describe("reconnect reconciler helpers", () => {
       (ev) => applied.push(ev._seq ?? -1),
     )
     expect(applied).toEqual([43, -1, 45])
+  })
+
+  test("cross-device unread sync clears unseen when read on another device and auto-clears the currently open session", () => {
+    route.value = { name: "chat", sessionId: "here" }
+    // Background session "elsewhere" finished unread; active session "here" also finished right in front of the user.
+    syncSessionsList([
+      mkSession("here", "idle", { unread: true }),
+      mkSession("elsewhere", "idle", { unread: true }),
+    ])
+    expect(unseen.value.has("here")).toBe(false)
+    expect(sessions.value.find((s) => s.id === "here")?.unread).toBe(false)
+    expect(unseen.value.has("elsewhere")).toBe(true)
+
+    // Another device views "elsewhere" -> server broadcasts session_updated with unread: false
+    upsertSession(mkSession("elsewhere", "idle", { unread: false }))
+    expect(unseen.value.has("elsewhere")).toBe(false)
+    route.value = { name: "home" }
   })
 })
