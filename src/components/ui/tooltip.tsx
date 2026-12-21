@@ -18,9 +18,33 @@ function TooltipProvider({
 }
 
 function Tooltip({
+  open: openProp,
+  defaultOpen = false,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Root>) {
-  return <TooltipPrimitive.Root data-slot="tooltip" {...props} />
+  // Preact fires child `useEffect`s before parent `useEffect`s: an uncontrolled Radix Tooltip mounts
+  // TooltipContent (attaching the `tooltip.open` close listener) before its own effect dispatches
+  // `tooltip.open`, causing every tooltip to flash for one frame and close itself. Controlling `open`
+  // makes Radix dispatch `tooltip.open` synchronously before mounting TooltipContent.
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen)
+  const isControlled = openProp !== undefined
+  const open = isControlled ? openProp : uncontrolledOpen
+  const handleOpenChange = React.useCallback(
+    (next: boolean) => {
+      if (!isControlled) setUncontrolledOpen(next)
+      onOpenChange?.(next)
+    },
+    [isControlled, onOpenChange],
+  )
+  return (
+    <TooltipPrimitive.Root
+      data-slot="tooltip"
+      open={open}
+      onOpenChange={handleOpenChange}
+      {...props}
+    />
+  )
 }
 
 function TooltipTrigger({
@@ -31,7 +55,7 @@ function TooltipTrigger({
 
 function TooltipContent({
   className,
-  sideOffset = 0,
+  sideOffset = 4,
   children,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Content>) {

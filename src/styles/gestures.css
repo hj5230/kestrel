@@ -1,9 +1,9 @@
-/* Direct manipulation has no easing; transitions are only for settling after the finger is lifted. */
+/* Direct manipulation runs on GPU transform/opacity inline styles (never inherited :root custom properties);
+   transitions are only enabled while settling after the finger is lifted. */
 [data-sheet-grabber] { display: none; }
 @media (pointer: coarse) {
   [data-side="bottom"] > [data-sheet-grabber] {
     display: flex;
-    align-items: center;
     justify-content: center;
     align-items: flex-start;
     position: relative;
@@ -17,19 +17,25 @@
   /* The bar sits at the edge as on iOS; the grab area reaches above it so it stays finger-sized. */
   [data-side="bottom"] > [data-sheet-grabber]::before { content: ""; position: absolute; inset: -18px 0 0; }
   [data-sheet-grabber] > span { width: 36px; height: 5px; border-radius: 3px; background: var(--muted-foreground); opacity: .35; }
-  [data-dragging], [data-gesture-settled][data-state="open"] { animation: none !important; }
-  html[data-sidebar-drag] [data-sidebar="sidebar"][data-mobile="true"] {
+  [data-dragging],
+  [data-dragging] ~ [data-slot="sheet-overlay"],
+  [data-slot="sheet-overlay"]:has(+ [data-dragging]),
+  [data-gesture-settled][data-state="open"] {
     animation: none !important;
-    transform: translateX(var(--sidebar-drag-x)) !important;
-    transition: none !important;
   }
+  /* Holds newly-mounted sidebar off-screen on its initial mount frame before inline translate3d takes over. */
+  html[data-sidebar-drag] [data-sidebar="sidebar"][data-mobile="true"],
   html[data-sidebar-drag] [data-slot="sheet-overlay"] {
     animation: none !important;
-    opacity: var(--sidebar-drag-opacity);
-    transition: none !important;
   }
-  html[data-sidebar-drag="settling"] [data-sidebar="sidebar"][data-mobile="true"] { transition: transform 180ms ease-out !important; }
-  html[data-sidebar-drag="settling"] [data-slot="sheet-overlay"] { transition: opacity 180ms ease-out !important; }
+  html[data-sidebar-drag="opening"] [data-sidebar="sidebar"][data-mobile="true"] {
+    transform: translate3d(-100%, 0, 0);
+    transition: none;
+  }
+  html[data-sidebar-drag="opening"] [data-slot="sheet-overlay"] {
+    opacity: 0;
+    transition: none;
+  }
 }
 @media (pointer: coarse) and (max-width: 767px) {
   :is([data-slot="dropdown-menu-content"], [data-slot="select-content"], [data-slot="popover-content"]) > [data-sheet-grabber] {
@@ -43,8 +49,4 @@
     margin-bottom: 4px;
     touch-action: none;
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  html[data-sidebar-drag="settling"] [data-sidebar="sidebar"][data-mobile="true"],
-  html[data-sidebar-drag="settling"] [data-slot="sheet-overlay"] { transition: none !important; }
 }

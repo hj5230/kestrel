@@ -2,6 +2,7 @@ import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
 import { BarChart3Icon, MessageSquareIcon, MoonIcon, PlugIcon, Settings2Icon, SquarePenIcon, SunIcon, TextSearchIcon, CpuIcon } from "lucide-react"
 import type { SearchHit } from "@shared/protocol"
+import { blurOnScroll } from "@/components/chat/pickers"
 import {
   Command,
   CommandDialog,
@@ -13,12 +14,17 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from "@/components/ui/command"
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { folderName, relativeTime } from "@/lib/format"
 import { appInfo, paletteOpen, sessions, settings } from "@/lib/application/state"
 import { t } from "@/lib/i18n"
+import { isTouch } from "@/lib/platform"
+import { cn } from "@/lib/utils"
 
 export function CommandPalette() {
   const open = paletteOpen.value
+  const mobile = isTouch || useIsMobile()
   const [query, setQuery] = useState("")
   const [hits, setHits] = useState<SearchHit[]>([])
 
@@ -32,43 +38,45 @@ export function CommandPalette() {
       setHits([])
       return
     }
-    const t = setTimeout(() => invoke(Events["sessions.search"], { query: q, limit: 20 }).then(setHits).catch(() => setHits([])), 180)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => invoke(Events["sessions.search"], { query: q, limit: 20 }).then(setHits).catch(() => setHits([])), 180)
+    return () => clearTimeout(timer)
   }, [query])
 
-  const close = () => (invoke(Events["palette.setOpen"], false))
+  const setOpen = (o: boolean) => invoke(Events["palette.setOpen"], o)
   const go = (fn: () => void) => {
     fn()
-    close()
+    setOpen(false)
   }
   const dark = settings.value?.theme === "dark" || (settings.value?.theme === "system" && document.documentElement.classList.contains("dark"))
 
-  return (
-    <CommandDialog open={open} onOpenChange={(o) => (invoke(Events["palette.setOpen"], o))} title={t("palette.title")} description={t("palette.desc")} className="sm:max-w-xl">
-      <Command shouldFilter={true}>
+  const body = (
+    <Command shouldFilter={true} className={cn(mobile && "min-h-0 flex-1 rounded-none! bg-transparent px-1.5 pt-0 pb-1")}>
       <CommandInput placeholder={t("palette.placeholder")} value={query} onValueChange={setQuery} />
-      <CommandList className="max-h-[60vh]">
+      <CommandList
+        className={mobile ? "max-h-none min-h-0 flex-1" : "max-h-[58vh]"}
+        onTouchMove={mobile ? blurOnScroll : undefined}
+      >
         <CommandEmpty>{t("palette.empty")}</CommandEmpty>
         <CommandGroup heading={t("palette.actions")}>
-          <CommandItem onSelect={() => go(() => (invoke(Events["navigation.go"], { name: "home" })))}>
+          <CommandItem onSelect={() => go(() => invoke(Events["navigation.go"], { name: "home" }))}>
             <SquarePenIcon />
             {t("nav.newSession")}
             <CommandShortcut>⌘N</CommandShortcut>
           </CommandItem>
-          <CommandItem onSelect={() => go(() => (invoke(Events["navigation.go"], { name: "usage" })))}>
+          <CommandItem onSelect={() => go(() => invoke(Events["navigation.go"], { name: "usage" }))}>
             <BarChart3Icon />
             {t("nav.usage")}
           </CommandItem>
-          <CommandItem onSelect={() => go(() => (invoke(Events["navigation.go"], { name: "settings" })))}>
+          <CommandItem onSelect={() => go(() => invoke(Events["navigation.go"], { name: "settings" }))}>
             <Settings2Icon />
             {t("nav.settings")}
             <CommandShortcut>⌘,</CommandShortcut>
           </CommandItem>
-          <CommandItem onSelect={() => go(() => (invoke(Events["navigation.go"], { name: "settings", tab: "providers" })))}>
+          <CommandItem onSelect={() => go(() => invoke(Events["navigation.go"], { name: "settings", tab: "providers" }))}>
             <CpuIcon />
             {t("palette.manageModels")}
           </CommandItem>
-          <CommandItem onSelect={() => go(() => (invoke(Events["navigation.go"], { name: "settings", tab: "capabilities" })))}>
+          <CommandItem onSelect={() => go(() => invoke(Events["navigation.go"], { name: "settings", tab: "capabilities" }))}>
             <PlugIcon />
             {t("palette.manageMcp")}
           </CommandItem>
@@ -119,7 +127,32 @@ export function CommandPalette() {
           </>
         )}
       </CommandList>
-      </Command>
+    </Command>
+  )
+
+  if (mobile) {
+    return (
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent
+          side="bottom"
+          showCloseButton={false}
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          style={{ bottom: "var(--kb, 0px)", maxHeight: "min(82vh, calc(var(--app-height, 100dvh) - 24px))" }}
+          className="gap-0 overflow-hidden overscroll-contain rounded-t-2xl p-0 pb-[max(0.5rem,var(--inset-bottom))] [html.keyboard-open_&]:pb-1"
+        >
+          <SheetHeader className="sr-only">
+            <SheetTitle>{t("palette.title")}</SheetTitle>
+            <SheetDescription>{t("palette.desc")}</SheetDescription>
+          </SheetHeader>
+          {body}
+        </SheetContent>
+      </Sheet>
+    )
+  }
+
+  return (
+    <CommandDialog open={open} onOpenChange={setOpen} title={t("palette.title")} description={t("palette.desc")} className="top-[14vh] sm:max-w-xl">
+      {body}
     </CommandDialog>
   )
 }

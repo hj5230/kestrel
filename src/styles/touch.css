@@ -32,17 +32,6 @@
     height: 18px;
   }
 
-  /* Message actions are a quiet row of small glyphs, as in Claude's apps, not compact chrome: their
-     row sits apart from everything else, so a smaller target is still easy to hit. */
-  [data-msg-actions] .group\/button {
-    min-width: 34px;
-    min-height: 36px;
-  }
-  [data-msg-actions] .group\/button svg:not([class*="size-"]) {
-    width: 16px;
-    height: 16px;
-  }
-
   /* ---------- fields ---------- */
   [data-slot="input"],
   [data-slot="select-trigger"] {
@@ -88,26 +77,27 @@
   [data-slot="toggle"] {
     min-height: 40px;
   }
-  /* iOS switch geometry (51×31) and its green "on" state. */
-  [data-slot="switch"] {
-    width: 51px;
-    height: 31px;
+  /* Keep desktop theme colors; scale switch slightly for mobile visual balance with a 44pt invisible tap area. */
+  [data-slot="switch"][data-size="default"] {
+    width: 38px;
+    height: 22px;
   }
-  [data-slot="switch-thumb"] {
-    width: 27px;
-    height: 27px;
+  [data-slot="switch"][data-size="default"] [data-slot="switch-thumb"] {
+    width: 18px;
+    height: 18px;
     margin-left: 1px;
   }
-  [data-slot="switch"]:is([data-state="checked"], [data-checked]) {
-    background-color: oklch(0.72 0.19 150);
+  [data-slot="switch"][data-size="sm"] {
+    width: 30px;
+    height: 18px;
   }
-  /* Tailwind v4 moves the thumb with the `translate` property, so override that, not transform. */
-  [data-slot="switch-thumb"] {
-    translate: 0 0;
+  [data-slot="switch"][data-size="sm"] [data-slot="switch-thumb"] {
+    width: 14px;
+    height: 14px;
+    margin-left: 1px;
   }
-  [data-slot="switch"]:is([data-state="checked"], [data-checked]) [data-slot="switch-thumb"] {
-    translate: 20px 0;
-    background-color: white;
+  [data-slot="switch"]::after {
+    inset: -11px -12px;
   }
 
   /* Native range input: iOS draws the system slider; give it a full-height touch row. */
@@ -122,11 +112,6 @@
     top: calc(var(--app-height, 100dvh) / 2);
     max-height: calc(var(--app-height, 100dvh) - 32px);
     overflow-y: auto;
-  }
-  /* Top-anchored dialogs (the command palette) keep their place and fit what is left below it. */
-  [data-slot="dialog-content"].top-1\/3 {
-    top: calc(var(--app-height, 100dvh) / 3);
-    max-height: calc(var(--app-height, 100dvh) * 2 / 3 - 16px);
   }
 
   /* ---------- press feedback ---------- */
@@ -175,6 +160,22 @@
     inset: auto 0 var(--kb, 0px) 0 !important;
     min-width: 0 !important;
   }
+  /* Stationary backdrop so dragging the sheet never repaints a 100vmax box-shadow every frame. */
+  [data-radix-popper-content-wrapper]:has(
+      > :is([data-slot="dropdown-menu-content"], [data-slot="select-content"], [data-slot="popover-content"])
+    )::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: oklch(0 0 0 / 0.35);
+    opacity: var(--sheet-scrim-opacity, 1);
+    transition: opacity 180ms ease-out;
+    pointer-events: none;
+    z-index: -1;
+  }
+  [data-radix-popper-content-wrapper][data-scrim-dragging]::before {
+    transition: none;
+  }
   :is([data-slot="dropdown-menu-content"], [data-slot="select-content"], [data-slot="popover-content"]) {
     width: 100%;
     max-width: none;
@@ -182,8 +183,7 @@
     overflow-y: auto;
     border-radius: 16px 16px 0 0;
     padding: 20px 8px calc(8px + var(--inset-bottom));
-    /* Dims the page behind the sheet. */
-    box-shadow: 0 0 0 100vmax oklch(0 0 0 / 0.35);
+    box-shadow: 0 -4px 24px rgb(0 0 0 / 0.18);
     translate: none;
   }
   :is([data-slot="dropdown-menu-content"], [data-slot="select-content"], [data-slot="popover-content"])[data-state="open"] {

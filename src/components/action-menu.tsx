@@ -26,7 +26,7 @@ type Icon = ComponentType<{ className?: string }>
 
 export type MenuNode =
   | { kind: "item"; label: string; icon?: Icon; onSelect: () => void; disabled?: boolean; destructive?: boolean; hint?: string }
-  | { kind: "sub"; label: string; icon?: Icon; children: MenuNode[] }
+  | { kind: "sub"; label: string; icon?: Icon; hint?: string; children: MenuNode[] }
   | { kind: "radio"; label: string; icon?: Icon; value: string; options: { value: string; label: string; desc?: string }[]; onChange: (v: string) => void }
   | { kind: "panel"; label: string; icon?: Icon; className?: string; disabled?: boolean; render: (close: () => void) => ComponentChildren }
   | { kind: "separator" }
@@ -59,6 +59,7 @@ function DesktopNodes({ nodes, onPanel }: { nodes: MenuNode[]; onPanel: (p: Extr
             <DropdownMenuSubTrigger>
               {Ico && <Ico />}
               {n.label}
+              {n.kind === "sub" && n.hint && <span className="ml-auto max-w-28 truncate text-xs text-muted-foreground">{n.hint}</span>}
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className={n.kind === "radio" ? "w-72" : "min-w-48"}>
               {n.kind === "sub" ? (
@@ -111,12 +112,12 @@ function TouchNodes({ nodes, onOpen, close }: { nodes: MenuNode[]; onOpen: (p: P
               {n.hint && <span className="shrink-0 text-sm text-muted-foreground">{n.hint}</span>}
             </button>
           )
-        const current = n.kind === "radio" ? n.options.find((o) => o.value === n.value)?.label : undefined
+        const current = n.kind === "radio" ? n.options.find((o) => o.value === n.value)?.label : n.kind === "sub" ? n.hint : undefined
         return (
           <button key={i} type="button" disabled={n.kind === "panel" && n.disabled} className={ROW} onClick={() => onOpen(n)}>
             {Ico && <Ico className="text-muted-foreground" />}
             <span className="min-w-0 flex-1 truncate">{n.label}</span>
-            {current && <span className="shrink-0 text-sm text-muted-foreground">{current}</span>}
+            {current && <span className="max-w-[45%] shrink truncate text-sm text-muted-foreground">{current}</span>}
             {n.kind !== "panel" && <ChevronRightIcon className="text-muted-foreground/70" />}
           </button>
         )
