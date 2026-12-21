@@ -22,7 +22,14 @@ export function importLegacyDb(dataDir: string, target: string, dev: boolean) {
   }
 }
 
+export function closeConnection() {
+  try {
+    db?.close();
+  } catch {}
+}
+
 export function connect(dataDir: string, dev: boolean) {
+  closeConnection();
   fs.mkdirSync(dataDir, { recursive: true });
   dbPath = path.join(dataDir, dev ? "kestrel-dev.db" : "kestrel.db");
   importLegacyDb(dataDir, dbPath, dev);

@@ -162,6 +162,11 @@ function walkDir(root: string, relParts: string[], out: Located[]) {
 export function scan(): Located[] {
   const out: Located[] = [];
   walkDir(memoryDir(), [], out);
+  out.sort((a, b) => {
+    const aOwn = a.entry.id === `mem_${hashMemory(a.entry.locator).slice(0, 24)}` ? 0 : 1;
+    const bOwn = b.entry.id === `mem_${hashMemory(b.entry.locator).slice(0, 24)}` ? 0 : 1;
+    return aOwn - bOwn || a.entry.locator.localeCompare(b.entry.locator);
+  });
   const ids = new Set<string>();
   for (const { entry } of out) {
     if (ids.has(entry.id)) entry.id = `mem_${hashMemory(entry.locator).slice(0, 24)}`;

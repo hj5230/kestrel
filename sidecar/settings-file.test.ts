@@ -55,7 +55,7 @@ test("first start migrates legacy SQLite settings, secrets, providers, models, a
   expect(disk.providers[0].models[0].id).toBe("gpt-5");
   expect(disk.mcpServers[0].name).toBe("demo");
   expect("webMediaBeta" in disk).toBe(false);
-  expect((fs.statSync(file(dir)).mode & 0o777).toString(8)).toBe("600");
+  if (process.platform !== "win32") expect((fs.statSync(file(dir)).mode & 0o777).toString(8)).toBe("600");
   closeSettingsFile();
   store.db.close();
 });

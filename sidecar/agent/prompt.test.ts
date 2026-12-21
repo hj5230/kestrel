@@ -15,7 +15,10 @@ beforeAll(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "kestrel-prompt-"));
   store.openDb(dir, true);
 });
-afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+afterAll(() => {
+  store.closeDb();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
 
 const prompt = (opts: { subagent?: boolean } = {}) =>
   buildSystemPrompt({ cwd: "/tmp", permissionMode: "auto", modelName: "m", mcpServers: [], ...opts });

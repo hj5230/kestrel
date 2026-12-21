@@ -69,7 +69,14 @@ export function useMemoryFixture() {
     store.upsertProvider({ id: "memory-mock", kind: "openai-compatible", name: "mock", baseUrl: `http://127.0.0.1:${server.port}/v1`, apiKey: "", headers: {}, enabled: true, createdAt: Date.now() });
     store.upsertModel({ providerId: "memory-mock", id: "chat", name: "chat", contextWindow: 100000, maxTokens: 4096, reasoning: false, vision: false, cost: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, enabled: true });
   });
-  afterAll(() => { server.stop(true); if (previousRoot === undefined) delete process.env.KESTREL_MEMORY_DIR; else process.env.KESTREL_MEMORY_DIR = previousRoot; fs.rmSync(root, { recursive: true, force: true }); });
+  afterAll(() => {
+    cancelMemoryWork();
+    store.closeDb();
+    server.stop(true);
+    if (previousRoot === undefined) delete process.env.KESTREL_MEMORY_DIR;
+    else process.env.KESTREL_MEMORY_DIR = previousRoot;
+    fs.rmSync(root, { recursive: true, force: true });
+  });
 }
 
 export const session = () => createSession({ cwd: current, providerId: "memory-mock", modelId: "chat", permissionMode: "auto" });

@@ -1,8 +1,9 @@
 // The store: unified configuration in settings.json (db/settings.ts), and one SQLite database for sessions and their
 // messages, usage and paired devices. Callers use it as one namespace (`import * as store from "./db"`).
-import { connect } from "./db/connection";
+import { closeConnection, connect } from "./db/connection";
 import { recoverQuestions } from "./db/questions";
 import { loadSettings, mergeBashDefaults } from "./db/settings";
+import { closeSettingsFile } from "./db/settings-file";
 
 export { db, dbPath } from "./db/connection";
 export { DEFAULT_SETTINGS, getSettings, saveSettings, onSettingsChanged, onConfigChanged, listMcpServers, upsertMcpServer, deleteMcpServer, type ConfigChange } from "./db/settings";
@@ -18,4 +19,9 @@ export function openDb(dataDir: string, dev: boolean) {
   loadSettings(dataDir, dev);
   mergeBashDefaults();
   recoverQuestions();
+}
+
+export function closeDb() {
+  closeSettingsFile();
+  closeConnection();
 }

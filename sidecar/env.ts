@@ -45,7 +45,7 @@ export function which(bin: string, customPath?: string): string | null {
   const dirs = (customPath ?? (shellEnv.PATH || process.env.PATH || "")).split(path.delimiter).filter(Boolean);
   if (process.platform === "win32") {
     const rawExt = shellEnv.PATHEXT || process.env.PATHEXT || ".EXE;.CMD;.BAT;.COM";
-    const exts = rawExt.split(";").filter(Boolean);
+    const exts = rawExt.split(";").filter(Boolean).map((e) => e.toLowerCase());
     const suffixes = path.extname(bin) ? ["", ...exts] : exts;
     for (const d of dirs) {
       for (const ext of suffixes) {

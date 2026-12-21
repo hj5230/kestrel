@@ -21,7 +21,10 @@ beforeAll(() => {
   store.upsertModel({ providerId: "retry-fixture", id: "fixture", name: "Fixture", contextWindow: 100000, maxTokens: 4096, reasoning: false, vision: true, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, enabled: true });
 });
 
-afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+afterAll(() => {
+  store.closeDb();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
 
 test("chat.retry keeps mid-turn trace and sends a Continue user message", async () => {
   const { id } = createSession({ cwd: dir, providerId: "retry-fixture", modelId: "fixture" });

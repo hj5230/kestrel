@@ -15,7 +15,10 @@ beforeAll(() => {
   store.openDb(dir, true);
 });
 
-afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+afterAll(() => {
+  store.closeDb();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
 
 test("provider and model CRUD handlers emit models_updated for cross-client sync", async () => {
   const events: string[] = [];
