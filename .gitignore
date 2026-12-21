@@ -12,3 +12,4 @@ src-tauri/binaries/
 .claude/logo-options/
 .claude/settings.local.json
 .claude/.cc-writes
+.probe-*.ts
