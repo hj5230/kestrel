@@ -1,28 +1,18 @@
-// Zero-argument 5-channel recommender (`memory_recall`): ③ baseline > ② entity > ① context > ④ recent > ⑤ popular.
+// Zero-argument multi-channel recommender (`memory_recall`):
+// Past related sessions + ② entity > ① context (>= memoryMinScore, no 0-score filler) > ③ baseline > ④ recent > ⑤ popular.
 import type { AppSettings, ChatMessage, MemoryEntry, MemoryStats } from "../../shared/protocol";
 import * as store from "../db";
 import { allMemories } from "../memory";
 import { recallMemory } from "../memory-retrieval";
 import { currentJournalDescriptors } from "./dates";
 import { escaped, noteHeader, tokens } from "./disclose";
-import { tagVocabulary } from "./tags";
+import { formatRecalledSession, listUnconsolidatedSessions, recallRelatedSessions } from "./session-recall";
 
-export type RecallChannel = "baseline" | "entity" | "context" | "recent" | "popular";
+export type RecallChannel = "session" | "baseline" | "entity" | "context" | "recent" | "popular";
 
-export interface ExposedRecord {
-  channel: RecallChannel;
-  at: number;
-}
-
-export interface RecallWindowState {
-  exposed: Map<string, ExposedRecord>;
-  opened: Set<string>;
-  lastRecallAt: number;
-}
-
-export function createRecallWindowState(): RecallWindowState {
-  return { exposed: new Map(), opened: new Set(), lastRecallAt: 0 };
-}
+export interface ExposedRecord { channel: RecallChannel; at: number }
+export interface RecallWindowState { exposed: Map<string, ExposedRecord>; opened: Set<string>; lastRecallAt: number }
+export const createRecallWindowState = (): RecallWindowState => ({ exposed: new Map(), opened: new Set(), lastRecallAt: 0 });
 
 /** Reconstructs per-compaction-window recall state from stored messages after a sidecar restart. */
 export function hydrateRecallWindowState(messages: ChatMessage[], cutSeq: number): RecallWindowState {
@@ -40,19 +30,17 @@ export function hydrateRecallWindowState(messages: ChatMessage[], cutSeq: number
       }
     } else if (m.toolName === "memory_read" && Array.isArray(m.details?.ids)) {
       for (const id of m.details.ids) state.opened.add(id);
+    } else if (m.toolName === "read_session" && typeof m.details?.sessionId === "string") {
+      state.opened.add(`session:${m.details.sessionId}`);
     }
   }
   return state;
 }
 
-interface Candidate {
-  note: MemoryEntry;
-  channel: RecallChannel;
-  reason: string;
-  rank: number;
-}
-
-const CHANNEL_PRIORITY: Record<RecallChannel, number> = { baseline: 5, entity: 4, context: 3, recent: 2, popular: 1 };
+interface Candidate { note: MemoryEntry; channel: RecallChannel; reason: string; rank: number; expandFull?: boolean }
+const CHANNEL_PRIORITY: Record<RecallChannel, number> = { session: 6, entity: 5, context: 4, baseline: 3, recent: 2, popular: 1 };
+const TEMPORAL_RE = /今天|昨日|昨天|前天|本周|这周|上周|本月|这个月|最近|近况|刚才|日记|周记|月记|\b(today|yesterday|this week|last week|this month|recently|lately|journal)\b/i;
+const isDormant = (st: MemoryStats | undefined) => !!st && st.impressions >= 6 && st.opens === 0;
 
 function messageText(m: ChatMessage): string {
   if (m.role === "user") return typeof m.content === "string" ? m.content : m.content.filter((b) => b.type === "text").map((b) => b.text).join("\n");
@@ -73,10 +61,6 @@ function recentConversationText(messages: ChatMessage[]): string {
   return tail.join("\n");
 }
 
-function isDormant(st: MemoryStats | undefined): boolean {
-  return !!st && st.impressions >= 6 && st.opens === 0;
-}
-
 function entityMatches(all: MemoryEntry[], text: string): { candidates: Candidate[]; matchedNames: string[] } {
   const norm = text.normalize("NFKC").toLowerCase();
   const out: Candidate[] = [];
@@ -91,14 +75,12 @@ function entityMatches(all: MemoryEntry[], text: string): { candidates: Candidat
       const t = raw.normalize("NFKC").trim().toLowerCase();
       if (!t) continue;
       const isAscii = /^[a-z0-9_-]+$/.test(t);
-      if (isAscii && t.length < 3) continue;
-      if (!isAscii && t.length < 2) continue;
+      if ((isAscii && t.length < 3) || (!isAscii && t.length < 2)) continue;
       if (norm.includes(t)) { hitTerm = raw; break; }
     }
     if (!hitTerm) continue;
     matchedNames.push(`${hitTerm}->${card.locator}`);
-    out.push({ note: card, channel: "entity", reason: `对话提及「${hitTerm}」→ ${card.locator}`, rank: 100 });
-    // Pull up to 2 most recent related event/period notes tagged with this person/entity
+    out.push({ note: card, channel: "entity", reason: `对话提及「${hitTerm}」→ ${card.locator}`, rank: 100, expandFull: true });
     const tagMatch = card.kind === "person" ? `person:${card.name.toLowerCase()}` : null;
     const related = all
       .filter((n) => n.id !== card.id && (n.kind === "event" || n.kind === "period") && (
@@ -108,7 +90,7 @@ function entityMatches(all: MemoryEntry[], text: string): { candidates: Candidat
       .sort((a, b) => b.modifiedAt - a.modifiedAt)
       .slice(0, 2);
     for (const rel of related) {
-      out.push({ note: rel, channel: "entity", reason: `与「${hitTerm}」相关的近期记录`, rank: 50 });
+      out.push({ note: rel, channel: "entity", reason: `与「${hitTerm}」相关的近期记录`, rank: 50, expandFull: true });
     }
   }
   return { candidates: out, matchedNames };
@@ -131,83 +113,96 @@ export async function runMemoryRecall(opts: {
   const now = Date.now();
   const journals = currentJournalDescriptors(now, settings.memoryDayStartHour);
   const queryText = recentConversationText(recentMessages);
+  const hasQuery = queryText.trim().length > 0;
+  const isTemporal = hasQuery && TEMPORAL_RE.test(queryText);
+  const minScore = settings.memoryMinScore ?? 0.25;
 
   const candidates: Candidate[] = [];
 
-  // Channel ③: Baseline (all rule notes + self/current, plus self/identity on first call)
-  for (const m of all) {
-    if (m.kind === "rule") {
-      candidates.push({ note: m, channel: "baseline", reason: "相处边界与规则 (rule)", rank: m.modifiedAt });
-    } else if (m.locator === "self/current" || (firstInWindow && m.locator === "self/identity")) {
-      candidates.push({ note: m, channel: "baseline", reason: m.locator === "self/current" ? "用户当前现状 (self/current)" : "用户基础背景 (self/identity)", rank: m.locator === "self/current" ? 2 : 1 });
-    }
-  }
+  // Run semantic note recall and related-session recall concurrently.
+  const [contextRes, sessionRes] = await Promise.all([
+    hasQuery
+      ? recallMemory(settings, queryText.slice(-4000), { limit: 10, signal }).catch((e) => {
+          if (signal?.aborted) throw e;
+          return null;
+        })
+      : Promise.resolve(null),
+    hasQuery ? recallRelatedSessions({ settings, sessionId, queryText, windowState, signal }) : Promise.resolve({ groups: [], dedupSkipped: 0 }),
+  ]);
 
-  // Channel ②: Entity hit
+  // Channel ②: Entity hit (highest priority among notes)
   const entity = entityMatches(all, queryText);
   candidates.push(...entity.candidates);
 
-  // Channel ①: Context semantic (multi-channel + rerank, excluding journals)
-  if (queryText.trim()) {
-    try {
-      const res = await recallMemory(settings, queryText.slice(-4000), { excludeKinds: ["journal"], limit: 6, signal });
-      const aboveFloor = res.hits.filter((h) => h.score >= 0.05);
-      const picked = aboveFloor.length ? aboveFloor : res.hits.slice(0, 3);
-      for (const h of picked) {
-        candidates.push({ note: h.note, channel: "context", reason: `语境相关 (score=${h.score.toFixed(2)})`, rank: h.score });
+  // Channel ①: Context semantic — strict `minScore` threshold, NO 0-score filler when nothing matches!
+  if (contextRes) {
+    for (const h of contextRes.hits) {
+      if (h.score < minScore) continue;
+      candidates.push({ note: h.note, channel: "context", reason: `语境相关 (score=${h.score.toFixed(2)})`, rank: h.score, expandFull: true });
+    }
+  }
+
+  // Channel ③: Baseline (rule notes + self/current, plus self/identity on first call; compact titles unless also matched above)
+  for (const m of all) {
+    if (m.kind === "rule") {
+      candidates.push({ note: m, channel: "baseline", reason: "相处边界与规则 (rule)", rank: m.modifiedAt, expandFull: !hasQuery });
+    } else if (m.locator === "self/current" || (firstInWindow && m.locator === "self/identity")) {
+      candidates.push({
+        note: m,
+        channel: "baseline",
+        reason: m.locator === "self/current" ? "用户当前现状 (self/current)" : "用户基础背景 (self/identity)",
+        rank: m.locator === "self/current" ? 2 : 1,
+        expandFull: !hasQuery,
+      });
+    }
+  }
+
+  // Channel ④ & ⑤: Recent / Journals / Popular — only populate unconditionally when browsing with empty query
+  // (or surface today's journal when the user explicitly asks a temporal/recent question). Never dump unrelated
+  // personal events or 4 duplicate journals into an unrelated technical/topical query.
+  if (settings.memoryJournalBeta && (!hasQuery || isTemporal)) {
+    const todayNote = byLocator.get(journals.todayId);
+    if (todayNote) candidates.push({ note: todayNote, channel: "recent", reason: "今日日记", rank: now + 1000, expandFull: isTemporal });
+    if (!hasQuery) {
+      for (const j of [
+        { id: journals.yesterdayId, label: "昨日日记" },
+        { id: byLocator.has(journals.week.id) ? journals.week.id : journals.prevWeek.id, label: "周记" },
+        { id: byLocator.has(journals.monthId) ? journals.monthId : journals.prevMonthId, label: "月记" },
+      ]) {
+        const m = byLocator.get(j.id);
+        if (m) candidates.push({ note: m, channel: "recent", reason: j.label, rank: now + 500 });
       }
-    } catch (e) {
-      if (signal?.aborted) throw e;
+    }
+  }
+  if (!hasQuery) {
+    const sevenDaysAgo = now - 7 * 86_400_000;
+    for (const m of all
+      .filter((n) => n.kind !== "journal" && n.modifiedAt >= sevenDaysAgo && !isDormant(statsMap.get(n.id)))
+      .sort((a, b) => b.modifiedAt - a.modifiedAt)
+      .slice(0, 4)) {
+      candidates.push({ note: m, channel: "recent", reason: "近7天更新", rank: m.modifiedAt });
+    }
+    for (const p of all
+      .filter((n) => n.kind !== "journal")
+      .map((m) => {
+        const st = statsMap.get(m.id);
+        if (!st || st.opens === 0 || isDormant(st)) return null;
+        const daysSinceOpen = Math.max(0, (now - st.lastOpenedAt) / 86_400_000);
+        return { m, st, score: ((st.opens + 0.5) / (st.impressions + 3)) / Math.sqrt(daysSinceOpen + 1) };
+      })
+      .filter((x): x is NonNullable<typeof x> => !!x)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 4)) {
+      candidates.push({ note: p.m, channel: "popular", reason: `高频查阅 (${p.st.opens}/${p.st.impressions})`, rank: p.score });
     }
   }
 
-  // Channel ④: Recent & current journals
-  if (settings.memoryJournalBeta) {
-    const jIds = [
-      { id: journals.todayId, label: "今日日记" },
-      { id: journals.yesterdayId, label: "昨日日记" },
-      { id: byLocator.has(journals.week.id) ? journals.week.id : journals.prevWeek.id, label: byLocator.has(journals.week.id) ? "本周周记" : "上周周记" },
-      { id: byLocator.has(journals.monthId) ? journals.monthId : journals.prevMonthId, label: byLocator.has(journals.monthId) ? "本月月记" : "上月月记" },
-    ];
-    for (const j of jIds) {
-      const m = byLocator.get(j.id);
-      if (m) candidates.push({ note: m, channel: "recent", reason: j.label, rank: now + 1000 });
-    }
-  }
-  const sevenDaysAgo = now - 7 * 86_400_000;
-  const recentNotes = all
-    .filter((m) => m.kind !== "journal" && m.modifiedAt >= sevenDaysAgo && !isDormant(statsMap.get(m.id)))
-    .sort((a, b) => b.modifiedAt - a.modifiedAt)
-    .slice(0, 4);
-  for (const m of recentNotes) {
-    candidates.push({ note: m, channel: "recent", reason: "近7天更新", rank: m.modifiedAt });
-  }
-
-  // Channel ⑤: Popular (Bayesian smoothed CTR, excluding zero-open / dormant)
-  const popularNotes = all
-    .filter((m) => m.kind !== "journal")
-    .map((m) => {
-      const st = statsMap.get(m.id);
-      if (!st || st.opens === 0 || isDormant(st)) return null;
-      const daysSinceOpen = Math.max(0, (now - st.lastOpenedAt) / 86_400_000);
-      const decay = 1 / Math.sqrt(daysSinceOpen + 1);
-      const ctr = (st.opens + 0.5) / (st.impressions + 3);
-      return { m, st, score: ctr * decay };
-    })
-    .filter((x): x is NonNullable<typeof x> => !!x)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 4);
-  for (const p of popularNotes) {
-    candidates.push({ note: p.m, channel: "popular", reason: `高频查阅 (${p.st.opens}/${p.st.impressions})`, rank: p.score });
-  }
-
-  // Merge by priority ③ > ② > ① > ④ > ⑤ and dedup against already-exposed IDs in this compaction window
+  // Merge by priority ② > ① > ③ > ④ > ⑤ and dedup against already-exposed IDs in this compaction window
   candidates.sort((a, b) => (CHANNEL_PRIORITY[b.channel] - CHANNEL_PRIORITY[a.channel]) || (b.rank - a.rank));
   const bestById = new Map<string, Candidate>();
-  for (const c of candidates) {
-    if (!bestById.has(c.note.id)) bestById.set(c.note.id, c);
-  }
-  let dedupSkippedCount = 0;
+  for (const c of candidates) if (!bestById.has(c.note.id)) bestById.set(c.note.id, c);
+
+  let dedupSkippedCount = sessionRes.dedupSkipped;
   const selected: Candidate[] = [];
   for (const c of bestById.values()) {
     if (windowState.exposed.has(c.note.id)) { dedupSkippedCount++; continue; }
@@ -215,21 +210,18 @@ export async function runMemoryRecall(opts: {
     if (selected.length >= 15) break;
   }
 
-  // Governance & journal update notices since last recall
   const notices: string[] = [];
   if (windowState.lastRecallAt > 0) {
-    const govEvents = store.listGovernanceEventsSince(windowState.lastRecallAt, 20);
-    for (const ev of govEvents) {
+    for (const ev of store.listGovernanceEventsSince(windowState.lastRecallAt, 20)) {
       if (ev.action === "journal_updated" || windowState.exposed.has(ev.memoryId) || windowState.opened.has(ev.memoryId)) {
         notices.push(`- [${ev.action}] ${ev.locator}: ${ev.summary}`);
       }
     }
   }
 
-  // Format output within ~3200 token budget
   const lines: string[] = ["<memory_recall>"];
   let used = tokens(lines[0]);
-  const budget = 3200;
+  const budget = 3400;
   const append = (line: string) => {
     const cost = tokens(line);
     if (used + cost > budget) return false;
@@ -239,49 +231,64 @@ export async function runMemoryRecall(opts: {
   };
 
   if (firstInWindow) {
-    const vocab = tagVocabulary(all).filter((v) => v.values.length > 0);
-    const vocabText = vocab.slice(0, 6).map((v) => `${v.dimension}: ${v.values.slice(0, 8).map((x) => `${x.value}(${x.count})`).join(", ")}`).join(" | ");
-    append(`[Memory Overview] total=${all.length}${vocabText ? `\nTags: ${vocabText}` : ""}`);
+    append(`[Memory Overview] total=${all.length}`);
     if (settings.memoryJournalBeta) {
-      const jSummary = [
-        `today=${journals.todayId}${byLocator.has(journals.todayId) ? ` (${byLocator.get(journals.todayId)!.description})` : " (empty)"}`,
-        `yesterday=${journals.yesterdayId}${byLocator.has(journals.yesterdayId) ? ` (${byLocator.get(journals.yesterdayId)!.description})` : " (empty)"}`,
-        `week=${journals.week.id} [${journals.week.header}]${byLocator.has(journals.week.id) ? ` (${byLocator.get(journals.week.id)!.description})` : " (empty)"}`,
-        `month=${journals.monthId}${byLocator.has(journals.monthId) ? ` (${byLocator.get(journals.monthId)!.description})` : " (empty)"}`,
-      ].join("\n");
-      append(`[Current Journals]\n${jSummary}`);
+      const pending = listUnconsolidatedSessions(sessionId, now, 4);
+      const jLocators = [
+        `today=${journals.todayId}${(!hasQuery || isTemporal) && byLocator.has(journals.todayId) ? ` (${byLocator.get(journals.todayId)!.description})` : byLocator.has(journals.todayId) ? "" : " (empty)"}`,
+        `yesterday=${journals.yesterdayId}${!byLocator.has(journals.yesterdayId) ? " (empty)" : ""}`,
+        `week=${journals.week.id}`,
+        `month=${journals.monthId}`,
+      ].join(" | ");
+      const pendingLine = pending.length
+        ? `\nunconsolidated_recent_sessions: ${pending.map((s) => `${s.id} "${escaped(s.title)}"`).join(", ")}`
+        : "";
+      append(`[Current Journals] ${jLocators}${pendingLine}`);
     }
   }
 
-  if (notices.length) {
-    append(`[Updates since last recall]\n${notices.join("\n")}`);
-  }
+  if (notices.length) append(`[Updates since last recall]\n${notices.join("\n")}`);
 
   const returnedByChannel: Record<string, string[]> = {};
-  const returnedIds: string[] = [];
+  const returnedNoteIds: string[] = [];
+  const returnedSessionIds: string[] = [];
+
+  if (sessionRes.groups.length) {
+    append("[Related Past Sessions] (call read_session(session_id) for full verbatim context)");
+    for (const g of sessionRes.groups) {
+      if (!append(formatRecalledSession(g))) break;
+      const key = `session:${g.sessionId}`;
+      returnedSessionIds.push(g.sessionId);
+      returnedByChannel.session = [...(returnedByChannel.session ?? []), key];
+      windowState.exposed.set(key, { channel: "session", at: now });
+    }
+  }
+
   let fullShown = 0;
   for (const item of selected) {
     const head = noteHeader(item.note, `via=${item.channel} (${escaped(item.reason)})`);
     const bodySnippet = item.note.content.length > 600 ? item.note.content.slice(0, 600) + "…" : item.note.content;
-    const isFull = fullShown < 3;
+    const isFull = !!item.expandFull && fullShown < 3;
     const block = isFull ? `<item>\n${head}\n${escaped(bodySnippet)}\n</item>` : `<title>${head}</title>`;
     if (!append(block)) break;
     if (isFull && item.note.content.length <= 600) readMemories.set(item.note.id, item.note.revision);
     if (isFull) fullShown++;
-    returnedIds.push(item.note.id);
+    returnedNoteIds.push(item.note.id);
     returnedByChannel[item.channel] = [...(returnedByChannel[item.channel] ?? []), item.note.id];
     windowState.exposed.set(item.note.id, { channel: item.channel, at: now });
   }
 
-  if (!returnedIds.length && !notices.length && !firstInWindow) {
-    append("No new memories to surface since the last recall in this conversation.");
+  if (!returnedNoteIds.length && !returnedSessionIds.length && !notices.length && !firstInWindow) {
+    append("No new memories or related past sessions to surface since the last recall in this conversation.");
   }
   lines.push("</memory_recall>");
   windowState.lastRecallAt = now;
-  store.recordImpressions(returnedIds, now);
+  store.recordImpressions(returnedNoteIds, now);
 
-  const ms = Math.round(performance.now() - t0);
-  const details = { at: now, firstInWindow, returnedIds, returnedByChannel, dedupSkippedCount, noticesCount: notices.length, entityMatches: entity.matchedNames, estimatedTokens: used };
-  store.recordMemoryEvent("recall", details, { sessionId, durationMs: ms });
+  const details = {
+    at: now, firstInWindow, returnedIds: returnedNoteIds, returnedSessions: returnedSessionIds,
+    returnedByChannel, dedupSkippedCount, noticesCount: notices.length, entityMatches: entity.matchedNames, estimatedTokens: used,
+  };
+  store.recordMemoryEvent("recall", details, { sessionId, durationMs: Math.round(performance.now() - t0) });
   return { text: lines.join("\n"), details };
 }

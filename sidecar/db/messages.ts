@@ -149,39 +149,132 @@ export function addCompaction(sessionId: string, cutSeq: number, summary: string
   return { id: Number(res.lastInsertRowid), cutSeq, summary, tokensBefore, auto, createdAt: now };
 }
 
-export function searchMessages(query: string, limit = 30, excludeSession?: string): SearchHit[] {
+function extractNaturalTrigrams(q: string): string[] {
+  const norm = q.normalize("NFKC").toLowerCase();
+  const out = new Set<string>();
+  const runs = norm.match(/[a-z0-9_-]{3,}|[\p{Script=Han}]{3,}/gu) ?? [];
+  for (const run of runs) {
+    if (/\p{Script=Han}/u.test(run)) {
+      const chars = [...run];
+      for (let i = 0; i <= chars.length - 3; i++) {
+        out.add(chars.slice(i, i + 3).join(""));
+        if (out.size >= 24) return [...out];
+      }
+    } else {
+      out.add(run);
+      if (out.size >= 24) return [...out];
+    }
+  }
+  return [...out];
+}
+
+function extractShortKeywords(q: string): string[] {
+  const norm = q.normalize("NFKC").toLowerCase();
+  const tokens = norm.match(/[a-z0-9_-]{2,}|[\p{Script=Han}]{2,}/gu) ?? [];
+  const out = new Set<string>();
+  for (const tok of tokens) {
+    if (/\p{Script=Han}/u.test(tok) && [...tok].length > 2) {
+      const chars = [...tok];
+      for (let i = 0; i <= chars.length - 2; i++) {
+        out.add(chars.slice(i, i + 2).join(""));
+        if (out.size >= 16) return [...out];
+      }
+    } else {
+      out.add(tok);
+      if (out.size >= 16) return [...out];
+    }
+  }
+  return [...out];
+}
+
+export function searchMessages(query: string, limit = 30, excludeSession?: string, opts?: { natural?: boolean }): SearchHit[] {
   const q = query.trim();
   if (!q) return [];
+  const excl = excludeSession ?? "";
+
+  if (opts?.natural) {
+    const rows: SearchHit[] = [];
+    const seenMsg = new Set<string>();
+    const trigrams = extractNaturalTrigrams(q);
+    if (trigrams.length) {
+      const match = trigrams.map((t) => `"${t.replace(/"/g, '""')}"`).join(" OR ");
+      const ftsRows = db
+        .query(
+          `SELECT f.session_id sessionId, CAST(f.seq AS INTEGER) seq, f.role role,
+             snippet(messages_fts, 0, '«', '»', '…', 24) snippet, s.title title, s.updated_at updatedAt
+           FROM messages_fts f JOIN sessions s ON s.id = f.session_id
+           WHERE messages_fts MATCH ? AND s.kind = 'main' AND f.session_id != ?
+           ORDER BY bm25(messages_fts) LIMIT ?`,
+        )
+        .all(match, excl, limit) as SearchHit[];
+      for (const r of ftsRows) {
+        seenMsg.add(`${r.sessionId}:${r.seq}`);
+        rows.push(r);
+      }
+    }
+    // Supplement with 2+ char keyword overlap across recent main sessions (catches 2-char domain terms like "F1", "25", "白胎").
+    const kws = extractShortKeywords(q);
+    if (kws.length) {
+      const recent = db
+        .query(
+          `SELECT f.session_id sessionId, CAST(f.seq AS INTEGER) seq, f.role role, f.text text, s.title title, s.updated_at updatedAt
+           FROM messages_fts f JOIN sessions s ON s.id = f.session_id
+           WHERE s.kind = 'main' AND f.session_id != ?
+           ORDER BY s.updated_at DESC LIMIT 180`,
+        )
+        .all(excl) as (SearchHit & { text: string })[];
+      const scored = recent
+        .map((r) => {
+          const hay = `${r.title ?? ""}\n${r.text}`.normalize("NFKC").toLowerCase();
+          const hits = kws.reduce((n, kw) => n + (hay.includes(kw) ? 1 : 0), 0);
+          return { r, hits };
+        })
+        .filter((x) => x.hits >= Math.min(2, kws.length))
+        .sort((a, b) => b.hits - a.hits || b.r.updatedAt - a.r.updatedAt)
+        .slice(0, limit);
+      for (const { r } of scored) {
+        const key = `${r.sessionId}:${r.seq}`;
+        if (seenMsg.has(key)) continue;
+        seenMsg.add(key);
+        rows.push({ sessionId: r.sessionId, seq: r.seq, role: r.role, snippet: r.text.slice(0, 180), title: r.title, updatedAt: r.updatedAt });
+      }
+    }
+    return rows.slice(0, limit);
+  }
+
+  const parts = q.split(/\s+/).filter(Boolean);
+  const longParts = parts.filter((t) => [...t].length >= 3);
+  const shortParts = parts.filter((t) => [...t].length < 3);
   let rows: any[];
-  if ([...q].length >= 3) {
-    const match = q
-      .split(/\s+/)
-      .filter((t) => [...t].length >= 3)
-      .map((t) => `"${t.replace(/"/g, '""')}"`)
-      .join(" AND ");
+  if (longParts.length) {
+    const match = longParts.map((t) => `"${t.replace(/"/g, '""')}"`).join(" AND ");
+    const shortClause = shortParts.map(() => " AND instr(lower(f.text), lower(?)) > 0").join("");
     rows = db
       .query(
         `SELECT f.session_id sessionId, CAST(f.seq AS INTEGER) seq, f.role role,
            snippet(messages_fts, 0, '«', '»', '…', 24) snippet, s.title title, s.updated_at updatedAt
          FROM messages_fts f JOIN sessions s ON s.id = f.session_id
-         WHERE messages_fts MATCH ? AND s.kind = 'main' AND f.session_id != ?
+         WHERE messages_fts MATCH ?${shortClause} AND s.kind = 'main' AND f.session_id != ?
          ORDER BY s.updated_at DESC LIMIT ?`,
       )
-      .all(match || `"${q}"`, excludeSession ?? "", limit);
+      .all(match, ...shortParts, excl, limit);
   } else {
+    const first = parts[0] ?? q;
+    const clause = parts.map(() => "instr(lower(f.text), lower(?)) > 0").join(" AND ");
     rows = db
       .query(
-        `SELECT f.session_id sessionId, CAST(f.seq AS INTEGER) seq, f.role role, substr(f.text, max(1, instr(f.text, ?) - 40), 120) snippet,
+        `SELECT f.session_id sessionId, CAST(f.seq AS INTEGER) seq, f.role role, substr(f.text, max(1, instr(lower(f.text), lower(?)) - 40), 120) snippet,
            s.title title, s.updated_at updatedAt
          FROM messages_fts f JOIN sessions s ON s.id = f.session_id
-         WHERE f.text LIKE ? AND s.kind = 'main' AND f.session_id != ?
+         WHERE ${clause} AND s.kind = 'main' AND f.session_id != ?
          ORDER BY s.updated_at DESC LIMIT ?`,
       )
-      .all(q, `%${q}%`, excludeSession ?? "", limit);
+      .all(first, ...parts, excl, limit);
   }
+  const titleClause = parts.map(() => "instr(lower(title), lower(?)) > 0").join(" AND ");
   const titleHits = db
-    .query(`SELECT id sessionId, title, updated_at updatedAt FROM sessions WHERE kind = 'main' AND title LIKE ? AND id != ? ORDER BY updated_at DESC LIMIT 10`)
-    .all(`%${q}%`, excludeSession ?? "") as any[];
+    .query(`SELECT id sessionId, title, updated_at updatedAt FROM sessions WHERE kind = 'main' AND ${titleClause} AND id != ? ORDER BY updated_at DESC LIMIT 10`)
+    .all(...parts, excl) as any[];
   const seen = new Set(rows.map((r) => r.sessionId));
   for (const t of titleHits) {
     if (!seen.has(t.sessionId)) rows.unshift({ ...t, seq: -1, role: "title", snippet: t.title });

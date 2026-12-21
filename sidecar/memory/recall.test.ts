@@ -73,3 +73,67 @@ test("high-impression zero-open dormant notes are suppressed in recent/popular c
   expect(returned).toContain(popular.id);
   expect([...(byCh.recent ?? []), ...(byCh.popular ?? [])]).toContain(popular.id);
 });
+
+test("memory_recall surfaces matching recent past sessions, lists unconsolidated sessions, and suppresses unrelated noise", async () => {
+  store.saveSettings({ memoryJournalBeta: true, memoryMinScore: 0.25, memorySessionMinScore: 0.3 });
+  const unrelatedEvent = writeMemory({
+    topic: "events",
+    name: "crm-fall-apart",
+    kind: "event",
+    when: "2025-10",
+    tags: ["person:安琪", "topic:work/crm"],
+    description: "2025 秋 CRM 价值感崩塌",
+    content: "毕业后失去主线与组织变动。",
+  }).entry;
+  store.recordImpressions([unrelatedEvent.id]);
+  store.recordOpens([unrelatedEvent.id]);
+
+  // Previous session finished moments ago (before journal routine ran)
+  const prev = session();
+  store.updateSession(prev.id, { title: "日本站白胎抓地力" });
+  store.appendMessage(prev.id, { role: "user", content: "在 F1 25 游戏里日本站是不是不能用白胎，完全没抓地力", timestamp: Date.now() - 60_000 });
+  store.appendMessage(prev.id, { role: "assistant", content: [{ type: "text", text: "F1 25 铃鹿白胎热胎慢、抓地力差，建议红黄黄两停。" }], timestamp: Date.now() - 55_000 } as any);
+
+  const cur = session();
+  store.updateSession(cur.id, { title: "F1 25日本站白胎策略" });
+  const state = createRecallWindowState();
+  const r1 = await runMemoryRecall({
+    settings: store.getSettings(),
+    sessionId: cur.id,
+    recentMessages: [{ role: "user", content: "在f1 25里 日本站100%长度 是不是应该避免用白胎 红白一停是不是挺傻逼的", timestamp: Date.now() }],
+    windowState: state,
+    readMemories: new Map(),
+  });
+
+  // Recalls the just-asked matching session and notes unconsolidated journal status
+  expect(r1.text).toContain("[Related Past Sessions]");
+  expect(r1.text).toContain(prev.id);
+  expect(r1.text).toContain("日本站白胎抓地力");
+  expect(r1.text).toContain("unconsolidated_recent_sessions:");
+  // Does NOT leak unrelated CRM/person tag dumps or 0-score recent/popular CRM events
+  expect(r1.text).not.toContain("person: 安琪");
+  expect(r1.text).not.toContain(unrelatedEvent.id);
+
+  // Second turn on same topic deduplicates the already-surfaced session
+  const r2 = await runMemoryRecall({
+    settings: store.getSettings(),
+    sessionId: cur.id,
+    recentMessages: [{ role: "user", content: "那日本站白胎胎温正常为啥还是没抓地力", timestamp: Date.now() }],
+    windowState: state,
+    readMemories: new Map(),
+  });
+  expect(r2.text).not.toContain(`<session id="${prev.id}"`);
+
+  // Completely unrelated new topic with high session threshold recalls 0 sessions and 0 unrelated notes
+  const unrelatedSession = session();
+  store.updateSession(unrelatedSession.id, { title: "塔希提介绍" });
+  const r3 = await runMemoryRecall({
+    settings: store.getSettings(),
+    sessionId: unrelatedSession.id,
+    recentMessages: [{ role: "user", content: "介绍下南太平洋塔希提岛的地理和珊瑚礁泻湖", timestamp: Date.now() }],
+    windowState: createRecallWindowState(),
+    readMemories: new Map(),
+  });
+  expect(r3.text).not.toContain("[Related Past Sessions]");
+  expect(r3.text).not.toContain(unrelatedEvent.id);
+});

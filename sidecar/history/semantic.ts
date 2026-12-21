@@ -57,8 +57,10 @@ interface SceneItem {
   snippet: string;
 }
 
-function collectKestrelScenes(maxNew = 200): SceneItem[] {
-  const sessions = store.db.query("SELECT id, title, updated_at FROM sessions WHERE kind = 'main' ORDER BY updated_at DESC LIMIT 80").all() as { id: string; title: string; updated_at: number }[];
+function collectKestrelScenes(maxNew = 200, excludeSessionId?: string): SceneItem[] {
+  const sessions = store.db
+    .query("SELECT id, title, updated_at FROM sessions WHERE kind = 'main' AND id != ? ORDER BY updated_at DESC LIMIT 80")
+    .all(excludeSessionId ?? "") as { id: string; title: string; updated_at: number }[];
   const out: SceneItem[] = [];
   for (const s of sessions) {
     const msgs = store.loadMessages(s.id);
@@ -95,20 +97,26 @@ function collectKestrelScenes(maxNew = 200): SceneItem[] {
   return out;
 }
 
-export async function indexSessionScenes(s: AppSettings, dataDir: string, signal?: AbortSignal): Promise<void> {
+export async function indexSessionScenes(s: AppSettings, dataDir: string, signal?: AbortSignal, excludeSessionId?: string): Promise<void> {
   if (!s.memoryEnabled || !memoryConfigured(s)) return;
   if (indexing) return indexing;
   indexing = (async () => {
     try {
       const db = openSessionVectorDb(dataDir);
       const model = embeddingKey(s);
-      const scenes = collectKestrelScenes(250);
-      const existing = new Set((db.query("SELECT key FROM scene_vectors WHERE model = ?").all(model) as { key: string }[]).map((r) => r.key));
-      const missing = scenes.filter((sc) => !existing.has(sc.key));
+      const scenes = collectKestrelScenes(250, excludeSessionId);
+      const known = new Map(
+        (db.query("SELECT key, snippet FROM scene_vectors WHERE model = ?").all(model) as { key: string; snippet: string }[]).map((r) => [r.key, r.snippet]),
+      );
+      // Re-index a turn once its `[Next Assistant]` reply arrives so fresh sessions aren't stuck half-indexed.
+      const missing = scenes.filter((sc) => {
+        const prev = known.get(sc.key);
+        return prev === undefined || (!prev.includes("[Next Assistant]") && sc.snippet.includes("[Next Assistant]"));
+      });
       for (let i = 0; i < missing.length; i += 16) {
         signal?.throwIfAborted();
         const batch = missing.slice(i, i + 16);
-        const vecs = await embedChunks(s, batch.map((b) => b.snippet), signal);
+        const vecs = await embedChunks(s, batch.map((b) => `${b.title}\n${b.snippet}`), signal);
         const dim = vecs[0]?.length ?? 0;
         if (!dim) continue;
         const stmt = db.prepare("INSERT OR REPLACE INTO scene_vectors (key, model, session_id, source, title, seq, updated_at, snippet, vector, dimension) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
@@ -150,7 +158,7 @@ export async function searchSessionsHybrid(opts: {
   const { settings, dataDir, query, limit, source, project, excludeSessionId, signal } = opts;
   const ftsHits: HybridSessionHit[] = [];
   if (source === "all" || source === "kestrel") {
-    for (const h of store.searchMessages(query, limit, excludeSessionId)) {
+    for (const h of store.searchMessages(query, Math.max(limit, 20), excludeSessionId, { natural: true })) {
       ftsHits.push({ sessionId: h.sessionId, source: "kestrel", title: h.title || "untitled", seq: h.seq, updatedAt: h.updatedAt, snippet: h.snippet, score: 0, via: "fts" });
     }
   }
@@ -169,6 +177,7 @@ export async function searchSessionsHybrid(opts: {
   const canSemantic = settings.memoryEnabled && memoryConfigured(settings) && (source === "all" || source === "kestrel") && !project;
   if (canSemantic) {
     try {
+      await indexSessionScenes(settings, dataDir, signal, excludeSessionId);
       const db = openSessionVectorDb(dataDir);
       const model = embeddingKey(settings);
       const rows = db.query("SELECT session_id, source, title, seq, updated_at, snippet, vector, dimension FROM scene_vectors WHERE model = ? AND session_id != ?").all(model, excludeSessionId ?? "") as any[];
@@ -214,7 +223,7 @@ export async function searchSessionsHybrid(opts: {
     return { hits: [], ftsCount: ftsHits.length, denseCount: denseHits.length, fallbackUsed, incompleteExternal };
   }
 
-  if (canSemantic && !fallbackUsed && candidates.length > 1) {
+  if (canSemantic && !fallbackUsed && candidates.length > 0) {
     try {
       const ranked = await rerankTexts(settings, query, candidates.map((c) => `${c.hit.title}\n${c.hit.snippet}`), signal);
       const hits = ranked.slice(0, limit).map((r) => ({ ...candidates[r.index].hit, score: r.score }));

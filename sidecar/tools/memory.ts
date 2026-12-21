@@ -23,7 +23,7 @@ export function memoryTools(ctx: ToolContext, opts: { readOnly: boolean; include
     label: "Recall memory",
     category: "meta",
     description:
-      "Get recommended memories relevant to this conversation (rules/boundaries, user current state, mentioned people/entities, semantic context, recent updates/journals, and frequently opened notes). " +
+      "Get recommended memories and relevant past conversation snippets for this turn (related past sessions, mentioned people/entities, semantic context notes above threshold, user boundaries/rules, and current state). " +
       "STRONGLY RECOMMENDED: Call this once at the start of every turn before answering, unless the user's message obviously needs zero personal or historical context (e.g. '1+1=?'). Takes no arguments.",
     parameters: Type.Object({}),
     async execute(_id, _params, signal) {

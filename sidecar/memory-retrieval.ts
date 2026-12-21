@@ -50,7 +50,7 @@ export function initializeMemory() {
 }
 
 export const embeddingKey = (s: AppSettings) => hashMemory(JSON.stringify(["chunks900-float32-v2", s.memoryEmbedding.api, s.memoryEmbedding.url, s.memoryEmbedding.model]));
-export const memoryConfigKey = (s: AppSettings) => hashMemory(JSON.stringify([s.memoryEnabled, s.memoryEmbedding, s.memoryReranker, s.memoryMinScore]));
+export const memoryConfigKey = (s: AppSettings) => hashMemory(JSON.stringify([s.memoryEnabled, s.memoryEmbedding, s.memoryReranker]));
 const preparationKey = (s: AppSettings) => `prepare:${memoryDir()}:${memoryConfigKey(s)}`;
 
 export function cancelMemoryWork() {

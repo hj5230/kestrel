@@ -49,7 +49,16 @@ export function useMemoryFixture() {
         const hook = mock.onRerank; mock.onRerank = null; hook?.();
         if (mock.mode === "scores") return Response.json({ results: [{ index: 0, relevance_score: 2 }] });
         if (mock.mode === "duplicate") return Response.json({ results: body.documents.map(() => ({ index: 0, relevance_score: 0.5 })) });
-        return Response.json({ results: body.documents.map((s: string, index: number) => ({ index, relevance_score: /tea|茉莉|茶/.test(s) ? 0.9 : 0.02 })).reverse() });
+        return Response.json({
+          results: body.documents
+            .map((s: string, index: number) => {
+              const q = String(body.query ?? "");
+              const teaMatch = /tea|茉莉|茶/i.test(s) && (!q || /tea|茉莉|茶|drink|enjoy/i.test(q));
+              const f1Match = /白胎|日本站|铃鹿/.test(s) && /白胎|日本站|铃鹿/.test(q);
+              return { index, relevance_score: teaMatch || f1Match ? 0.9 : 0.02 };
+            })
+            .reverse(),
+        });
       }
       if (body.stream) {
         const chunk = (delta: any, finish: string | null = null) => ({ id: "c", object: "chat.completion.chunk", created: 1, model: "chat", choices: [{ index: 0, delta, finish_reason: finish }] });

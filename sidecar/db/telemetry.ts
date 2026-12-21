@@ -154,7 +154,7 @@ export function memoryMetricsSummary(
     }
   }
 
-  const channels = ["baseline", "entity", "context", "recent", "popular"];
+  const channels = ["session", "entity", "context", "baseline", "recent", "popular"];
   const recallChannels = channels.map((channel) => {
     const impressions = chImp.get(channel) ?? 0;
     const opens = chOpen.get(channel) ?? 0;

@@ -142,7 +142,7 @@ export function createSearchSessionsTool(ctx: ToolContext): KestrelTool {
   });
 }
 
-export function createReadSessionTool(): KestrelTool {
+export function createReadSessionTool(ctx?: ToolContext): KestrelTool {
   return defineTool({
     name: "read_session",
     label: "Read session",
@@ -156,6 +156,18 @@ export function createReadSessionTool(): KestrelTool {
       max_chars: Type.Optional(Type.Integer({ minimum: 2000, maximum: 100000 })),
     }),
     async execute(_id, params) {
+      const sidKey = `session:${params.session_id}`;
+      if (ctx?.recallState) {
+        ctx.recallState.opened.add(sidKey);
+        const exp = ctx.recallState.exposed.get(sidKey);
+        if (exp) {
+          store.recordMemoryEvent(
+            "read",
+            { ids: [sidKey], attribution: [{ id: sidKey, locator: sidKey, source: "recall", recallChannel: exp.channel, lagMs: Math.max(0, Date.now() - exp.at) }] },
+            { sessionId: ctx.sessionId },
+          );
+        }
+      }
       if (isHistoryKey(params.session_id)) {
         await freshHistory();
         return { content: text(readHistory(params.session_id, params.from_seq ?? 0, params.max_chars ?? 30000)), details: { sessionId: params.session_id } };
