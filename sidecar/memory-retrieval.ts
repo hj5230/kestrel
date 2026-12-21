@@ -27,8 +27,6 @@ function cache(): Database {
   const next = memoryDir();
   if (index && root === next) return index;
   cancelMemoryWork();
-  index?.close();
-  index = null;
   root = next;
   fs.mkdirSync(root, { recursive: true, mode: 0o700 });
   const file = path.join(root, ".index-v2.sqlite");
@@ -58,9 +56,8 @@ const preparationKey = (s: AppSettings) => `prepare:${memoryDir()}:${memoryConfi
 export function cancelMemoryWork() {
   generation++;
   work.cancel();
-  verified = "";
-  verifiedAt = 0;
-  error = null;
+  try { index?.close(); } catch {}
+  index = null; root = ""; verified = ""; verifiedAt = 0; error = null;
 }
 
 export function assertMemoryConfigured(s: AppSettings) {
