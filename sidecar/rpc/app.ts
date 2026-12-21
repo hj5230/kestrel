@@ -12,6 +12,7 @@ import type { Handler } from "./types";
 import { appInfo } from "../app-info";
 import { logger, setVerbosity } from "../log";
 import { syncMcpServers } from "../mcp";
+import { reassignSessionsToDefault } from "../sessions";
 import { findBrowserBinary, shutdownBrowser } from "../browser/manager";
 import { computerStatus, grantComputerPermissions, shutdownComputer } from "../computer/driver";
 
@@ -52,7 +53,10 @@ export function watchSettingsFile() {
       applySettings(prev, next, keys);
       emit({ type: "settings_changed" });
     }
-    if (providersChanged) emit({ type: "models_updated" });
+    if (providersChanged) {
+      reassignSessionsToDefault();
+      emit({ type: "models_updated" });
+    }
     if (mcpChanged) void syncMcpServers().catch((e) => log.warn("MCP reload failed", { error: e }));
   });
 }

@@ -1,6 +1,6 @@
 // Choosing the model and its reasoning effort: the searchable model list, and the toolbar control that shows both.
 import { Events, invoke } from "@/lib/application"
-import { useState } from "preact/hooks"
+import { useLayoutEffect, useRef, useState } from "preact/hooks"
 import { Settings2Icon } from "lucide-react"
 import { TriggerChevron, triggerClass } from "./picker-trigger"
 import { PREFERRED_EFFORTS, resolveThinking } from "@shared/effort"
@@ -15,6 +15,35 @@ import { cn } from "@/lib/utils"
 import { t, type MessageKey } from "@/lib/i18n"
 import { Panel, blurOnScroll } from "./pickers"
 
+const modelItemValue = (providerName: string, providerId: string, modelName: string, modelId: string) =>
+  `${providerName} ${modelName} ${modelId} ${providerId}`.trim()
+
+function ensureModelVisible(listEl: HTMLElement | null) {
+  if (!listEl) return
+  const checked = listEl.querySelector<HTMLElement>('[data-checked="true"]')
+  if (!checked) return
+  const lr = listEl.getBoundingClientRect()
+  const ir = checked.getBoundingClientRect()
+  if (lr.height <= 0) return
+  if (ir.top < lr.top + 6 || ir.bottom > lr.bottom - 6) {
+    listEl.scrollTop += ir.top + ir.height / 2 - (lr.top + lr.height / 2)
+  }
+}
+
+function ensureEffortVisible(stripEl: HTMLElement | null, smooth = false) {
+  if (!stripEl) return
+  const active = stripEl.querySelector<HTMLElement>('[data-effort-selected="true"]')
+  if (!active) return
+  const sr = stripEl.getBoundingClientRect()
+  const ar = active.getBoundingClientRect()
+  if (sr.width <= 0) return
+  if (ar.left < sr.left + 12 || ar.right > sr.right - 12) {
+    const target = stripEl.scrollLeft + (ar.left + ar.width / 2) - (sr.left + sr.width / 2)
+    if (smooth && typeof stripEl.scrollTo === "function") stripEl.scrollTo({ left: target, behavior: "smooth" })
+    else stripEl.scrollLeft = target
+  }
+}
+
 /** `onChange("", "")` means "manage providers & models"; `manage={false}` leaves that row to the caller. */
 export function ModelList({
   providerId,
@@ -27,14 +56,31 @@ export function ModelList({
   onChange: (providerId: string, modelId: string) => void
   manage?: boolean
 }) {
+  const listRef = useRef<HTMLDivElement>(null)
   const groups = providers.value
     .filter((p) => p.enabled)
     .map((p) => ({ p, models: enabledModels.value.filter((m) => m.providerId === p.id) }))
     .filter((g) => g.models.length)
+
+  let checkedValue: string | undefined
+  for (const { p, models } of groups) {
+    for (const m of models) {
+      if (m.providerId === providerId && m.id === modelId) {
+        checkedValue = modelItemValue(p.name, p.id, m.name, m.id)
+      }
+    }
+  }
+
+  useLayoutEffect(() => {
+    ensureModelVisible(listRef.current)
+    const raf = requestAnimationFrame(() => ensureModelVisible(listRef.current))
+    return () => cancelAnimationFrame(raf)
+  }, [])
+
   return (
-    <Command>
+    <Command defaultValue={checkedValue}>
       <CommandInput placeholder={t("picker.searchModels")} />
-      <CommandList className="max-h-80" onTouchMove={blurOnScroll}>
+      <CommandList ref={listRef} className="max-h-80" onTouchMove={blurOnScroll}>
         <CommandEmpty>{t("picker.noModels")}</CommandEmpty>
         {groups.map(({ p, models }) => (
           <CommandGroup key={p.id} heading={p.name}>
@@ -42,7 +88,7 @@ export function ModelList({
               // The kit draws the check (right edge, centred) from data-checked; the id stays searchable.
               <CommandItem
                 key={m.id}
-                value={`${p.name} ${m.name} ${m.id}`}
+                value={modelItemValue(p.name, p.id, m.name, m.id)}
                 data-checked={m.providerId === providerId && m.id === modelId}
                 onSelect={() => onChange(m.providerId, m.id)}
               >
@@ -129,9 +175,24 @@ export function ModelControl({
   onThinking: (v: ThinkingLevel) => void
 }) {
   const [open, setOpen] = useState(false)
+  const effortStripRef = useRef<HTMLDivElement>(null)
+  const wasOpenRef = useRef(false)
   const current = findModel(providerId, modelId)
   const choices = current?.reasoning && current.efforts?.length ? current.efforts : null
-  const selected = choices && thinking ? resolveThinking(thinking, choices, current?.effortDefault) : null
+  const selected = choices ? resolveThinking(thinking, choices, current?.effortDefault) : null
+
+  useLayoutEffect(() => {
+    if (!open) {
+      wasOpenRef.current = false
+      return
+    }
+    const justOpened = !wasOpenRef.current
+    wasOpenRef.current = true
+    ensureEffortVisible(effortStripRef.current, !justOpened)
+    const raf = requestAnimationFrame(() => ensureEffortVisible(effortStripRef.current, !justOpened))
+    return () => cancelAnimationFrame(raf)
+  }, [open, providerId, modelId, selected])
+
   return (
     <Panel
       open={open}
@@ -145,19 +206,12 @@ export function ModelControl({
         </Button>
       }
     >
-      <ModelList
-        providerId={providerId}
-        modelId={modelId}
-        manage={false}
-        onChange={(p, m) => {
-          setOpen(false)
-          onChange(p, m)
-        }}
-      />
+      <ModelList providerId={providerId} modelId={modelId} manage={false} onChange={onChange} />
       {/* One line, always: effort choices scroll sideways (fading at the edges, a wheel scrolls them too) and the
           way to the provider settings sits at the end, the same size as the choices. */}
       <div className="flex items-center gap-1 border-t py-2 pr-2">
         <div
+          ref={effortStripRef}
           className="min-w-0 flex-1 overflow-x-auto [mask-image:linear-gradient(to_right,transparent,black_10px,black_calc(100%-10px),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           onWheel={(e) => {
             if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY
@@ -168,10 +222,8 @@ export function ModelControl({
               <button
                 key={v}
                 type="button"
-                onClick={() => {
-                  onThinking(v)
-                  setOpen(false)
-                }}
+                data-effort-selected={v === selected || undefined}
+                onClick={() => onThinking(v)}
                 className={cn(
                   "h-7 shrink-0 rounded-md px-2.5 text-xs whitespace-nowrap pointer-coarse:h-10",
                   v === selected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground",
@@ -205,17 +257,19 @@ export function ModelControl({
 }
 
 export function ThinkingPicker({ value, choices = PREFERRED_EFFORTS, onChange, field }: { value: ThinkingLevel; choices?: string[]; onChange: (v: ThinkingLevel) => void; field?: boolean }) {
+  const normalized = value === "off" && choices.includes("none") ? "none" : value
+  const active = normalized && choices.includes(normalized) ? normalized : ""
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="sm" className={triggerClass(field)} title={t("picker.thinking")}>
-          <span>{choices.includes(value) ? effortLabel(value) : t("picker.effortDefault")}</span>
+          <span>{active ? effortLabel(active) : t("picker.effortDefault")}</span>
           <TriggerChevron field={field} />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-40">
+      <DropdownMenuContent align="start" className="w-44">
         <DropdownMenuLabel>{t("picker.thinking")}</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={value} onValueChange={(v) => onChange(v === "__default" ? "" : v)}>
+        <DropdownMenuRadioGroup value={active || "__default"} onValueChange={(v) => onChange(v === "__default" ? "" : v)}>
           {["", ...choices].map((v) => (
             <DropdownMenuRadioItem key={v} value={v || "__default"}>
               {v ? effortLabel(v) : t("picker.effortDefault")}

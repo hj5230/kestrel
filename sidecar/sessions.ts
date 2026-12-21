@@ -4,6 +4,7 @@ import path from "node:path";
 import type { ChatMessage, SessionInfo } from "../shared/protocol";
 import * as store from "./db";
 import { expandHome } from "./env";
+import { emit } from "./hub";
 import { dateLocale, st } from "./i18n";
 import { sessionUploadDir } from "./uploads";
 import { logger } from "./log";
@@ -14,9 +15,17 @@ export function newId(prefix = ""): string {
   return prefix + crypto.randomUUID().replace(/-/g, "").slice(0, 16);
 }
 
+export function isModelUsable(providerId: string, modelId: string): boolean {
+  if (!providerId || !modelId) return false;
+  const p = store.getProvider(providerId);
+  if (!p || !p.enabled) return false;
+  const m = store.getModel(providerId, modelId);
+  return !m || m.enabled;
+}
+
 export function defaultModel(): { providerId: string; modelId: string } {
   const s = store.getSettings();
-  if (s.defaultProviderId && s.defaultModelId && store.getProvider(s.defaultProviderId)) {
+  if (isModelUsable(s.defaultProviderId, s.defaultModelId)) {
     return { providerId: s.defaultProviderId, modelId: s.defaultModelId };
   }
   for (const p of store.listProviders()) {
@@ -25,6 +34,23 @@ export function defaultModel(): { providerId: string; modelId: string } {
     if (m) return { providerId: p.id, modelId: m.id };
   }
   return { providerId: "", modelId: "" };
+}
+
+/** Switches any session whose provider/model was disabled or deleted to the New Session Default model and effort. */
+export function reassignSessionsToDefault(match?: (s: { providerId: string; modelId: string }) => boolean) {
+  const s = store.getSettings();
+  const def = defaultModel();
+  const thinking = s.defaultThinking;
+  const rows = store.db
+    .query("SELECT id, provider_id AS providerId, model_id AS modelId, thinking FROM sessions")
+    .all() as { id: string; providerId: string; modelId: string; thinking: string }[];
+  for (const row of rows) {
+    if (!match?.(row) && isModelUsable(row.providerId, row.modelId)) continue;
+    if (row.providerId === def.providerId && row.modelId === def.modelId && row.thinking === thinking) continue;
+    store.updateSession(row.id, { providerId: def.providerId, modelId: def.modelId, thinking }, false);
+    const updated = store.getSession(row.id);
+    if (updated) emit({ type: "session_updated", session: updated });
+  }
 }
 
 export function createSession(input: Partial<SessionInfo> = {}): SessionInfo {

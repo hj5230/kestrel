@@ -5,7 +5,7 @@ import * as store from "../db";
 import { HOME } from "../env";
 import { emit } from "../hub";
 import { logger } from "../log";
-import { defaultModel } from "../sessions";
+import { defaultModel, isModelUsable } from "../sessions";
 import { computeNextRunAt } from "./schedule";
 import { finishRoutineRun, insertRoutineRun, updateRoutine } from "./store";
 
@@ -27,7 +27,7 @@ function resolveRoutineModel(routine: RoutineInfo): { providerId: string; modelI
   for (const raw of candidates) {
     if (raw && raw.includes("::")) {
       const [providerId, modelId] = raw.split("::", 2);
-      if (providerId && modelId && store.getModel(providerId, modelId)) return { providerId, modelId };
+      if (providerId && modelId && isModelUsable(providerId, modelId)) return { providerId, modelId };
     }
   }
   return defaultModel();

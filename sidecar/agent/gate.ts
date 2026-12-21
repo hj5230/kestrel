@@ -6,7 +6,7 @@ import { emit } from "../hub";
 import { buildTranscript, describeAction, partsFromMessages, reviewAction, reviewerConfigured } from "../auto-review";
 import { evaluatePermission, isBroadEntry, type PermissionResult } from "../permissions";
 import { parseModelSetting, recordSideUsage } from "../side-model";
-import { newId } from "../sessions";
+import { isModelUsable, newId } from "../sessions";
 import { sanitizeAnswers } from "../tools/ask";
 import type { KestrelTool } from "../tools/types";
 import type { SessionRunner } from "./session-runner";
@@ -30,6 +30,9 @@ export async function autoReview(runner: SessionRunner, tool: KestrelTool, args:
   try {
     const settings = store.getSettings();
     const picked = parseModelSetting(settings.autoModel);
+    if (!picked || !isModelUsable(picked.providerId, picked.modelId)) {
+      return { ...perm, action: "ask" };
+    }
     const r = await reviewAction({
       settings,
       transcript: reviewTranscript(runner),

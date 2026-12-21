@@ -13,6 +13,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { formatTokens } from "@/lib/format"
 import { modalitiesOf } from "@/components/model-meta"
+import { effortLabel } from "@/components/chat/pickers"
 import { ModalityField } from "./modality-field"
 import { t } from "@/lib/i18n"
 
@@ -60,12 +61,16 @@ export function ModelDialog({ model, onClose }: { model: ModelConfig | null; onC
 
   }, [model])
   if (!m) return null
+  const parsedEfforts = parseEfforts(effortsText)
+  const activeEffortDefault = m.effortDefault && parsedEfforts.includes(m.effortDefault) ? m.effortDefault : ""
   const set = (patch: Partial<ModelConfig>) => setM({ ...m, ...patch })
   const setCost = (patch: Partial<ModelConfig["cost"]>) => setM({ ...m, cost: { ...m.cost, ...patch } })
   const save = async (e: Event) => {
     e.preventDefault()
     try {
-      await invoke(Events["models.upsert"], { ...m, efforts: parseEfforts(effortsText), resetAutomatic: automatic })
+      const efforts = parseEfforts(effortsText)
+      const effortDefault = m.effortDefault && efforts.includes(m.effortDefault) ? m.effortDefault : null
+      await invoke(Events["models.upsert"], { ...m, efforts, effortDefault, resetAutomatic: automatic })
       await invoke(Events["catalog.refresh"])
       onClose()
     } catch (err: any) {
@@ -159,9 +164,28 @@ export function ModelDialog({ model, onClose }: { model: ModelConfig | null; onC
               <div className="flex items-center justify-between gap-2">
                 <FieldLabel>{t("models.efforts")}</FieldLabel>
               </div>
-              <Input className="font-mono text-xs" value={effortsText} placeholder="low, high, max" onInput={(e) => setEffortsText(e.currentTarget.value)} />
+              <Input className="font-mono text-xs" value={effortsText} placeholder="low, medium, high, max" onInput={(e) => setEffortsText(e.currentTarget.value)} />
               <FieldDescription>{t("models.effortsDesc")}</FieldDescription>
             </Field>
+            {parsedEfforts.length > 0 && (
+              <Field>
+                <FieldLabel>{t("models.defaultEffort")}</FieldLabel>
+                <Select value={activeEffortDefault || "__none"} onValueChange={(v) => set({ effortDefault: v === "__none" ? null : v })}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none">{t("picker.effortDefault")}</SelectItem>
+                    {parsedEfforts.map((ef) => (
+                      <SelectItem key={ef} value={ef}>
+                        {effortLabel(ef)} ({ef})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FieldDescription>{t("models.defaultEffortDesc")}</FieldDescription>
+              </Field>
+            )}
           </FieldGroup>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>

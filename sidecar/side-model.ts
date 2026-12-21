@@ -3,6 +3,7 @@
 import type { ModelConfig } from "../shared/protocol";
 import * as store from "./db";
 import { resolveModel } from "./providers";
+import { isModelUsable } from "./sessions";
 
 export interface Usage {
   input: number;
@@ -40,7 +41,7 @@ export function parseModelSetting(value: string | undefined): { providerId: stri
  */
 export function sideModel(setting: string | undefined, session: { providerId: string; modelId: string }): { providerId: string; modelId: string; config: ModelConfig } {
   const picked = parseModelSetting(setting);
-  const ref = picked && store.getProvider(picked.providerId) ? picked : { providerId: session.providerId, modelId: session.modelId };
+  const ref = picked && isModelUsable(picked.providerId, picked.modelId) ? picked : { providerId: session.providerId, modelId: session.modelId };
   return { ...ref, config: resolveModel(ref.providerId, ref.modelId) };
 }
 

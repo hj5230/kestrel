@@ -1,5 +1,5 @@
 // Typed system operation contracts at the sidecar boundary.
-import type { AppInfo, AppSettings, ComputerStatus, HistoryStatus, UsageSummary, UpdateStatus } from "@shared/protocol"
+import type { AppInfo, AppSettings, ComputerStatus, FilePreview, HistoryStatus, UsageSummary, UpdateStatus } from "@shared/protocol"
 import { wire, empty } from "./wire"
 
 export const systemQueries = {
@@ -15,6 +15,7 @@ export const systemQueries = {
   "fs.complete": wire<{ cwd: string; query: string; limit?: number }, string[]>("fs.complete"),
   "fs.dirs": wire<{ path: string }, string[]>("fs.dirs"),
   "fs.recentDirs": empty<string[]>("fs.recentDirs"),
+  "files.preview": wire<{ path: string }, FilePreview>("files.preview"),
   "update.status": empty<UpdateStatus>("update.status"),
 }
 

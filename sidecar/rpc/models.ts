@@ -6,7 +6,7 @@ import { st } from "../i18n";
 import { sortEfforts } from "../../shared/effort";
 import { locksFor, lookupFacts } from "../catalog";
 import { fetchRemoteModels, modelDefaults, PROVIDER_PRESETS } from "../providers";
-import { newId } from "../sessions";
+import { newId, reassignSessionsToDefault } from "../sessions";
 import { complete } from "../model/inference";
 import type { Handler } from "./types";
 
@@ -16,11 +16,17 @@ export const modelHandlers: Record<string, Handler> = {
   "providers.upsert": (p: ProviderConfig) => {
     const next = { ...p, id: p.id || newId("p_"), createdAt: p.createdAt || Date.now() };
     store.upsertProvider(next);
+    reassignSessionsToDefault();
     emit({ type: "models_updated" });
     return store.getProvider(next.id);
   },
   "providers.delete": ({ id }) => {
     store.deleteProvider(id);
+    if (store.getSettings().defaultProviderId === id) {
+      store.saveSettings({ defaultProviderId: "", defaultModelId: "" });
+      emit({ type: "settings_changed" });
+    }
+    reassignSessionsToDefault((s) => s.providerId === id);
     emit({ type: "models_updated" });
   },
   "providers.remoteModels": async ({ id, draft }: { id?: string; draft?: ProviderConfig }) => {
@@ -47,7 +53,10 @@ export const modelHandlers: Record<string, Handler> = {
     const p = store.getProvider(m.providerId);
     const facts = p ? lookupFacts(p.kind, p.baseUrl, m.id, m.metadataSource === "codex" ? "codex" : undefined) : null;
     const efforts = m.efforts == null ? null : sortEfforts(m.efforts);
-    store.upsertModel({ ...m, efforts, locked: m.resetAutomatic ? locksFor({ ...m, efforts }, facts) : locksFor({ ...m, efforts }, facts, store.getModel(m.providerId, m.id)) });
+    const effortDefault = m.effortDefault && efforts?.includes(m.effortDefault) ? m.effortDefault : null;
+    const next = { ...m, efforts, effortDefault };
+    store.upsertModel({ ...next, locked: m.resetAutomatic ? locksFor(next, facts) : locksFor(next, facts, store.getModel(m.providerId, m.id)) });
+    reassignSessionsToDefault();
     emit({ type: "models_updated" });
   },
   "models.addMany": async ({ providerId, models }: { providerId: string; models: (Partial<RemoteModel> & { id: string })[] }) => {
@@ -69,11 +78,20 @@ export const modelHandlers: Record<string, Handler> = {
       store.upsertModel({ providerId, ...d });
       added++;
     }
-    if (added > 0) emit({ type: "models_updated" });
+    if (added > 0) {
+      reassignSessionsToDefault();
+      emit({ type: "models_updated" });
+    }
     return store.listModels(providerId);
   },
   "models.delete": ({ providerId, id }) => {
     store.deleteModel(providerId, id);
+    const cur = store.getSettings();
+    if (cur.defaultProviderId === providerId && cur.defaultModelId === id) {
+      store.saveSettings({ defaultProviderId: "", defaultModelId: "" });
+      emit({ type: "settings_changed" });
+    }
+    reassignSessionsToDefault((s) => s.providerId === providerId && s.modelId === id);
     emit({ type: "models_updated" });
   },
 };
