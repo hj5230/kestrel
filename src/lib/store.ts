@@ -15,8 +15,10 @@ import { handleEvents } from "./store/events"
 import { hydrateDetailSync, loadDetail as loadDetailWindowed } from "./store/detail-load"
 import { warmRecentDetails } from "./store/detail-warm"
 import { resetReconciler, touchDetailLru } from "./store/reconcile"
+import { isViewingChat, loadUnseen, markSeen, setUnseen, syncSessionsList, unseen, wireUnseenTracking } from "./store/unseen"
 import { logger, setLogVerbosity } from "./log"
 export { adoptPairedMac, switchMac, forgetPairedMac, unpairMac } from "./store/macs"
+export { isViewingChat, markSeen, setUnseen, syncSessionsList, unseen }
 
 export type Route =
   | { name: "home" }
@@ -35,6 +37,7 @@ export interface DetailState extends SessionDetail {
 // it across launches to come back where the user left off.
 const routeStore = () => (isMobileApp ? localStorage : sessionStorage)
 let routeHost = ""
+export const getRouteHost = () => routeHost
 const routeKey = () => isMobileApp && routeHost ? `kestrel-route:${routeHost}` : "kestrel-route"
 
 function initialRoute(): Route {
@@ -82,30 +85,7 @@ export const addingMac = signal(false)
 /** Mobile: the Mac removed this phone; it has to pair again. */
 export const deviceRevoked = signal(false)
 export const newSessionOpen = signal(false)
-
-// Sessions whose run finished while the user was elsewhere: the sidebar keeps a dot until they are opened.
-// Kept per Mac on the phone, since two Macs can share session ids by chance only, never by meaning.
-const unseenKey = () => (isMobileApp && routeHost ? `kestrel-unseen:${routeHost}` : "kestrel-unseen")
-function loadUnseen(): Set<string> {
-  try {
-    const raw = JSON.parse(localStorage.getItem(unseenKey()) ?? "[]")
-    return new Set(Array.isArray(raw) ? raw.filter((x) => typeof x === "string") : [])
-  } catch { return new Set() }
-}
-export const unseen = signal<Set<string>>(new Set())
-export function setUnseen(next: Set<string>) {
-  unseen.value = next
-  try { localStorage.setItem(unseenKey(), JSON.stringify([...next])) } catch {}
-}
-export function markSeen(id: string) {
-  if (!unseen.value.has(id)) return
-  const next = new Set(unseen.value)
-  next.delete(id)
-  setUnseen(next)
-}
-route.subscribe((r) => {
-  if (r.name === "chat") markSeen(r.sessionId)
-})
+wireUnseenTracking()
 
 export const details = new Map<string, Signal<DetailState | null>>()
 
@@ -135,7 +115,7 @@ export function persistCurrentMacCache() {
 export function seedDetail(session: SessionInfo) {
   const sig = detailSignal(session.id)
   if (sig.value) return
-  sig.value = { session, messages: [], compactions: [], approvals: [], questions: [], streaming: null, phase: "preparing", runningTools: {}, queued: [], compacting: false }
+  sig.value = { session, messages: [], compactions: [], approvals: [], questions: [], streaming: null, phase: "preparing", runningTools: {}, queued: [], suggestions: [], compacting: false }
   touchDetailLru(session.id)
 }
 
@@ -158,7 +138,7 @@ export function providerName(id: string) {
 }
 
 export async function refreshSessions() {
-  sessions.value = await rpc<SessionInfo[]>("sessions.list", {})
+  syncSessionsList(await rpc<SessionInfo[]>("sessions.list", {}))
 }
 
 let providersRefreshSeq = 0
@@ -209,11 +189,30 @@ export function upsertSession(s: SessionInfo) {
   const list = sessions.value.filter((x) => x.id !== s.id)
   if (s.archived) {
     sessions.value = list
+    if (unseen.value.has(s.id)) {
+      const next = new Set(unseen.value)
+      next.delete(s.id)
+      setUnseen(next)
+    }
     return
   }
+  if (s.unread && isViewingChat(s.id)) {
+    s = { ...s, unread: false }
+    void rpc("sessions.markRead", { id: s.id }).catch(() => {})
+  }
   list.push(s)
-  list.sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt)
+  const userAt = (x: SessionInfo) => x.lastUserAt ?? x.updatedAt
+  list.sort((a, b) => Number(b.pinned) - Number(a.pinned) || userAt(b) - userAt(a))
   sessions.value = list
+  if (s.unread !== undefined) {
+    const has = unseen.value.has(s.id)
+    if (s.unread && !has) setUnseen(new Set(unseen.value).add(s.id))
+    else if (!s.unread && has) {
+      const next = new Set(unseen.value)
+      next.delete(s.id)
+      setUnseen(next)
+    }
+  }
 }
 
 export async function boot() {

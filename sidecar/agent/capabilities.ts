@@ -10,6 +10,7 @@ import { memoryTools } from "../tools/memory";
 import { createReadSessionTool, createSearchSessionsTool, createSkillTool, createTaskTool, createTodoTool } from "../tools/meta";
 import { createRenderVisualTool } from "../tools/visual";
 import { createScheduleTool } from "../tools/schedule";
+import { createSubmitSuggestionsTool } from "../tools/suggestions";
 import { browserTools } from "../tools/browser";
 import { computerTools } from "../tools/computer";
 import type { KestrelTool, ToolContext } from "../tools/types";
@@ -24,12 +25,14 @@ const profiles = {
   subagent: { builtin, readOnlyMemory: true, includeRecall: false },
   routine: { builtin: [createSearchSessionsTool, createReadSessionTool], readOnlyMemory: false, includeRecall: false },
   scheduled: { builtin: [...builtin, createTodoTool], readOnlyMemory: false, includeRecall: true },
+  predictor: { builtin: [createSubmitSuggestionsTool], readOnlyMemory: true, includeRecall: false },
 };
 
 export function toolsFor(role: keyof typeof profiles, ctx: ToolContext): KestrelTool[] {
   const profile = profiles[role];
   const settings = ctx.settings();
   const tools = profile.builtin.map(make => make(ctx));
+  if (role === "predictor") return tools.map(withEmptyArgsHint);
   if (role === "routine") {
     if (settings.memoryEnabled) tools.push(...memoryTools(ctx, { readOnly: false, includeRecall: false }));
     return tools.map(withEmptyArgsHint);

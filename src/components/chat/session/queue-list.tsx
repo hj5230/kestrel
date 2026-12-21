@@ -1,7 +1,7 @@
 // Messages waiting for the current turn: one card like the approval and question cards, a row per message
-// with what it will do (steer now, follow up after, paused) and its actions on hover.
+// with what it will do (interject, queued, paused) and its actions on hover.
 import { Events, invoke } from "@/lib/application"
-import { CornerDownRightIcon, ListEndIcon, PauseIcon, SendIcon, XIcon, ZapIcon } from "lucide-react"
+import { ArrowUpIcon, ArrowUpToLineIcon, ClockIcon, CornerDownRightIcon, ListEndIcon, PauseIcon, Undo2Icon } from "lucide-react"
 import { toast } from "sonner"
 import type { CancelledQueuedMessage } from "@shared/protocol"
 import { Button } from "@/components/ui/button"
@@ -11,6 +11,9 @@ import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
 
 type Queued = DetailState["queued"][number]
+
+const ACTION_BTN = "text-muted-foreground hover:text-foreground"
+const ACTION_ICON = "size-3.5 pointer-coarse:size-4"
 
 export function QueueList({
   sessionId,
@@ -26,7 +29,7 @@ export function QueueList({
   return (
     <div className="overflow-hidden rounded-2xl border bg-card animate-in fade-in-0 slide-in-from-bottom-1 duration-200">
       <div className="flex items-center gap-1.5 px-3 pt-2 pb-1 text-xs font-medium text-muted-foreground">
-        <ListEndIcon className="size-3.5" />
+        <ClockIcon className="size-3.5" />
         {t("chat.queue", { n: queued.length })}
       </div>
       <ul className="px-1 pb-1">
@@ -47,10 +50,11 @@ export function QueueList({
                       <Button
                         variant="ghost"
                         size="icon-xs"
+                        className={ACTION_BTN}
                         aria-label={t("chat.promoteToSteer")}
                         onClick={() => invoke(Events["chat.promoteQueued"], { sessionId, id: q.id }).catch((e) => toast.error(e.message))}
                       >
-                        <CornerDownRightIcon />
+                        <CornerDownRightIcon className={ACTION_ICON} />
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent>{t("chat.promoteToSteer")}</TooltipContent>
@@ -62,10 +66,11 @@ export function QueueList({
                       <Button
                         variant="ghost"
                         size="icon-xs"
+                        className={ACTION_BTN}
                         aria-label={t("chat.interruptNow")}
                         onClick={() => invoke(Events["chat.interruptQueued"], { sessionId, id: q.id }).catch((e) => toast.error(e.message))}
                       >
-                        <ZapIcon />
+                        <ArrowUpToLineIcon className={ACTION_ICON} />
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent>{t("chat.interruptNow")}</TooltipContent>
@@ -77,10 +82,11 @@ export function QueueList({
                       <Button
                         variant="ghost"
                         size="icon-xs"
+                        className={ACTION_BTN}
                         aria-label={t("composer.send")}
                         onClick={() => invoke(Events["chat.sendQueued"], { sessionId, id: q.id }).catch((e) => toast.error(e.message))}
                       >
-                        <SendIcon />
+                        <ArrowUpIcon className={ACTION_ICON} />
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent>{t("composer.send")}</TooltipContent>
@@ -91,6 +97,7 @@ export function QueueList({
                     <Button
                       variant="ghost"
                       size="icon-xs"
+                      className={ACTION_BTN}
                       aria-label={t("chat.removeToInput")}
                       onClick={() =>
                         invoke(Events["chat.cancelQueued"], { sessionId, id: q.id })
@@ -98,7 +105,7 @@ export function QueueList({
                           .catch((e) => toast.error(e.message))
                       }
                     >
-                      <XIcon />
+                      <Undo2Icon className={ACTION_ICON} />
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent>{t("chat.removeToInput")}</TooltipContent>

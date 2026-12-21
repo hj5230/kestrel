@@ -9,6 +9,8 @@ const log = logger("db");
 
 export let db: Database;
 export let dbPath = "";
+let open = false;
+export const isDbOpen = () => open;
 
 export function importLegacyDb(dataDir: string, target: string, dev: boolean) {
   if (fs.existsSync(target)) return;
@@ -23,6 +25,7 @@ export function importLegacyDb(dataDir: string, target: string, dev: boolean) {
 }
 
 export function closeConnection() {
+  open = false;
   try {
     db?.close();
   } catch {}
@@ -53,6 +56,7 @@ export function connect(dataDir: string, dev: boolean) {
   } catch {}
   const stuck = db.run("UPDATE sessions SET status = 'idle' WHERE status IN ('running', 'waiting')");
   if (stuck.changes) log.warn("sessions were still running at the last shutdown", { count: stuck.changes });
+  open = true;
   log.info("database opened", { path: dbPath, migrations: MIGRATIONS.length, applied: done.size });
 }
 

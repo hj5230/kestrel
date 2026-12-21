@@ -5,7 +5,7 @@ import { recoverQuestions } from "./db/questions";
 import { loadSettings, mergeBashDefaults } from "./db/settings";
 import { closeSettingsFile } from "./db/settings-file";
 
-export { db, dbPath } from "./db/connection";
+export { db, dbPath, isDbOpen } from "./db/connection";
 export { DEFAULT_SETTINGS, getSettings, saveSettings, onSettingsChanged, onConfigChanged, listMcpServers, upsertMcpServer, deleteMcpServer, type ConfigChange } from "./db/settings";
 export { listProviders, getProvider, upsertProvider, deleteProvider, listModels, getModel, upsertModel, backfillModels, deleteModel } from "./db/providers";
 export { listSessions, listForkTitles, getSession, insertSession, updateSession, addSessionUsage, setContextTokens, deleteSession } from "./db/sessions";

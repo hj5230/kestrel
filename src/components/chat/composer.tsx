@@ -17,6 +17,7 @@ import { ExpandButton, composerGutter, useMultiline } from "./composer/expand-bu
 import { handleComposerKey } from "./composer/keys"
 import { MdToolbar } from "./composer/md-toolbar"
 import { SendButtons } from "./composer/send-buttons"
+import { SuggestionCue, useSuggestionCue } from "./composer/suggestion-cue"
 import { useAttachments, type Attachment } from "./composer/use-attachments"
 import type { EditInput } from "./composer/edit-input"
 import { useComposerRefs } from "./composer/use-composer-refs"
@@ -29,7 +30,7 @@ export interface ComposerProps {
   cwd: string
   running?: boolean
   disabled?: boolean
-  onSubmit: (text: string, images: Attachment[], files: StagedFile[], mode?: "followUp") => Promise<boolean | void> | boolean | void
+  onSubmit: (text: string, images: Attachment[], files: StagedFile[], mode?: "steer" | "followUp") => Promise<boolean | void> | boolean | void
   onAbort?: () => void
   onBuiltin?: (name: string, args: string) => boolean
   /** Where this task runs. Omitted once a session has messages, since the folder is fixed by then. */
@@ -40,6 +41,8 @@ export interface ComposerProps {
   toolbarEnd?: ComponentChildren
   draftKey?: string
   history?: string[]
+  /** Ranked next-prompt suggestions shown as a gray cue when the editor is empty. */
+  suggestions?: string[]
   placeholder?: string
   autoFocus?: boolean
   footer?: ComponentChildren
@@ -57,6 +60,7 @@ export function Composer(props: ComposerProps) {
   const { cwd, running, disabled, onSubmit, onAbort, onBuiltin, folder, draftKey, history = [], vision = true } = props
   const { text, setText, persist, clear } = useDraft(draftKey)
   const att = useAttachments(vision)
+  const [docEmpty, setDocEmpty] = useState(() => text.length === 0)
   const [caret, setCaret] = useState(0)
   const [historyIndex, setHistoryIndex] = useState(-1)
   const [dragging, setDragging] = useState(false)
@@ -66,6 +70,7 @@ export function Composer(props: ComposerProps) {
   const sendKey = settings.value?.sendKey ?? "enter"
   const menu = useCompletions(cwd, text, caret)
   const { stageRef, multiline } = useMultiline(isTouch, expanded)
+  const hasAttachments = att.images.length > 0 || att.files.length > 0
 
   const setExpand = (next: boolean) => {
     setExpanded(next)
@@ -77,11 +82,18 @@ export function Composer(props: ComposerProps) {
     quoteRef: props.quoteRef,
     restoreRef: props.restoreRef,
     appendAttachments: att.append,
-    onRestoredText: (value) => { setText(value); persist(value); setCaret(value.length) },
+    onRestoredText: (value) => { setText(value); persist(value); setCaret(value.length); setDocEmpty(value.length === 0) },
+  })
+
+  const cue = useSuggestionCue({
+    suggestions: props.suggestions, docEmpty, text, hasAttachments, menuOpen: menu.open,
+    running, disabled, expanded, editor,
+    onAccept: (value) => { setText(value); persist(value); setHistoryIndex(-1); setCaret(value.length); setDocEmpty(false) },
   })
 
   const syncEditor = (value: string, pos?: number, undoable = false) => {
     if (editor.current) replaceText(editor.current, value, pos, undoable)
+    setDocEmpty(value.length === 0)
     if (pos !== undefined) setCaret(pos)
   }
 
@@ -90,6 +102,7 @@ export function Composer(props: ComposerProps) {
     if (!view) return
     replaceText(view, value, pos, undoable)
     view.focus()
+    setDocEmpty(value.length === 0)
     setCaret(pos)
   }
 
@@ -112,28 +125,19 @@ export function Composer(props: ComposerProps) {
   }
 
   const submitting = useRef(false)
-  const submit = async (mode?: "followUp") => {
+  const submit = async (mode?: "steer" | "followUp") => {
     const current = editor.current?.state.doc.toString() ?? text
     const value = current.trim()
-    if ((!value && !att.images.length && !att.files.length) || disabled || submitting.current || att.converting > 0) return
+    if ((!value && !hasAttachments) || disabled || submitting.current || att.converting > 0) return
     const builtin = /^\/(\S+)\s*([\s\S]*)$/.exec(value)
-    const clearAll = () => {
-      clear()
-      syncEditor("", 0)
-      setExpanded(false)
-    }
+    const clearAll = () => { clear(); syncEditor("", 0); setExpanded(false) }
     if (builtin && onBuiltin?.(builtin[1], builtin[2])) return clearAll()
     submitting.current = true
     const previous = current
     const taken = att.take()
     clearAll()
     setHistoryIndex(-1)
-    const restore = () => {
-      setText(previous)
-      persist(previous)
-      syncEditor(previous, previous.length)
-      att.restore(taken)
-    }
+    const restore = () => { setText(previous); persist(previous); syncEditor(previous, previous.length); att.restore(taken) }
     try {
       if ((await onSubmit(value, taken.images, taken.files, mode)) === false) restore()
     } catch (e: any) {
@@ -147,23 +151,21 @@ export function Composer(props: ComposerProps) {
   const onKeyDown = (e: KeyboardEvent, view: EditorView) =>
     handleComposerKey(e, view, {
       menu: { open: menu.open, items: menu.items, index: menu.index, setIndex: menu.setIndex, pick, dismiss: menu.dismiss },
+      cue: { active: cue.visible, total: cue.total, accept: cue.accept, cycle: cue.cycle, dismiss: cue.dismiss },
       running, onAbort, expanded, onCollapse: () => setExpand(false), history, historyIndex, setHistoryIndex,
-      setText: (value) => { setText(value); replaceText(view, value, 0) },
+      setText: (value) => { setText(value); setDocEmpty(value.length === 0); replaceText(view, value, 0) },
       sendKey, touch: isTouch, submit,
     })
 
-  const canSend = (text.trim().length > 0 || att.images.length > 0 || att.files.length > 0) && !disabled && att.converting === 0
+  const canSend = (text.trim().length > 0 || hasAttachments) && !disabled && att.converting === 0
   const gutter = composerGutter({ expanded, touch: isTouch, multiline, running, canSend })
 
   return (
     <div data-composer-expanded={expanded ? (isTouch ? "fullscreen" : "full-height") : undefined} className="relative">
       {menu.open && <CompletionMenu items={menu.items} index={menu.index} below={props.menuBelow && !expanded} onHover={menu.setIndex} onPick={pick} />}
       <AttachmentStrip
-        images={att.images}
-        files={att.files}
-        converting={att.converting}
-        onRemoveImage={att.removeImage}
-        onRemoveFile={att.removeFile}
+        images={att.images} files={att.files} converting={att.converting}
+        onRemoveImage={att.removeImage} onRemoveFile={att.removeFile}
         className={expanded && isTouch ? "flex shrink-0 flex-wrap gap-2 px-3 pt-2 pb-1" : "flex shrink-0 flex-wrap gap-2 px-1 pb-2"}
       />
       <div
@@ -173,24 +175,16 @@ export function Composer(props: ComposerProps) {
           expanded && !isTouch && "flex min-h-0 flex-1 flex-col overflow-hidden",
           dragging && "border-primary ring-4 ring-primary/15",
         )}
-        onDragOver={(e) => {
-          if (e.dataTransfer?.types.includes("Files")) {
-            e.preventDefault()
-            setDragging(true)
-          }
-        }}
+        onDragOver={(e) => { if (e.dataTransfer?.types.includes("Files")) { e.preventDefault(); setDragging(true) } }}
         onDragLeave={() => setDragging(false)}
         onDrop={(e) => {
-          e.preventDefault()
-          setDragging(false)
+          e.preventDefault(); setDragging(false)
           if (!e.dataTransfer?.files) return
           att.addImages(e.dataTransfer.files)
           if (!isMobileApp) att.addFiles(e.dataTransfer.files)
         }}
       >
-        {expanded && !isTouch && (
-          <MdToolbar editor={editor} vision={vision} onPickImage={() => toolbarImageInput.current?.click()} />
-        )}
+        {expanded && !isTouch && <MdToolbar editor={editor} vision={vision} onPickImage={() => toolbarImageInput.current?.click()} />}
         <div
           ref={stageRef}
           data-composer-stage
@@ -204,20 +198,14 @@ export function Composer(props: ComposerProps) {
             placeholder={props.placeholder}
             onText={(value, pos) => { setText(value); setHistoryIndex(-1); setCaret(pos); menu.reset() }}
             onCaret={setCaret}
+            onEmptyChange={setDocEmpty}
             onKeyDown={onKeyDown}
             onPasteImages={att.addImages}
           />
+          <SuggestionCue state={cue} />
           <ExpandButton visible={gutter.showExpand} expanded={expanded} onToggle={() => setExpand(!expanded)} />
           <div className="composer-actions" data-stacked={gutter.showExpand ? "true" : "false"}>
-            <SendButtons
-              running={running}
-              canSend={canSend}
-              preparing={att.converting > 0}
-              sendKey={sendKey}
-              onSend={() => submit()}
-              onFollowUp={running ? () => submit("followUp") : undefined}
-              onStop={onAbort}
-            />
+            <SendButtons running={running} canSend={canSend} preparing={att.converting > 0} sendKey={sendKey} onSend={() => submit()} onStop={onAbort} />
           </div>
         </div>
       </div>

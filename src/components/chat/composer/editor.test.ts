@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { EditorState, Transaction } from "@codemirror/state"
 import { history, isolateHistory, undo } from "@codemirror/commands"
 import { COMPOSITION_SETTLE_MS, composerGutter, createCompositionSync } from "./composition-sync"
+import { handleComposerKey, type KeyContext } from "./keys"
 
 function harness(initial = "") {
   let composing = false
@@ -165,6 +166,10 @@ describe("composer right gutter", () => {
       expect(c.showExpand).toBe(true)
       expect(a.padRight).toBe(b.padRight)
       expect(b.padRight).toBe(c.padRight)
+      const runningEmpty = composerGutter({ expanded: false, touch, multiline: false, running: true, canSend: false })
+      const runningReady = composerGutter({ expanded: false, touch, multiline: false, running: true, canSend: true })
+      expect(runningEmpty.padRight).toBe(a.padRight)
+      expect(runningReady.padRight).toBe(touch ? 2 * 46 - 2 : 2 * 34 + 6)
     }
   })
 
@@ -183,5 +188,81 @@ describe("composer right gutter", () => {
     let next = state
     undo({ state: next, dispatch: (tr) => { next = tr.state } })
     expect(next.doc.toString()).toBe("existing draft")
+  })
+})
+
+describe("composer prediction cue keybindings", () => {
+  function key(k: string, opts: Partial<KeyboardEvent> = {}) {
+    let prevented = false
+    const ev = {
+      key: k,
+      isComposing: false,
+      keyCode: 0,
+      shiftKey: false,
+      metaKey: false,
+      ctrlKey: false,
+      altKey: false,
+      preventDefault: () => { prevented = true },
+      ...opts,
+    } as unknown as KeyboardEvent
+    return { ev, wasPrevented: () => prevented }
+  }
+
+  function mockView(doc = "") {
+    const state = EditorState.create({ doc })
+    return { composing: false, state } as any
+  }
+
+  function baseCtx(overrides: Partial<KeyContext> = {}): KeyContext {
+    return {
+      menu: { open: false, items: [], index: 0, setIndex: () => {}, pick: () => {}, dismiss: () => {} },
+      history: ["older prompt"],
+      historyIndex: -1,
+      setHistoryIndex: () => {},
+      setText: () => {},
+      sendKey: "enter",
+      touch: false,
+      submit: () => {},
+      ...overrides,
+    }
+  }
+
+  test("Tab accepts active cue, ArrowDown/ArrowUp cycle suggestions, and Escape dismisses cue before history", () => {
+    const actions: string[] = []
+    let active = true
+    const ctx = () =>
+      baseCtx({
+        cue: {
+          active,
+          total: 3,
+          accept: () => actions.push("accept"),
+          cycle: (dir) => actions.push(dir > 0 ? "next" : "prev"),
+          dismiss: () => {
+            active = false
+            actions.push("dismiss")
+          },
+        },
+        setHistoryIndex: (i) => actions.push(`hist:${i}`),
+      })
+
+    const down = key("ArrowDown")
+    expect(handleComposerKey(down.ev, mockView(""), ctx())).toBe(true)
+    expect(down.wasPrevented()).toBe(true)
+
+    const up = key("ArrowUp")
+    expect(handleComposerKey(up.ev, mockView(""), ctx())).toBe(true)
+
+    const tab = key("Tab")
+    expect(handleComposerKey(tab.ev, mockView(""), ctx())).toBe(true)
+
+    const esc = key("Escape")
+    expect(handleComposerKey(esc.ev, mockView(""), ctx())).toBe(true)
+
+    expect(actions).toEqual(["next", "prev", "accept", "dismiss"])
+
+    // Once cue is dismissed (or inactive), ArrowUp falls through to standard input history.
+    const histUp = key("ArrowUp")
+    expect(handleComposerKey(histUp.ev, mockView(""), ctx())).toBe(true)
+    expect(actions).toEqual(["next", "prev", "accept", "dismiss", "hist:0"])
   })
 })

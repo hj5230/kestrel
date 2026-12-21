@@ -39,15 +39,35 @@ export function HomeView() {
   const firstModel = enabledModels.value[0]
   const [cwd, setCwd] = useState(shortPath(s.defaultCwd, home))
   const [model, setModel] = useState(() => {
-    const def = findModel(s.defaultProviderId, s.defaultModelId)
+    const def = enabledModels.value.find((m) => m.providerId === s.defaultProviderId && m.id === s.defaultModelId)
     return def ? { providerId: def.providerId, modelId: def.id } : firstModel ? { providerId: firstModel.providerId, modelId: firstModel.id } : { providerId: "", modelId: "" }
   })
   const [thinking, setThinking] = useState<ThinkingLevel>(s.defaultThinking)
   const [perm, setPerm] = useState<PermissionMode>(s.defaultPermissionMode)
 
   useEffect(() => {
-    if (!model.modelId && firstModel) setModel({ providerId: firstModel.providerId, modelId: firstModel.id })
-  }, [firstModel?.id])
+    setCwd(shortPath(s.defaultCwd, home))
+  }, [s.defaultCwd, home])
+
+  useEffect(() => {
+    const def = enabledModels.value.find((m) => m.providerId === s.defaultProviderId && m.id === s.defaultModelId)
+    if (def) {
+      setModel({ providerId: def.providerId, modelId: def.id })
+      return
+    }
+    const stillEnabled = enabledModels.value.some((m) => m.providerId === model.providerId && m.id === model.modelId)
+    if (!stillEnabled) {
+      setModel(firstModel ? { providerId: firstModel.providerId, modelId: firstModel.id } : { providerId: "", modelId: "" })
+    }
+  }, [s.defaultProviderId, s.defaultModelId, enabledModels.value])
+
+  useEffect(() => {
+    setThinking(s.defaultThinking)
+  }, [s.defaultThinking])
+
+  useEffect(() => {
+    setPerm(s.defaultPermissionMode)
+  }, [s.defaultPermissionMode])
 
   const noModels = enabledModels.value.length === 0
 
@@ -80,7 +100,6 @@ export function HomeView() {
               draftKey={draftKeyForHost("home")}
               vision={findModel(model.providerId, model.modelId)?.vision ?? true}
               onSubmit={start}
-              placeholder={t("home.placeholder")}
               folder={{ value: cwd, onChange: setCwd }}
               toolbarStart={<PermissionPicker value={perm} onChange={setPerm} />}
               toolbarEnd={

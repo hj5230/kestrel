@@ -128,6 +128,10 @@ export interface AppSettings {
   defaultPermissionMode: PermissionMode;
   /** `providerId::modelId` that names new sessions; empty = the session's own model. */
   titleModel: string;
+  /** Beta: predict 3 likely next user prompts after each assistant turn (enabled by default). */
+  suggestionsBeta: boolean;
+  /** `providerId::modelId` that predicts next user prompts (`""` = session model). */
+  suggestionModel: string;
   /** `providerId::modelId` that summarizes old turns when the context fills up; empty = the session's own model. */
   compactModel: string;
   /** Other apps whose conversations the agent may search: "claude-code", "codex", "cursor". */
@@ -147,8 +151,10 @@ export interface AppSettings {
   memoryAutoSave: boolean;
   memoryEmbedding: MemoryEmbeddingEndpoint;
   memoryReranker: MemoryModelEndpoint;
-  /** Normalized reranker score required for automatic full-text disclosure. */
+  /** Minimum reranker/relevance score (0–1) required for memory_recall to surface context notes. */
   memoryMinScore: number;
+  /** Minimum reranker/relevance score (0–1) required for memory_recall to surface related past sessions. */
+  memorySessionMinScore: number;
   /** Beta: background journal (day/week/month) and governance routines for memory. */
   memoryJournalBeta: boolean;
   /** `providerId::modelId` used by memory journal & governance routines; empty = default model. */

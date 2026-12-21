@@ -94,7 +94,7 @@ export function composerGutter(opts: {
   running?: boolean
   canSend: boolean
 }) {
-  const sendCount = Number(!!opts.running) + Number(!!(opts.running && opts.canSend)) + Number(!opts.running || opts.canSend)
+  const sendCount = Number(!!opts.running) + Number(!opts.running || opts.canSend)
   return {
     showExpand: opts.expanded || opts.multiline,
     padRight: opts.touch ? sendCount * 46 - 2 : sendCount * 34 + 6,

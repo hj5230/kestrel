@@ -32,6 +32,7 @@ export function cachedToDetailState(cached: CachedDetail): DetailState {
     phase: null,
     runningTools: {},
     queued: [],
+    suggestions: [],
     compacting: false,
   }
 }

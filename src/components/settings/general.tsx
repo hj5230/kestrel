@@ -1,6 +1,8 @@
 // Settings > General: language, appearance (theme, fonts, size, width), defaults for new sessions, sending and cues.
 import { Events, invoke } from "@/lib/application"
+import { PREFERRED_EFFORTS } from "@shared/effort"
 import type { AppSettings } from "@shared/protocol"
+import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -29,6 +31,8 @@ function Choice<T extends string>({ value, options, prefix, onChange }: { value:
 }
 
 export function General({ s }: { s: AppSettings }) {
+  const defaultModel = enabledModels.value.find((m) => m.providerId === s.defaultProviderId && m.id === s.defaultModelId) ?? enabledModels.value[0]
+  const effortChoices = defaultModel?.efforts?.length ? defaultModel.efforts : PREFERRED_EFFORTS
   return (
     <div className="grid gap-8">
       <Section title={t("settings.appearance")}>
@@ -80,10 +84,15 @@ export function General({ s }: { s: AppSettings }) {
             <CwdPicker value={shortPath(s.defaultCwd, appInfo.value?.home)} onChange={(v) => save({ defaultCwd: v })} field />
           </Row>
           <Row label={t("settings.model")}>
-            <ModelPicker providerId={s.defaultProviderId} modelId={s.defaultModelId} onChange={(p, m) => save({ defaultProviderId: p, defaultModelId: m })} field />
+            <ModelPicker
+              providerId={defaultModel?.providerId ?? s.defaultProviderId}
+              modelId={defaultModel?.id ?? s.defaultModelId}
+              onChange={(p, m) => save({ defaultProviderId: p, defaultModelId: m })}
+              field
+            />
           </Row>
-          <Row label={t("settings.thinking")}>
-            <ThinkingPicker value={s.defaultThinking} choices={enabledModels.value.find((m) => m.providerId === s.defaultProviderId && m.id === s.defaultModelId)?.efforts ?? []} onChange={(v) => save({ defaultThinking: v })} field />
+          <Row label={t("settings.thinking")} info={t("settings.thinkingDesc")}>
+            <ThinkingPicker value={s.defaultThinking} choices={effortChoices} onChange={(v) => save({ defaultThinking: v })} field />
           </Row>
           <Row label={t("settings.permission")}>
             <PermissionPicker value={s.defaultPermissionMode} onChange={(v) => save({ defaultPermissionMode: v })} field />
@@ -121,6 +130,22 @@ export function General({ s }: { s: AppSettings }) {
             </Select>
           </Row>
           <ModelRow label={t("settings.titleModel")} info={t("settings.titleModelDesc")} value={s.titleModel} none={t("settings.titleSame")} onChange={(v) => save({ titleModel: v })} />
+          {s.suggestionsBeta && (
+            <ModelRow
+              label={
+                <span className="inline-flex items-center gap-1.5">
+                  {t("settings.suggestionModel")}
+                  <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+                    Beta
+                  </Badge>
+                </span>
+              }
+              info={t("settings.suggestionModelDesc")}
+              value={s.suggestionModel}
+              none={t("settings.titleSame")}
+              onChange={(v) => save({ suggestionModel: v })}
+            />
+          )}
           <Row label={t("settings.richWebMedia")} info={t("settings.richWebMediaDesc")}>
             <Switch checked={s.richWebMedia} onCheckedChange={(v) => save({ richWebMedia: v })} />
           </Row>

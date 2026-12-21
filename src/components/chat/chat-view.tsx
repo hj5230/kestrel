@@ -63,7 +63,7 @@ export function ChatView({ sessionId }: { sessionId: string }) {
   const lastSeq = d.messages[d.messages.length - 1]?.seq ?? -1
   const actions = sessionActions(s, lastSeq)
 
-  const send = async (text: string, images: Attachment[], files: StagedFile[], mode?: "followUp") => {
+  const send = async (text: string, images: Attachment[], files: StagedFile[], mode?: "steer" | "followUp") => {
     if (!editing && !enabledModels.value.length) {
       toast.error(t("chat.addProviderFirst"))
       return false

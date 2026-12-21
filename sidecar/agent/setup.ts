@@ -8,12 +8,13 @@ import { mcpStatuses } from "../mcp";
 import { st } from "../i18n";
 import { resolveThinking } from "../../shared/effort";
 import { resolveModel, toPiModel } from "../providers";
+import { defaultModel, isModelUsable } from "../sessions";
 import { buildSystemPrompt } from "./prompt";
 import type { SessionRunner } from "./session-runner";
 import * as gate from "./gate";
 import * as subagents from "./subagents";
 
-export type AgentRole = "chat" | "subagent" | "routine" | "scheduled";
+export type AgentRole = "chat" | "subagent" | "routine" | "scheduled" | "predictor";
 
 export function resolveRole(runner: SessionRunner): AgentRole {
   if (runner.routineContext?.profile) return runner.routineContext.profile;
@@ -48,8 +49,17 @@ export function buildTools(runner: SessionRunner, role: AgentRole): KestrelTool[
 }
 
 export function prepare(runner: SessionRunner) {
-  const s = runner.info();
-  if (!s.providerId || !s.modelId) throw new Error(st("noModel"));
+  let s = runner.info();
+  if (!isModelUsable(s.providerId, s.modelId)) {
+    const def = defaultModel();
+    const thinking = store.getSettings().defaultThinking;
+    if (s.providerId !== def.providerId || s.modelId !== def.modelId || s.thinking !== thinking) {
+      store.updateSession(runner.id, { providerId: def.providerId, modelId: def.modelId, thinking }, false);
+      runner.emitSession();
+      s = runner.info();
+    }
+  }
+  if (!s.providerId || !s.modelId || !isModelUsable(s.providerId, s.modelId)) throw new Error(st("noModel"));
   if (!fs.existsSync(s.cwd)) throw new Error(st("cwdMissing", { path: s.cwd }));
   const cfg = resolveModel(s.providerId, s.modelId);
   const model = toPiModel(cfg);
@@ -68,7 +78,8 @@ export function prepare(runner: SessionRunner) {
       subagent: role === "subagent",
       routine: role === "routine",
       scheduled: role === "scheduled",
-      mcpServers: role === "routine"
+      predictor: role === "predictor",
+      mcpServers: role === "routine" || role === "predictor"
         ? []
         : mcpStatuses()
             .filter((m) => m.state === "connected")

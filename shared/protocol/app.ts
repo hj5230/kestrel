@@ -80,6 +80,7 @@ export type ServerEvent =
   | { type: "tool_update"; sessionId: string; toolCallId: string; partial: any }
   | { type: "tool_end"; sessionId: string; toolCallId: string }
   | { type: "queue"; sessionId: string; queued: QueuedMessage[] }
+  | { type: "suggestions_updated"; sessionId: string; suggestions: string[] }
   | { type: "approval_request"; request: ApprovalRequest }
   | { type: "approval_resolved"; sessionId: string; id: string }
   | { type: "question_request"; request: QuestionRequest }

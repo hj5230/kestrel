@@ -38,6 +38,7 @@ export function onEvent(runner: SessionRunner, e: any) {
       }
       break;
     case "message_end": {
+      if (!store.isDbOpen()) break;
       const msg = e.message as ChatMessage;
       // Stop can clear the SDK queues, but not a batch it has already taken out.
       if (msg.role === "user" && runner.queued.isPaused(e.message)) break;

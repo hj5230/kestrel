@@ -1,5 +1,5 @@
-// Stop (while running) and send/steer, each a small disc inside a full-size hit area that stays 40pt on touch.
-import { ArrowUpIcon, ListEndIcon, SquareIcon } from "lucide-react"
+// Stop (while running) and primary send/queue, each a small disc inside a full-size hit area that stays 40pt on touch.
+import { ArrowUpIcon, SquareIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
 import { Spinner } from "@/components/ui/spinner"
@@ -16,7 +16,6 @@ export function SendButtons({
   preparing,
   sendKey,
   onSend,
-  onFollowUp,
   onStop,
   className,
 }: {
@@ -26,7 +25,6 @@ export function SendButtons({
   preparing: boolean
   sendKey: "enter" | "mod-enter"
   onSend: () => void
-  onFollowUp?: () => void
   onStop?: () => void
   className?: string
 }) {
@@ -46,20 +44,10 @@ export function SendButtons({
           </TooltipContent>
         </Tooltip>
       )}
-      {running && canSend && onFollowUp && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button size="icon-sm" variant="ghost" aria-label={t("composer.followUp")} onClick={onFollowUp}>
-              <ListEndIcon className="size-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t("composer.followUp")}</TooltipContent>
-        </Tooltip>
-      )}
       {(!running || canSend) && (
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button size="icon-sm" variant="ghost" disabled={!canSend} aria-label={running ? t("composer.steer") : t("composer.send")} onClick={onSend} className={HIT}>
+            <Button size="icon-sm" variant="ghost" disabled={!canSend} aria-label={running ? t("composer.followUp") : t("composer.send")} onClick={onSend} className={HIT}>
               <span
                 className={cn(
                   DISC,
@@ -72,7 +60,7 @@ export function SendButtons({
             </Button>
           </TooltipTrigger>
           <TooltipContent>
-            {preparing ? t("composer.preparing") : running ? t("composer.steer") : t("composer.send")} {!preparing && <Kbd>{sendKey === "enter" ? "↵" : "⌘↵"}</Kbd>}
+            {preparing ? t("composer.preparing") : running ? t("composer.followUp") : t("composer.send")} {!preparing && <Kbd>{sendKey === "enter" ? "↵" : "⌘↵"}</Kbd>}
           </TooltipContent>
         </Tooltip>
       )}

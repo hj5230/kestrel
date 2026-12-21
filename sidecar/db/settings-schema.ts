@@ -18,6 +18,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   defaultThinking: "medium",
   defaultPermissionMode: "auto",
   titleModel: "",
+  suggestionsBeta: true,
+  suggestionModel: "",
   compactModel: "",
   historySources: ["claude-code", "codex", "cursor"],
   autoCompact: true,
@@ -33,7 +35,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   memoryAutoSave: true,
   memoryEmbedding: { api: "ollama", url: "", model: "", apiKey: "" },
   memoryReranker: { url: "", model: "", apiKey: "" },
-  memoryMinScore: 0.1,
+  memoryMinScore: 0.25,
+  memorySessionMinScore: 0.3,
   memoryJournalBeta: false,
   memoryRoutineModel: "",
   memoryDayStartHour: 4,
@@ -95,6 +98,7 @@ const RANGES: Partial<Record<keyof AppSettings, [number, number]>> = {
   bashTimeoutSec: [5, 600],
   bashConcurrency: [1, 16],
   memoryMinScore: [0, 1],
+  memorySessionMinScore: [0, 1],
   memoryDayStartHour: [0, 12],
   memoryJournalIntervalHours: [1, 24],
   memoryGovernanceHour: [0, 23],
@@ -116,6 +120,8 @@ const sameType = (value: unknown, fallback: unknown) =>
 export function normalizeSettings(raw: Record<string, unknown>): { settings: AppSettings; rejected: string[] } {
   if (raw.defaultPermissionMode === "whitelist") raw = { ...raw, defaultPermissionMode: "auto" };
   if (!("richWebMedia" in raw) && typeof raw.webMediaBeta === "boolean") raw = { ...raw, richWebMedia: raw.webMediaBeta };
+  // Upgrade untouched legacy 0.1 placeholder (never exposed in Settings UI) to calibrated 0.25 default once.
+  if (!("memorySessionMinScore" in raw) && raw.memoryMinScore === 0.1) raw = { ...raw, memoryMinScore: 0.25 };
   const out: Record<string, unknown> = { ...DEFAULT_SETTINGS };
   const rejected: string[] = [];
   for (const [key, fallback] of Object.entries(DEFAULT_SETTINGS) as [keyof AppSettings, unknown][]) {

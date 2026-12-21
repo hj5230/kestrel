@@ -2,8 +2,8 @@
 // DOM, selection, undo and composition. External replacements are explicit, not a controlled-DOM rerender.
 import { useLayoutEffect, useRef } from "preact/hooks"
 import type { RefObject } from "preact"
-import { Annotation, Compartment, EditorSelection, EditorState, Prec, Transaction } from "@codemirror/state"
-import { drawSelection, EditorView, keymap, placeholder as hint } from "@codemirror/view"
+import { Annotation, EditorSelection, EditorState, Prec, RangeSetBuilder, StateEffect, StateField, Transaction } from "@codemirror/state"
+import { Decoration, type DecorationSet, drawSelection, EditorView, keymap } from "@codemirror/view"
 import { defaultKeymap, history, historyKeymap, isolateHistory } from "@codemirror/commands"
 import { deleteMarkupBackward } from "@codemirror/lang-markdown"
 import { indentUnit } from "@codemirror/language"
@@ -17,6 +17,39 @@ import { mdFormatKeymap } from "./md-commands"
 import { isImageFile } from "./use-attachments"
 
 const external = Annotation.define<boolean>()
+const acceptRevealEffect = StateEffect.define<number>()
+const clearAcceptReveal = StateEffect.define<null>()
+
+// Matches use-text-reveal.ts (STAGGER_MS=14, STAGGER_MAX_MS=360, FLOOR=0.1, cubic-out) inside CM6 decorations.
+const acceptRevealField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(deco, tr) {
+    if (tr.state.doc.length === 0) return Decoration.none
+    deco = deco.map(tr.changes)
+    for (const e of tr.effects) {
+      if (e.is(clearAcceptReveal)) return Decoration.none
+      if (e.is(acceptRevealEffect)) {
+        const len = Math.min(e.value, tr.state.doc.length)
+        if (len <= 0) return Decoration.none
+        const doc = tr.state.doc.toString()
+        const group = Math.max(1, Math.ceil(len / 48))
+        const spread = Math.min(360, len * 14)
+        const builder = new RangeSetBuilder<Decoration>()
+        for (let i = 0; i < len; ) {
+          let end = Math.min(len, i + group)
+          const c = doc.charCodeAt(end - 1)
+          if (end < len && c >= 0xd800 && c <= 0xdbff) end++
+          const delay = (spread * i) / Math.max(1, len)
+          builder.add(i, end, Decoration.mark({ class: "cm-accept-reveal", attributes: { style: `animation-delay:${delay.toFixed(1)}ms` } }))
+          i = end
+        }
+        return builder.finish()
+      }
+    }
+    return deco
+  },
+  provide: (f) => EditorView.decorations.from(f),
+})
 
 /** Smallest replacement keeps unchanged text/selection mapped; never dispatch a full document on each render. */
 export function replaceText(view: EditorView, text: string, caret?: number, undoable = false, isolate = false) {
@@ -32,6 +65,24 @@ export function replaceText(view: EditorView, text: string, caret?: number, undo
   })
 }
 
+/** Inserts an accepted prediction as an isolated undoable edit with the LLM streaming reveal wave. */
+export function acceptSuggestionText(view: EditorView, text: string) {
+  const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+  view.dispatch({
+    changes: { from: 0, to: view.state.doc.length, insert: text },
+    selection: EditorSelection.cursor(text.length),
+    effects: reduced ? [] : [acceptRevealEffect.of(text.length)],
+    annotations: [external.of(true), Transaction.addToHistory.of(true), isolateHistory.of("full")],
+  })
+  view.focus()
+  if (!reduced && text.length > 0) {
+    const ms = 760 + Math.min(360, text.length * 14) + 50
+    setTimeout(() => {
+      if (view.dom.isConnected) view.dispatch({ effects: clearAcceptReveal.of(null) })
+    }, ms)
+  }
+}
+
 interface Props {
   editor: RefObject<EditorView | null>
   /** Seed text on mount only. Subsequent external updates must call `replaceText` explicitly. */
@@ -39,6 +90,7 @@ interface Props {
   placeholder?: string
   onText: (text: string, caret: number) => void
   onCaret: (caret: number) => void
+  onEmptyChange?: (empty: boolean) => void
   onKeyDown: (event: KeyboardEvent, view: EditorView) => boolean
   onPasteImages: (files: File[]) => unknown
 }
@@ -47,10 +99,17 @@ export function Editor(props: Props) {
   const host = useRef<HTMLDivElement>(null)
   const latest = useRef(props)
   latest.current = props
-  const placeholderConfig = useRef(new Compartment())
   const label = props.placeholder ?? t("composer.placeholder")
   useLayoutEffect(() => {
     let view!: EditorView
+    let wasEmpty = latest.current.initialText.length === 0
+    const syncEmpty = (forceNonEmpty = false) => {
+      const next = !forceNonEmpty && view.state.doc.length === 0 && !view.composing && !view.compositionStarted
+      if (next !== wasEmpty) {
+        wasEmpty = next
+        latest.current.onEmptyChange?.(next)
+      }
+    }
     const comp = createCompositionSync({
       get composing() { return view.composing },
       get compositionStarted() { return view.compositionStarted },
@@ -63,14 +122,14 @@ export function Editor(props: Props) {
     view = new EditorView({
       parent: host.current!,
       state: EditorState.create({ doc: latest.current.initialText, extensions: [
-        markdown(), codeColors, livePreview, history(), drawSelection(), EditorView.lineWrapping,
-        indentUnit.of("  "), placeholderConfig.current.of(hint(label)),
+        markdown(), codeColors, livePreview, acceptRevealField, history(), drawSelection(), EditorView.lineWrapping,
+        indentUnit.of("  "),
         EditorView.contentAttributes.of({ "aria-label": label, "data-slot": "composer-input", spellcheck: "false", autocapitalize: "sentences" }),
         EditorView.exceptionSink.of((error) => logger("composer").error("editor extension failed", { error })),
         Prec.highest(EditorView.domEventHandlers({
           keydown: (event, editor) => latest.current.onKeyDown(event, editor),
-          compositionstart: () => { comp.onStart(); return false },
-          compositionend: () => { comp.onEnd(); return false },
+          compositionstart: () => { syncEmpty(true); comp.onStart(); return false },
+          compositionend: () => { comp.onEnd(); syncEmpty(); return false },
           paste(event) {
             const images = [...(event.clipboardData?.files ?? [])].filter(isImageFile)
             if (!images.length) return false
@@ -86,6 +145,7 @@ export function Editor(props: Props) {
         }),
         keymap.of([{ key: "Backspace", run: deleteMarkupBackward }, ...mdFormatKeymap, ...defaultKeymap, ...historyKeymap]),
         EditorView.updateListener.of((update) => {
+          syncEmpty()
           comp.onUpdate(update.docChanged, update.selectionSet, update.transactions.some((tr) => tr.annotation(external)))
         }),
       ] }),
@@ -104,8 +164,5 @@ export function Editor(props: Props) {
       view.destroy()
     }
   }, [])
-  useLayoutEffect(() => {
-    props.editor.current?.dispatch({ effects: placeholderConfig.current.reconfigure(hint(label)) })
-  }, [label])
   return <div ref={host} className="composer-editor min-w-0 flex-1" />
 }

@@ -1,4 +1,5 @@
 // Inputs the settings tabs share: fields that save on blur, a one-entry-per-line list, a model row, and save().
+import type { ComponentChildren } from "preact"
 import { Events, invoke } from "@/lib/application"
 import { useEffect, useState } from "preact/hooks"
 import { toast } from "sonner"
@@ -42,7 +43,19 @@ export function LinesEditor({ value, onCommit, placeholder, rows = 3 }: { value:
 
 /** A textarea that saves when it loses focus. */
 /** A model picker for a background task; an empty value means the `none` choice. */
-export function ModelRow({ label, info, value, none, onChange }: { label: string; info?: string; value: string; none: string; onChange: (v: string) => void }) {
+export function ModelRow({
+  label,
+  info,
+  value,
+  none,
+  onChange,
+}: {
+  label: ComponentChildren
+  info?: string
+  value: string
+  none: string
+  onChange: (v: string) => void
+}) {
   return (
     <Row label={label} info={info}>
       <Select value={value || "__none"} onValueChange={(v) => onChange(v === "__none" ? "" : v)}>

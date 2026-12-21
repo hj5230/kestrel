@@ -67,9 +67,9 @@ test("manual Stop auto-sends all pending interjects immediately and keeps follow
   const files = [{ path: "/tmp/report.txt", name: "report.txt", mimeType: "text/plain", size: 1 }];
   const images = [{ type: "image" as const, data: "aW1hZ2U=", mimeType: "image/png" }];
   try {
-    await rpc("send", { ...args, text: "steer 1", files, images });
-    await rpc("send", { ...args, text: "steer 2" });
-    await rpc("send", { ...args, text: "follow up 1", mode: "followUp" });
+    await rpc("send", { ...args, text: "steer 1", files, images, mode: "steer" });
+    await rpc("send", { ...args, text: "steer 2", mode: "steer" });
+    await rpc("send", { ...args, text: "follow up 1" });
     expect(f.rows().map((r) => [r.text, r.mode])).toEqual([
       ["steer 1", "steer"],
       ["steer 2", "steer"],
@@ -106,8 +106,8 @@ test("promoteQueued switches followUp to steer; interruptQueued aborts immediate
   const starting = f.runner.sendAndWait("first");
   await f.entered;
   try {
-    await rpc("send", { ...args, text: "queued item", mode: "followUp" });
-    await rpc("send", { ...args, text: "later item", mode: "followUp" });
+    await rpc("send", { ...args, text: "queued item" });
+    await rpc("send", { ...args, text: "later item" });
     const [firstQ, secondQ] = f.rows();
     expect(firstQ.mode).toBe("followUp");
 
@@ -178,9 +178,9 @@ test("cancelling inside an SDK-drained batch does not enqueue a second copy", as
   const now = Date.now;
   try {
     Date.now = () => 1;
-    await f.runner.send("one");
-    await f.runner.send("two");
-    await f.runner.send("cancel", [], [], "followUp");
+    await f.runner.send("one", [], [], "steer");
+    await f.runner.send("two", [], [], "steer");
+    await f.runner.send("cancel");
   } finally {
     Date.now = now;
   }

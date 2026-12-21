@@ -7,7 +7,7 @@ import type { CancelledQueuedMessage, PermissionMode, ThinkingLevel } from "@sha
 import { Button } from "@/components/ui/button"
 import { type StagedFile } from "@/lib/api"
 import { shortPath } from "@/lib/format"
-import { appInfo, draftKeyForHost, type DetailState } from "@/lib/application/state"
+import { appInfo, draftKeyForHost, settings, type DetailState } from "@/lib/application/state"
 import { t } from "@/lib/i18n"
 import type { EditInput } from "../composer/edit-input"
 import { ApprovalCard } from "../approval-card"
@@ -35,7 +35,7 @@ export function ChatDock({
   history: string[]
   editing: Editing | null
   onCancelEdit: () => void
-  onSend: (text: string, images: Attachment[], files: StagedFile[], mode?: "followUp") => Promise<boolean | void>
+  onSend: (text: string, images: Attachment[], files: StagedFile[], mode?: "steer" | "followUp") => Promise<boolean | void>
   actions: SessionActions
   onJumpToLatest?: () => void
   quoteRef?: RefObject<((text: string) => void) | null>
@@ -50,6 +50,7 @@ export function ChatDock({
       draftKey={initial ? undefined : draftKeyForHost(s.id)}
       vision={vision}
       history={history}
+      suggestions={initial || running || d.queued.length > 0 || settings.value?.suggestionsBeta === false ? undefined : d.suggestions}
       autoFocus
       initial={initial}
       quoteRef={initial ? quoteRef : editing ? undefined : quoteRef}
@@ -75,7 +76,14 @@ export function ChatDock({
     <div data-keyboard-dock className="relative mx-auto w-full max-w-[calc(var(--transcript-width)_+_2_*_var(--scrollbar-w,0px))] shrink-0 px-[calc(1rem_+_var(--scrollbar-w,0px))] md:px-[calc(1.5rem_+_var(--scrollbar-w,0px))] pb-[max(0px,calc(var(--safe-bottom)-1.25rem))] md:px-6">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-full h-8 bg-linear-to-t from-background to-transparent" />
       {onJumpToLatest && (
-        <Button type="button" variant="secondary" size="icon" aria-label={t("chat.jumpToLatest")} onClick={onJumpToLatest} className="absolute bottom-full left-1/2 z-10 mb-6 -translate-x-1/2 rounded-full border-border text-muted-foreground shadow-sm hover:text-foreground">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={t("chat.jumpToLatest")}
+          onClick={onJumpToLatest}
+          className="absolute bottom-full left-1/2 z-10 mb-6 -translate-x-1/2 rounded-full border-0 bg-[oklch(0.92_0_0/0.58)] text-muted-foreground shadow-[0_4px_16px_rgb(0_0_0/0.12)] backdrop-blur-xl backdrop-saturate-150 hover:bg-[oklch(0.89_0_0/0.72)] hover:text-foreground dark:bg-[oklch(0.32_0_0/0.48)] dark:shadow-[0_6px_20px_rgb(0_0_0/0.4)] dark:hover:bg-[oklch(0.36_0_0/0.6)]"
+        >
           <ArrowDownIcon />
         </Button>
       )}

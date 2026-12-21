@@ -15,6 +15,7 @@ import {
   settings,
   mcpServers,
   mergeJobs,
+  isViewingChat,
   memoryRev,
   routinesRev,
   connected,
@@ -150,6 +151,9 @@ export function applyServerEvent(e: SequencedServerEvent) {
     case "phase":
       patchDetail(e.sessionId, (d) => ({ ...d, phase: e.phase }))
       break
+    case "suggestions_updated":
+      patchDetail(e.sessionId, (d) => ({ ...d, suggestions: e.suggestions }))
+      break
     case "mcp_status":
       mcpServers.value = e.servers
       break
@@ -180,7 +184,9 @@ export function applyServerEvent(e: SequencedServerEvent) {
       break
     case "run_finished":
       persistDetail(e.sessionId)
-      if (!(route.value.name === "chat" && route.value.sessionId === e.sessionId && document.visibilityState === "visible")) {
+      if (isViewingChat(e.sessionId)) {
+        markSeen(e.sessionId)
+      } else {
         setUnseen(new Set(unseen.value).add(e.sessionId))
       }
       feedback(e.ok ? "done" : "error")

@@ -126,6 +126,12 @@ Use the ask_user tool whenever you need an answer or a decision from the user. I
 - Give 2-4 concrete options and put the trade-off in each option's description. Free text is always offered, so don't add an "Other" option. Put related questions in one call.
 - Don't use it for what you can find out by reading, searching or running something, for small choices you can make and mention, or to ask permission for ordinary tool calls (the permission system does that).`;
 
+const PREDICTOR_BASE = `You predict the user's next message in an ongoing conversation.
+- Propose 3 distinct, natural next messages the USER is most likely to send right after the latest assistant reply, ordered from most recommended (#1) to #3.
+- Write strictly in the user's first-person voice, matching the exact language, tone, and conciseness of the user's messages (e.g., the most natural follow-up question, next concrete step/instruction, or deeper angle).
+- Keep each suggestion short and ready to send verbatim (typically one concise sentence or phrase, <= 80 CJK characters or <= 120 English characters). Never include numbering, bullet markers, surrounding quotes, greetings, or assistant-side phrasing.
+- Call \`submit_suggestions\` once with the 3 items and finish immediately.`;
+
 const ROUTINE_BASE = `You are Kestrel's background memory routine agent. You run autonomously inside a dedicated hidden routine session.
 - Work strictly inside the Kestrel memory harness using memory_search, memory_read, memory_write, memory_delete, search_sessions, and read_session.
 - Follow the official kind enum, tag schema (dim:value), and content length limits strictly.
@@ -152,10 +158,11 @@ ${kinds}
 ${tags}${journalDoc}`;
 }
 
-export function buildSystemPrompt(opts: { cwd: string; permissionMode: PermissionMode; modelName: string; subagent?: boolean; routine?: boolean; scheduled?: boolean; mcpServers: string[] }): string {
+export function buildSystemPrompt(opts: { cwd: string; permissionMode: PermissionMode; modelName: string; subagent?: boolean; routine?: boolean; scheduled?: boolean; predictor?: boolean; mcpServers: string[] }): string {
   const settings = store.getSettings();
   const now = new Date();
   const date = now.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", weekday: "long" });
+  if (opts.predictor) return PREDICTOR_BASE;
   if (opts.routine) {
     return [
       ROUTINE_BASE,

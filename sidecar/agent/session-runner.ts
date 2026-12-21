@@ -1,6 +1,6 @@
 // One session's agent: its run state and lifecycle (send, queue, retry, edit, abort). The rest of a run lives
 // in the sibling modules it calls into.
-import { Agent, type AgentMessage } from "@mariozechner/pi-agent-core";
+import { Agent, type AgentMessage, type StreamFn } from "@mariozechner/pi-agent-core";
 import { type ImageContent, type Message } from "@mariozechner/pi-ai";
 import type { AssistantMsg, CancelledQueuedMessage, ChatMessage, ContextBreakdown, FileAttachment, SessionDetail, SessionInfo, RunPhase } from "../../shared/protocol";
 import * as store from "../db";
@@ -21,6 +21,7 @@ import { approvals, pendingQuestions } from "./pending";
 import { fileAttachmentMarkdown } from "./text";
 import { logger } from "../log";
 import { MessageQueue } from "./queue";
+import { clearSuggestions } from "./suggestions";
 
 const log = logger("agent");
 
@@ -29,14 +30,18 @@ export class SessionRunner {
   // and update the run state below directly, so it is not private.
   readonly id: string;
   readonly agent: Agent;
+  readonly defaultStreamFn: StreamFn;
   readonly parent: SessionRunner | null;
   readonly rootId: string;
   readFiles = new Map<string, number>();
   readMemories = new Map<string, string>();
   recallState: RecallWindowState;
   frozenSystemPrompt: { cutSeq: number; role: string; prompt: string } | null = null;
-  routineContext: { callerTag: string; allowJournalWrite: boolean; unattended?: boolean; profile?: "routine" | "scheduled" } | null = null;
+  routineContext: { callerTag: string; allowJournalWrite: boolean; unattended?: boolean; profile?: "routine" | "scheduled" | "predictor" } | null = null;
   readonly queued: MessageQueue;
+  suggestions: string[] = [];
+  suggestionAbort: AbortController | null = null;
+  suggestionTimer: ReturnType<typeof setTimeout> | null = null;
   streaming: AssistantMsg | null = null;
   phase: RunPhase | null = null;
   runningTools: SessionDetail["runningTools"] = {};
@@ -70,9 +75,14 @@ export class SessionRunner {
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
       enabled: true,
     });
+    this.defaultStreamFn = createVercelStreamFn((m) => {
+      const p = store.getProvider(m.provider);
+      if (!p || !p.enabled) throw new Error(st("providerNotFound", { id: m.provider }));
+      return { model: resolveInferenceModel({ providerId: m.provider, modelId: m.id }), kind: p.kind };
+    });
     this.agent = new Agent({
       initialState: { systemPrompt: "", model: placeholder, thinkingLevel: info.thinking as any, tools: [], messages },
-      streamFn: createVercelStreamFn((m) => ({ model: resolveInferenceModel({ providerId: m.provider, modelId: m.id }), kind: store.getProvider(m.provider)?.kind })),
+      streamFn: this.defaultStreamFn,
       convertToLlm: (msgs) =>
         msgs.filter((m: any) => m.role === "user" || m.role === "toolResult" || (m.role === "assistant" && m.content?.length)) as Message[],
       transformContext: (msgs, signal) => context.transformContext(this, msgs.filter((msg) => !this.queued.isPaused(msg)), signal),
@@ -155,7 +165,7 @@ export class SessionRunner {
     if (expanded) msg.display = text;
     log.info("message sent", { sessionId: this.id, busy: this.busy, mode, chars: text.length, images: images.length, files: files.length, slash: !!expanded });
     if (this.busy) {
-      const qmode = mode === "followUp" || this.compacting ? "followUp" : "steer";
+      const qmode = mode === "steer" && !this.compacting ? "steer" : "followUp";
       // Manual compaction has no SDK turn to consume queued messages.
       const paused = (this.stopRequested || !this.runPromise && !this.agent.state.isStreaming) ? true : undefined;
       this.queued.add({ text, mode: qmode, files, paused, msg });
@@ -203,6 +213,7 @@ export class SessionRunner {
 
   abort() {
     log.info("stop requested", { sessionId: this.id, queued: this.queued.length, tools: Object.keys(this.runningTools).length });
+    clearSuggestions(this);
     this.stopRequested = true;
     for (const a of approvals.values()) if (a.owner === this) a.resolve({ decision: "deny", reason: "aborted" });
     for (const q of pendingQuestions.values()) if (q.owner === this) q.resolve(null);
@@ -253,6 +264,7 @@ export class SessionRunner {
 
   async manualCompact(instructions?: string) {
     if (this.busy) throw new Error(st("sessionBusyCompact"));
+    clearSuggestions(this);
     setup.prepare(this);
     await context.compact(this, { auto: false, instructions, full: true });
   }

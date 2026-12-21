@@ -26,11 +26,11 @@ function buildOptimisticPrompt(tempSeq: number, { text, images, files }: Draft):
   }
 }
 
-export async function sendDraft({ sessionId, text, images, files, seq, mode }: Draft & { sessionId: string; seq?: number; mode?: "followUp" }) {
+export async function sendDraft({ sessionId, text, images, files, seq, mode }: Draft & { sessionId: string; seq?: number; mode?: "steer" | "followUp" }) {
   const cur = details.get(sessionId)?.peek()
   const isIdlePrompt =
     seq === undefined &&
-    mode !== "followUp" &&
+    !mode &&
     !!cur &&
     cur.session.status !== "running" &&
     cur.session.status !== "waiting" &&
@@ -42,13 +42,15 @@ export async function sendDraft({ sessionId, text, images, files, seq, mode }: D
 
   if (isIdlePrompt && cur) {
     tempSeq = nextOptimisticSeq--
+    const now = Date.now()
     const optimistic = buildOptimisticPrompt(tempSeq, { text, images, files })
-    const runningSession: SessionInfo = { ...cur.session, status: "running", updatedAt: Date.now() }
+    const runningSession: SessionInfo = { ...cur.session, status: "running", updatedAt: now, lastUserAt: now }
     upsertSession(runningSession)
     patchDetail(sessionId, (d) => ({
       ...d,
       session: runningSession,
       phase: d.phase ?? "preparing",
+      suggestions: [],
       messages: [...d.messages, optimistic],
     }))
   }

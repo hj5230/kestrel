@@ -38,6 +38,10 @@ export interface SessionInfo {
   parentId: string | null;
   createdAt: number;
   updatedAt: number;
+  /** Timestamp of the latest user message (or `createdAt` before any prompt), used for stable sidebar ordering. */
+  lastUserAt?: number;
+  /** True when a run finished and has not yet been viewed on any connected client. */
+  unread?: boolean;
   status: SessionStatus;
   todos: Todo[];
   usage: SessionUsage;
@@ -79,6 +83,8 @@ export interface SessionDetail {
   phase: RunPhase | null;
   runningTools: Record<string, { toolName: string; args: any; partial: any; startedAt: number }>;
   queued: QueuedMessage[];
+  /** Predicted next user prompts ordered from most recommended (#1) to #3 for an idle completed turn. */
+  suggestions?: string[];
   /** Authoritative compaction state on the Mac; prevents stuck compacting spinners across reconnects. */
   compacting?: boolean;
   /** Monotonic sidecar event sequence captured atomically when building this snapshot. */

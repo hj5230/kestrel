@@ -7,6 +7,7 @@ import { approvals } from "./pending";
 import { listQuestions } from "../db/questions";
 import { currentSeq } from "../hub";
 import { selectMessages, slimMessage } from "./detail-window";
+import { clearSuggestions } from "./suggestions";
 
 export const runners = new Map<string, SessionRunner>();
 
@@ -28,6 +29,7 @@ export function peekRunner(id: string): SessionRunner | undefined {
 export function dropRunner(id: string) {
   const r = runners.get(id);
   if (r) {
+    clearSuggestions(r, false);
     r.abort();
     runners.delete(id);
   }
@@ -51,6 +53,7 @@ export function sessionDetail(id: string, opts?: { remote?: boolean; query?: Det
     phase: r?.phase ?? null,
     runningTools: r?.runningTools ?? {},
     queued: r?.queued.snapshot() ?? [],
+    suggestions: store.getSettings().suggestionsBeta ? (r?.suggestions ?? []) : [],
     compacting: r?.compacting ?? false,
     eventSeq,
     ...(window ? { window } : {}),

@@ -8,6 +8,7 @@ import type { SessionRunner } from "./session-runner";
 import * as setup from "./setup";
 import * as context from "./context";
 import { appendStopMarker } from "./stop-marker";
+import { clearSuggestions, scheduleSuggestions } from "./suggestions";
 import { logger } from "../log";
 
 const log = logger("agent");
@@ -15,11 +16,12 @@ const log = logger("agent");
 function syncStoppedTranscript(runner: SessionRunner, startSeq: number) {
   appendStopMarker(runner.id, startSeq);
   runner.agent.state.messages = store.loadMessages(runner.id).map((s) => s.message as any);
-  store.updateSession(runner.id, { status: "idle", lastError: null });
+  store.updateSession(runner.id, { status: "idle", lastError: null, unread: false });
   runner.emitSession();
 }
 
 async function run(runner: SessionRunner, fn: () => Promise<void>): Promise<{ started: boolean; abortedUnacked: boolean }> {
+  if (!runner.parent) clearSuggestions(runner);
   runner.stopRequested = false;
   let started = false;
   const t0 = Date.now();
@@ -36,10 +38,10 @@ async function run(runner: SessionRunner, fn: () => Promise<void>): Promise<{ st
     log.warn("run could not start", { sessionId: runner.id, error: e });
     store.updateSession(runner.id, { status: "error", lastError: e.message });
     runner.emitSession();
-    emit({ type: "notice", sessionId: runner.rootId, level: "error", text: e.message });
+    if (!runner.routineContext?.unattended) emit({ type: "notice", sessionId: runner.rootId, level: "error", text: e.message });
     throw e;
   }
-  store.updateSession(runner.id, { status: "running", lastError: null }, true);
+  store.updateSession(runner.id, { status: "running", lastError: null, unread: false }, true);
   runner.emitSession();
   runner.setPhase("preparing");
   const info = runner.info();
@@ -62,19 +64,28 @@ async function run(runner: SessionRunner, fn: () => Promise<void>): Promise<{ st
       await context.compact(runner, { auto: true, full: false });
       if (!runner.stopRequested) await runner.agent.continue();
     }
+    const markUnread = info.kind === "main" && !runner.stopRequested ? { unread: true } : {};
     const final = runner.agent.state.messages[runner.agent.state.messages.length - 1] as any;
     if (final?.role === "assistant" && final.stopReason === "error") {
       ok = false;
       log.error("run ended with a model error", { sessionId: runner.id, model: info.modelId, error: final.errorMessage ?? "Unknown error" });
-      store.updateSession(runner.id, { status: "error", lastError: final.errorMessage ?? "Unknown error" });
+      store.updateSession(runner.id, { status: "error", lastError: final.errorMessage ?? "Unknown error", ...markUnread });
     } else {
-      store.updateSession(runner.id, { status: "idle", lastError: null });
+      store.updateSession(runner.id, { status: "idle", lastError: null, ...markUnread });
     }
   } catch (e: any) {
     ok = false;
-    log.error("run failed", { sessionId: runner.id, model: info.modelId, error: e });
-    store.updateSession(runner.id, { status: "error", lastError: e?.message ?? String(e) });
+    if (store.isDbOpen()) {
+      log.error("run failed", { sessionId: runner.id, model: info.modelId, error: e });
+      store.updateSession(runner.id, { status: "error", lastError: e?.message ?? String(e), ...(info.kind === "main" && !runner.stopRequested ? { unread: true } : {}) });
+    }
   } finally {
+    if (!store.isDbOpen()) {
+      runner.overflowRetried = false;
+      runner.streaming = null;
+      runner.runningTools = {};
+      return { started, abortedUnacked: false };
+    }
     if (runner.stopRequested) {
       syncStoppedTranscript(runner, startSeq);
       ok = true;
@@ -89,6 +100,7 @@ async function run(runner: SessionRunner, fn: () => Promise<void>): Promise<{ st
     if (s?.kind === "main") {
       recordTurnMemorySummary(runner.id, startSeq);
       emit({ type: "run_finished", sessionId: runner.id, title: s.title || st("sessionFallback"), ok });
+      if (ok && !runner.stopRequested && runner.queued.length === 0) scheduleSuggestions(runner);
     }
   }
   return { started, abortedUnacked: runner.stopRequested && runner.queued.hasUnackedSending };
