@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact"
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
-import { isDesktopApp } from "@/lib/platform"
+import { isDesktopApp, isMacDesktop } from "@/lib/platform"
 import { cn } from "@/lib/utils"
 
 /**
@@ -16,7 +16,7 @@ export function PageHeader({ children, bordered = true, className }: { children?
       className={cn(
         "flex h-[calc(3rem+var(--inset-top))] shrink-0 items-center gap-2 px-2.5 pt-[var(--inset-top)] pointer-coarse:px-[5px]",
         bordered && "border-b",
-        isDesktopApp && state === "collapsed" && "pl-20",
+        isMacDesktop && state === "collapsed" && "pl-20",
         className,
       )}
     >

@@ -4,7 +4,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import type { ReleaseManifest, UpdateStatus } from "../../shared/protocol";
+import type { ChunkedFile, ReleaseManifest, UpdateStatus } from "../../shared/protocol";
 import * as store from "../db";
 import { emit } from "../hub";
 import { logger } from "../log";
@@ -73,7 +73,18 @@ async function run(): Promise<UpdateStatus> {
       latest: { version: manifest.version, date: manifest.date, notes: manifest.notes, page: manifest.page, ios: manifest.ios && { version: manifest.version, size: manifest.ios.size } },
       checkedAt: Date.now(),
     });
-    set({ state: "ready", stagedPath: await stage(manifest), progress: null });
+    if (process.platform === "win32") {
+      if (!manifest.win) {
+        set({ state: "idle", stagedPath: null, progress: null });
+        return status;
+      }
+      set({ state: "ready", stagedPath: await stageWindows(manifest, manifest.win), progress: null });
+    } else if (process.platform === "darwin") {
+      set({ state: "ready", stagedPath: await stageMac(manifest), progress: null });
+    } else {
+      set({ state: "idle", stagedPath: null, progress: null });
+      return status;
+    }
     log.info("update ready to install", { version: manifest.version, ms: Date.now() - t0 });
   } catch (e: any) {
     log.error("update failed", { current: status.current, error: e, ms: Date.now() - t0 });
@@ -82,45 +93,60 @@ async function run(): Promise<UpdateStatus> {
   return status;
 }
 
-/** Downloads the Mac app for a release, checks it and unpacks it; returns the unpacked bundle. */
-async function stage(m: ReleaseManifest): Promise<string> {
-  const base = path.join(dir, m.version);
-  const app = path.join(base, "app", "Kestrel.app");
-  const done = path.join(base, "staged.json");
-  if (fs.existsSync(done) && fs.existsSync(app) && JSON.parse(fs.readFileSync(done, "utf8")).sha256 === m.mac.sha256) return app;
-  // Older downloads are of no further use once a newer one is wanted.
-  for (const old of fs.existsSync(dir) ? fs.readdirSync(dir) : []) if (old !== m.version) fs.rmSync(path.join(dir, old), { recursive: true, force: true });
+async function downloadChunked(version: string, base: string, asset: ChunkedFile): Promise<string> {
+  for (const old of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+    if (old !== version) fs.rmSync(path.join(dir, old), { recursive: true, force: true });
+  }
   fs.mkdirSync(path.join(base, "chunks"), { recursive: true });
-
-  const ref = tagOf(m.version);
+  const ref = tagOf(version);
   let doneBytes = 0;
   const parts: string[] = [];
-  set({ state: "downloading", progress: { done: 0, total: m.mac.size } });
-  for (const chunk of m.mac.chunks) {
+  set({ state: "downloading", progress: { done: 0, total: asset.size } });
+  for (const chunk of asset.chunks) {
     const file = path.join(base, "chunks", path.basename(chunk.path));
     parts.push(file);
     const have = fs.existsSync(file) && fs.statSync(file).size === chunk.size && sha256(fs.readFileSync(file)) === chunk.sha256;
     if (!have) {
       const data = await fetchRelease(ref, chunk.path, undefined, 5 * 60_000);
       log.debug("chunk downloaded", { path: chunk.path, size: data.length });
-      if (data.length !== chunk.size || sha256(data) !== chunk.sha256) log.error("downloaded chunk does not match its hash", { path: chunk.path, expected: chunk.size, got: data.length });
-      if (data.length !== chunk.size || sha256(data) !== chunk.sha256) throw new Error(`${chunk.path} is damaged; it will be downloaded again`);
+      if (data.length !== chunk.size || sha256(data) !== chunk.sha256) {
+        log.error("downloaded chunk does not match its hash", { path: chunk.path, expected: chunk.size, got: data.length });
+        throw new Error(`${chunk.path} is damaged; it will be downloaded again`);
+      }
       fs.writeFileSync(file, data);
     }
     doneBytes += chunk.size;
-    set({ progress: { done: doneBytes, total: m.mac.size } });
+    set({ progress: { done: doneBytes, total: asset.size } });
   }
+  const out = path.join(base, path.basename(asset.name));
+  fs.writeFileSync(out, Buffer.concat(parts.map((p) => fs.readFileSync(p))));
+  if (sha256(fs.readFileSync(out)) !== asset.sha256) throw new Error("the downloaded app does not match the release");
+  fs.rmSync(path.join(base, "chunks"), { recursive: true, force: true });
+  return out;
+}
 
-  const zip = path.join(base, m.mac.name);
-  fs.writeFileSync(zip, Buffer.concat(parts.map((p) => fs.readFileSync(p))));
-  if (sha256(fs.readFileSync(zip)) !== m.mac.sha256) throw new Error("the downloaded app does not match the release");
+async function stageMac(m: ReleaseManifest): Promise<string> {
+  const base = path.join(dir, m.version);
+  const app = path.join(base, "app", "Kestrel.app");
+  const done = path.join(base, "staged.json");
+  if (fs.existsSync(done) && fs.existsSync(app) && JSON.parse(fs.readFileSync(done, "utf8")).sha256 === m.mac.sha256) return app;
+  const zip = await downloadChunked(m.version, base, m.mac);
   fs.rmSync(path.join(base, "app"), { recursive: true, force: true });
   const unzip = spawnSync("/usr/bin/ditto", ["-x", "-k", zip, path.join(base, "app")], { encoding: "utf8" });
   if (unzip.status !== 0) throw new Error(`could not unpack the update: ${unzip.stderr.trim()}`);
   const plist = spawnSync("/usr/libexec/PlistBuddy", ["-c", "Print :CFBundleShortVersionString", path.join(app, "Contents", "Info.plist")], { encoding: "utf8" });
   if (plist.stdout.trim() !== m.version) throw new Error("the unpacked app reports a different version");
   fs.rmSync(zip, { force: true });
-  fs.rmSync(path.join(base, "chunks"), { recursive: true, force: true });
   fs.writeFileSync(done, JSON.stringify({ version: m.version, sha256: m.mac.sha256 }));
   return app;
+}
+
+async function stageWindows(m: ReleaseManifest, asset: ChunkedFile): Promise<string> {
+  const base = path.join(dir, m.version);
+  const exe = path.join(base, path.basename(asset.name));
+  const done = path.join(base, "staged.json");
+  if (fs.existsSync(done) && fs.existsSync(exe) && JSON.parse(fs.readFileSync(done, "utf8")).sha256 === asset.sha256) return exe;
+  const downloaded = await downloadChunked(m.version, base, asset);
+  fs.writeFileSync(done, JSON.stringify({ version: m.version, sha256: asset.sha256 }));
+  return downloaded;
 }

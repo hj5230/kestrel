@@ -26,7 +26,16 @@ fn copy_dir(from: &Path, to: &Path, top: bool) -> std::io::Result<u64> {
         let (src, dst) = (entry.path(), to.join(&name));
         let kind = entry.file_type()?;
         if kind.is_symlink() {
+            #[cfg(unix)]
             std::os::unix::fs::symlink(fs::read_link(&src)?, &dst)?;
+            #[cfg(windows)]
+            if let Ok(target) = fs::read_link(&src) {
+                let _ = if src.is_dir() {
+                    std::os::windows::fs::symlink_dir(&target, &dst)
+                } else {
+                    std::os::windows::fs::symlink_file(&target, &dst)
+                };
+            }
         } else if kind.is_dir() {
             bytes += copy_dir(&src, &dst, false)?;
         } else {

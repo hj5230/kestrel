@@ -54,11 +54,13 @@ export function Updates() {
   return (
     <Section title={t("update.title")} desc={t("update.desc")}>
       <Panel>
-        <Row label={statusText()} desc={s.checkedAt ? t("update.checkedAt", { time: clockTime(s.checkedAt) }) : undefined}>
+        <Row label={s.state === "idle" && s.latest ? `${t("update.available")} · ${s.latest.version}` : statusText()} desc={s.checkedAt ? t("update.checkedAt", { time: clockTime(s.checkedAt) }) : undefined}>
           {s.state === "ready" ? (
             <Button size="sm" disabled={busy || restartBlocked.value} title={restartBlocked.value ? t("update.restartBlocked") : undefined} onClick={run(() => invoke(Events["update.install"]))}>
               {restartBlocked.value ? t("update.restartBlocked") : t("update.restart")}
             </Button>
+          ) : s.state === "idle" && s.latest?.page ? (
+            <Button size="sm" asChild><a href={s.latest.page} target="_blank" rel="noreferrer">{t("update.download")}</a></Button>
           ) : s.state !== "disabled" && (
             <Button size="sm" variant="outline" disabled={busy || working} onClick={run(() => invoke(Events["update.check"]))}>
               {s.state === "error" ? t("common.retry") : t("update.check")}

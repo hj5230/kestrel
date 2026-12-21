@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { Type } from "typebox";
 import type { BashDetails } from "../../shared/protocol";
-import { getShellEnv, SHELL } from "../env";
+import { getShellEnv, SHELL, shellArgs } from "../env";
 import { runScheduledBash } from "./bash-schedule";
 import { text, defineTool, type KestrelTool, type ToolContext } from "./types";
 import { logger } from "../log";
@@ -21,8 +21,18 @@ function shellEnv() {
   return { ...getShellEnv(), TERM: "dumb", NO_COLOR: "1", PAGER: "cat", GIT_PAGER: "cat", GIT_TERMINAL_PROMPT: "0" };
 }
 
+const isWin = process.platform === "win32";
+
 function killTree(child: ChildProcess) {
   if (child.pid === undefined) return;
+  if (isWin) {
+    try {
+      spawn("taskkill", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" }).unref();
+    } catch {
+      try { child.kill(); } catch {}
+    }
+    return;
+  }
   try {
     process.kill(-child.pid, "SIGTERM");
   } catch {
@@ -83,11 +93,12 @@ export function createBashTool(ctx: ToolContext): KestrelTool {
       if (params.run_in_background) {
         const started = Date.now();
         log.debug("command started", { sessionId: ctx.sessionId, cwd, background: true, command: params.command.slice(0, 500) });
-        const child = spawn(SHELL, ["-c", params.command], {
+        const child = spawn(SHELL, shellArgs(SHELL, params.command), {
           cwd,
           env: shellEnv(),
           stdio: ["ignore", "pipe", "pipe"],
-          detached: true,
+          detached: !isWin,
+          windowsHide: true,
         });
         const id = `bg${++bgCounter}`;
         const sh: BackgroundShell = {
@@ -129,11 +140,12 @@ export function createBashTool(ctx: ToolContext): KestrelTool {
       return runScheduledBash({ command: params.command, limit: ctx.settings().bashConcurrency, signal }, async () => {
         const started = Date.now();
         log.debug("command started", { sessionId: ctx.sessionId, cwd, background: false, command: params.command.slice(0, 500) });
-        const child = spawn(SHELL, ["-c", params.command], {
+        const child = spawn(SHELL, shellArgs(SHELL, params.command), {
           cwd,
           env: shellEnv(),
           stdio: ["ignore", "pipe", "pipe"],
-          detached: true,
+          detached: !isWin,
+          windowsHide: true,
         });
         const timeoutMs = params.timeout ?? ctx.settings().bashTimeoutSec * 1000;
         let output = "";

@@ -1,22 +1,33 @@
-// Tailscale on the Mac: lets a paired phone reach Kestrel away from the local Wi-Fi.
+// Tailscale on the desktop: lets a paired phone reach Kestrel away from the local Wi-Fi.
 //
-// Kestrel does not bundle Tailscale; it drives the user's installation through its CLI (the
-// standalone/App Store app ships one inside its bundle, Homebrew installs `tailscale`). Everything
-// here is best effort: a missing or stopped Tailscale is a normal state, not an error.
+// Kestrel does not bundle Tailscale; it drives the user's installation through its CLI (macOS app
+// bundle / Homebrew, or Windows `C:\Program Files\Tailscale\tailscale.exe`). Everything here is
+// best effort: a missing or stopped Tailscale is a normal state, not an error.
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import path from "node:path";
 import type { TailscaleStatus } from "../shared/protocol";
 import { which } from "./env";
 import { logger } from "./log";
 
 const log = logger("tailscale");
 
-const APP_BUNDLE = "/Applications/Tailscale.app";
-const APP_CLI = `${APP_BUNDLE}/Contents/MacOS/Tailscale`;
-export const DOWNLOAD_URL = "https://tailscale.com/download/mac";
+const isWin = process.platform === "win32";
+const WIN_DIR = path.join(process.env.PROGRAMFILES || "C:\\Program Files", "Tailscale");
+const WIN_CLI = path.join(WIN_DIR, "tailscale.exe");
+const WIN_GUI = path.join(WIN_DIR, "tailscale-ipn.exe");
+const MAC_APP_BUNDLE = "/Applications/Tailscale.app";
+const MAC_APP_CLI = `${MAC_APP_BUNDLE}/Contents/MacOS/Tailscale`;
+
+export const DOWNLOAD_URL = isWin ? "https://tailscale.com/download/windows" : "https://tailscale.com/download/mac";
 
 function cli(): string | null {
-  return which("tailscale") ?? [APP_CLI, "/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale"].find((p) => fs.existsSync(p)) ?? null;
+  if (isWin) return which("tailscale") ?? (fs.existsSync(WIN_CLI) ? WIN_CLI : null);
+  return which("tailscale") ?? [MAC_APP_CLI, "/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale"].find((p) => fs.existsSync(p)) ?? null;
+}
+
+function isAppInstalled(): boolean {
+  return isWin ? fs.existsSync(WIN_GUI) : fs.existsSync(MAC_APP_BUNDLE);
 }
 
 let cached: { at: number; status: TailscaleStatus } | null = null;
@@ -29,10 +40,10 @@ export function tailscaleStatus(maxAgeMs = 5000): TailscaleStatus {
 }
 
 function readStatus(): TailscaleStatus {
-  const base: TailscaleStatus = { state: "not_installed", tailnet: null, dnsName: null, ips: [], appInstalled: fs.existsSync(APP_BUNDLE) };
+  const base: TailscaleStatus = { state: "not_installed", tailnet: null, dnsName: null, ips: [], appInstalled: isAppInstalled() };
   const bin = cli();
   if (!bin) return base;
-  const r = spawnSync(bin, ["status", "--json"], { encoding: "utf8", timeout: 3000 });
+  const r = spawnSync(bin, ["status", "--json"], { encoding: "utf8", timeout: 3000, windowsHide: true });
   let s: any;
   try {
     s = JSON.parse(r.stdout);
@@ -62,10 +73,9 @@ export function tailscaleConnect(): Promise<{ authUrl: string | null }> {
   if (!bin) return Promise.reject(new Error("Tailscale is not installed"));
   const args = tailscaleStatus(0).state === "needs_login" ? ["login"] : ["up"];
   return new Promise((resolve, reject) => {
-    const child = spawn(bin, args, { stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(bin, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
     let output = "";
     let settled = false;
-    // Already logged in and connecting: nothing to show, the status poll picks up the result.
     const timer = setTimeout(() => done(() => resolve({ authUrl: null })), 15000);
     const done = (fn: () => void) => {
       if (settled) return;
@@ -87,6 +97,12 @@ export function tailscaleConnect(): Promise<{ authUrl: string | null }> {
 }
 
 export function openTailscaleApp() {
-  spawnSync("open", ["-a", "Tailscale"]);
+  if (isWin) {
+    if (fs.existsSync(WIN_GUI)) {
+      spawn(WIN_GUI, [], { detached: true, windowsHide: true, stdio: "ignore" }).unref();
+    }
+  } else {
+    spawnSync("open", ["-a", "Tailscale"]);
+  }
   cached = null;
 }

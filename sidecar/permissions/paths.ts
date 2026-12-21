@@ -25,32 +25,54 @@ export const isUnder = (p: string, dir: string) => p === dir || p.startsWith(dir
 
 export const lower = (p: string) => p.toLowerCase();
 
+const CASE_INSENS = process.platform === "win32" || process.platform === "darwin";
+const norm = (p: string) => (CASE_INSENS ? lower(p) : p);
+
 export const SHELL_STARTUP = [".zshrc", ".zprofile", ".zshenv", ".zlogin", ".zlogout", ".bashrc", ".bash_profile", ".bash_login", ".profile", ".inputrc", ".gitconfig", ".gitignore_global", ".npmrc", ".yarnrc", ".netrc"];
 
 /** Credentials: reading or changing these always goes to a person. */
 export function sensitiveRoots(dataDir: string): string[] {
   const h = (...p: string[]) => path.join(HOME, ...p);
+  const win = process.platform === "win32"
+    ? [
+        path.join(process.env.APPDATA || h("AppData", "Roaming"), "gcloud"),
+        path.join(process.env.APPDATA || h("AppData", "Roaming"), "GitHub CLI"),
+        path.join(process.env.APPDATA || h("AppData", "Roaming"), "Microsoft", "Credentials"),
+        path.join(process.env.APPDATA || h("AppData", "Roaming"), "Microsoft", "Protect"),
+        path.join(process.env.LOCALAPPDATA || h("AppData", "Local"), "Microsoft", "Credentials"),
+      ]
+    : [];
   return [
     h(".ssh"), h(".aws"), h(".gnupg"), h(".azure"), h(".kube"), h(".docker"), h(".config", "gcloud"), h(".config", "gh"), h(".config", "op"),
-    h("Library", "Keychains"), h(".netrc"), h(".git-credentials"), h(".npmrc"), h(".pypirc"), h(".kestrel", "auth"), dataDir,
+    h("Library", "Keychains"), h(".netrc"), h(".git-credentials"), h(".npmrc"), h(".pypirc"), h(".kestrel", "auth"), ...win, dataDir,
   ].filter(Boolean);
 }
 
 /** Places where a write would outlive the session or run later: startup files, hooks, agent config. */
 export function protectedRoots(dataDir: string): string[] {
   const h = (...p: string[]) => path.join(HOME, ...p);
+  const sys = process.platform === "win32"
+    ? [
+        process.env.SystemRoot || "C:\\Windows",
+        process.env.ProgramFiles || "C:\\Program Files",
+        process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)",
+        path.join(process.env.APPDATA || h("AppData", "Roaming"), "Microsoft", "Windows", "Start Menu", "Programs", "Startup"),
+        h("Documents", "PowerShell"),
+        h("Documents", "WindowsPowerShell"),
+      ]
+    : ["/Library/LaunchAgents", "/Library/LaunchDaemons", "/etc", "/System", "/usr/bin", "/usr/sbin", "/bin", "/sbin"];
   return [
     ...sensitiveRoots(dataDir),
     ...SHELL_STARTUP.map((f) => h(f)),
     h(".config", "git"), h(".kestrel"), h("Library", "LaunchAgents"), h("Library", "Application Support", "com.apple.backgroundtaskmanagementagent"),
-    "/Library/LaunchAgents", "/Library/LaunchDaemons", "/etc", "/System", "/usr/bin", "/usr/sbin", "/bin", "/sbin",
+    ...sys,
   ];
 }
 
 /** Anything inside a repository's own `.git` folder: history and settings that file operations should leave alone. */
-export const GIT_DIR = /(^|\/)\.git(\/|$)/;
+export const GIT_DIR = /(^|[\\/])\.git([\\/]|$)/;
 
-export const GIT_HOOKS = /(^|\/)\.git\/(hooks|config)(\/|$)|(^|\/)\.husky(\/|$)/;
+export const GIT_HOOKS = /(^|[\\/])\.git[\\/](hooks|config)([\\/]|$)|(^|[\\/])\.husky([\\/]|$)/;
 
 export function matchesAny(abs: string, roots: string[]): string | null {
   const a = lower(abs);
@@ -73,7 +95,7 @@ export class Paths {
   constructor(cwd: string, dataDir: string) {
     this.cwd = cwd;
     this.cwdReal = realPath(cwd);
-    this.scopes = [this.cwdReal, realPath(os.tmpdir()), "/private/tmp", "/tmp"];
+    this.scopes = [this.cwdReal, realPath(os.tmpdir()), ...(process.platform === "win32" ? [] : ["/private/tmp", "/tmp"])];
     // The literal folder, not its realpath: resolving it would let a symlink placed at `uploads` move this exception onto whatever the link points at.
     this.uploads = path.join(realPath(dataDir), "uploads");
     this.sensitive = sensitiveRoots(dataDir);
@@ -100,14 +122,18 @@ export class Paths {
 
   /** The file lives in the project (or temp space) once links are resolved. */
   inScope(real: string): boolean {
-    return this.scopes.some((s) => isUnder(real, s));
+    const r = norm(real);
+    return this.scopes.some((s) => isUnder(r, norm(s)));
   }
 
   /** Deleting this would be a disaster: `/`, the home folder, or a folder directly under either. */
   critical(abs: string): boolean {
     const a = path.resolve(abs);
-    if (a === path.parse(a).root || a === HOME) return true;
-    const parent = path.dirname(a);
-    return parent === HOME || parent === path.parse(a).root;
+    const root = norm(path.parse(a).root);
+    const home = norm(HOME);
+    const na = norm(a);
+    if (na === root || na === home) return true;
+    const parent = norm(path.dirname(a));
+    return parent === home || parent === root;
   }
 }

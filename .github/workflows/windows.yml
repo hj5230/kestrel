@@ -1,0 +1,118 @@
+name: Windows Desktop
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional GitHub release tag (e.g. v0.3.0-beta.6) to upload installers to"
+        required: false
+        type: string
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck & architecture check
+        run: npm run check
+
+      - name: Run test suite on Windows
+        run: npm test
+
+      - name: Build Tauri Windows app & NSIS installer
+        run: npx tauri build
+
+      - name: Smoke-test compiled Windows sidecar & package artifacts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $pkg = Get-Content package.json | ConvertFrom-Json
+          $ver = $pkg.version
+
+          $releaseDir = "src-tauri/target/release"
+          $agentExe = Join-Path $releaseDir "kestrel-agent.exe"
+          if (-not (Test-Path $agentExe)) {
+            throw "Expected compiled sidecar at $agentExe"
+          }
+
+          # Run the compiled Windows sidecar against process.test.ts to verify native Windows binary IPC
+          $env:KESTREL_TEST_AGENT_BINARY = (Resolve-Path $agentExe).Path
+          bun test ./sidecar/ipc/process.test.ts
+          Remove-Item Env:KESTREL_TEST_AGENT_BINARY
+
+          New-Item -ItemType Directory -Force -Path dist-win | Out-Null
+
+          $nsis = Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
+          if (-not $nsis) {
+            throw "NSIS setup installer was not produced"
+          }
+          $setupOut = Join-Path "dist-win" "Kestrel-$ver-windows-x64-setup.exe"
+          Copy-Item $nsis.FullName $setupOut -Force
+
+          # Build portable zip (kestrel.exe + kestrel-agent.exe + WebView2Loader.dll if present)
+          $stage = Join-Path $env:RUNNER_TEMP "kestrel-portable-$ver"
+          Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path (Join-Path $stage "Kestrel") | Out-Null
+          $appExe = Get-ChildItem $releaseDir -Filter "kestrel.exe" | Select-Object -First 1
+          if (-not $appExe) {
+            $appExe = Get-ChildItem $releaseDir -Filter "Kestrel.exe" | Select-Object -First 1
+          }
+          if (-not $appExe) {
+            throw "Main Windows executable not found in $releaseDir"
+          }
+          Copy-Item $appExe.FullName (Join-Path $stage "Kestrel/Kestrel.exe") -Force
+          Copy-Item $agentExe (Join-Path $stage "Kestrel/kestrel-agent.exe") -Force
+          Get-ChildItem $releaseDir -Filter "*.dll" | ForEach-Object {
+            Copy-Item $_.FullName (Join-Path $stage "Kestrel/$($_.Name)") -Force
+          }
+          $portableOut = Join-Path (Resolve-Path "dist-win").Path "Kestrel-$ver-windows-x64-portable.zip"
+          Compress-Archive -Path (Join-Path $stage "Kestrel") -DestinationPath $portableOut -Force
+
+          Get-ChildItem dist-win | Format-Table Name, Length
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kestrel-windows-x64
+          path: dist-win/*
+          if-no-files-found: error
+
+      - name: Attach Windows builds to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = if ("${{ inputs.release_tag }}" -ne "") { "${{ inputs.release_tag }}" } else { "${{ github.ref_name }}" }
+          Write-Host "Uploading Windows artifacts to release $tag..."
+          gh release upload $tag dist-win/* --clobber

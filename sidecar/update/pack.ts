@@ -28,6 +28,7 @@ export function packRelease(opts: {
   notes: string;
   page: string;
   macZip: string;
+  winSetup?: string;
   ipa?: { path: string; build: number };
   privateKeyPem: string;
   out: string;
@@ -39,6 +40,7 @@ export function packRelease(opts: {
     date: new Date().toISOString(),
     notes: opts.notes,
     mac: chunked(opts.macZip, "mac", opts.out),
+    ...(opts.winSetup ? { win: chunked(opts.winSetup, "win", opts.out) } : {}),
     ...(opts.ipa ? { ios: { ...chunked(opts.ipa.path, "ios", opts.out), build: opts.ipa.build } } : {}),
     page: opts.page,
   };

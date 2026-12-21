@@ -4,6 +4,7 @@
 import type { AppSettings } from "@shared/protocol"
 import { appActions } from "./app-actions"
 import type { MessageKey } from "./i18n"
+import { isDesktopApp, isMac } from "./platform"
 
 /** Keys as written in settings: modifiers then the key, joined by "+", e.g. "Mod+Shift+K". Mod is ⌘ on a Mac. */
 export type Keys = string
@@ -28,7 +29,6 @@ export const SHORTCUTS: Shortcut[] = [
 ]
 
 const MODIFIERS = ["Ctrl", "Alt", "Shift", "Mod"] as const
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 
 /** The keys in effect for an action: the user's own, or the default. An empty string means turned off. */
 export function keysFor(id: string, s: Pick<AppSettings, "shortcuts"> | null): Keys {
@@ -88,6 +88,7 @@ const RUN: Record<string, () => unknown> = {
   zoomIn: () => appActions.zoom(1),
   zoomOut: () => appActions.zoom(-1),
   actualSize: () => appActions.zoom(0),
+  devtools: () => isDesktopApp && import("@tauri-apps/api/core").then((m) => m.invoke("toggle_devtools")).catch(() => {}),
 }
 
 /** The action a key press triggers outside the menu bar, if any. */

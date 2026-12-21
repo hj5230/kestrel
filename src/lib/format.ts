@@ -35,22 +35,39 @@ export function clockTime(ts: number): string {
   return new Date(ts).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })
 }
 
+const trimTrailingSep = (p: string) => p.replace(/^(.*?)[\\/]+$/, (_, head: string) => (head && !/^[A-Za-z]:$/.test(head) ? head : p))
+
 export function shortPath(p: string, home?: string): string {
-  if (home && p.startsWith(home)) return "~" + p.slice(home.length)
+  if (!home) return p
+  const h = home.replace(/[\\/]+$/, "")
+  if (!h) return p
+  const win = p.includes("\\") || h.includes("\\")
+  const match = win ? p.toLowerCase().startsWith(h.toLowerCase()) : p.startsWith(h)
+  if (!match) return p
+  const rest = p.slice(h.length)
+  if (!rest || rest.startsWith("/") || rest.startsWith("\\")) return "~" + rest
   return p
 }
 
 /** A working folder as shown before it is expanded: its last segment, with `~` and the home folder shown as the
  *  home folder's own name ("zhaoshangqi", not "~"). The full path goes in a tooltip or the expanded view. */
 export function folderName(p: string, home?: string): string {
-  const trimmed = p.replace(/\/+$/, "")
-  if (!trimmed || trimmed === "~" || (home && trimmed === home.replace(/\/+$/, ""))) return home ? basename(home) : "~"
+  const trimmed = trimTrailingSep(p)
+  const trimmedHome = home ? trimTrailingSep(home) : ""
+  const isHome =
+    !trimmed ||
+    trimmed === "~" ||
+    (trimmedHome && ((trimmed.includes("\\") || trimmedHome.includes("\\"))
+      ? trimmed.toLowerCase() === trimmedHome.toLowerCase()
+      : trimmed === trimmedHome))
+  if (isHome) return home ? basename(home) : "~"
   return basename(trimmed)
 }
 
 export function basename(p: string): string {
-  const parts = p.replace(/\/+$/, "").split("/")
-  return parts[parts.length - 1] || p
+  const trimmed = trimTrailingSep(p)
+  const parts = trimmed.split(/[\\/]/)
+  return parts[parts.length - 1] || trimmed || p
 }
 
 export type DayBucketId = "today" | "yesterday" | "last7" | "last30" | "older"

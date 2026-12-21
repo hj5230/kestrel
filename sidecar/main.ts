@@ -1,13 +1,12 @@
 import { startMergeJobs } from "./merge-jobs";
 import { initUpdater } from "./update/updater";
 import { version } from "../package.json";
-import os from "node:os";
 import path from "node:path";
 import { loadCatalogCache, lookupFacts, refreshCatalog } from "./catalog";
 import { backfillModels, getProvider, getSettings, openDb } from "./db";
 import { emit } from "./hub";
 import { proxiedFetch } from "./providers";
-import { resolveShellEnv } from "./env";
+import { defaultDataDir, resolveShellEnv } from "./env";
 import { openHistoryDb, setHistorySources, syncHistory } from "./history";
 import { startMcp, stopAllMcp } from "./mcp";
 import { killAllShells } from "./tools/bash";
@@ -29,7 +28,7 @@ function arg(name: string): string | undefined {
 }
 
 const dev = process.argv.includes("--dev");
-const dataDir = arg("data-dir") ?? process.env.KESTREL_DATA_DIR ?? path.join(os.homedir(), "Library", "Application Support", "site.hj5230.kestrel");
+const dataDir = arg("data-dir") ?? process.env.KESTREL_DATA_DIR ?? defaultDataDir();
 const socket = arg("socket");
 const port = Number(arg("port") ?? (dev ? 47821 : 0));
 const token = arg("token") ?? (dev ? "dev" : crypto.randomUUID());

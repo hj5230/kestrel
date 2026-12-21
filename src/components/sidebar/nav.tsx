@@ -5,8 +5,9 @@ import { useEffect, useState } from "preact/hooks"
 import { BarChart3Icon, CableIcon, CalendarClockIcon, MoreHorizontalIcon, PlusIcon, SearchIcon } from "lucide-react"
 import { ActionMenu, type MenuNode } from "@/components/action-menu"
 import { SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar"
-import { route, routinesRev } from "@/lib/application/state"
-import { isDesktopApp, isPhoneShell } from "@/lib/platform"
+import { route, routinesRev, settings } from "@/lib/application/state"
+import { isDesktopApp, isMacDesktop, isPhoneShell } from "@/lib/platform"
+import { formatKeys, keysFor } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
 import { rowClass } from "./session-item"
@@ -32,12 +33,12 @@ export function SidebarNav() {
       .catch(() => {})
   }, [routinesRev.value])
   const nav = [
-    { key: "home", label: t("nav.newSession"), icon: PlusIcon, kbd: "⌘N", onClick: () => (invoke(Events["navigation.go"], { name: "home" })) },
-    { key: "search", label: t("nav.search"), icon: SearchIcon, kbd: "⌘K", onClick: () => (invoke(Events["palette.setOpen"], true)) },
+    { key: "home", label: t("nav.newSession"), icon: PlusIcon, kbd: formatKeys(keysFor("newSession", settings.value)), onClick: () => (invoke(Events["navigation.go"], { name: "home" })) },
+    { key: "search", label: t("nav.search"), icon: SearchIcon, kbd: formatKeys(keysFor("search", settings.value)), onClick: () => (invoke(Events["palette.setOpen"], true)) },
   ]
   return (
     <SidebarHeader className="gap-1 pt-0">
-      <div data-tauri-drag-region={isDesktopApp || undefined} className={cn("shrink-0", isPhoneShell ? "h-[max(0.5rem,var(--inset-top))]" : "h-9")} />
+      <div data-tauri-drag-region={isDesktopApp || undefined} className={cn("shrink-0", isPhoneShell ? "h-[max(0.5rem,var(--inset-top))]" : isMacDesktop ? "h-9" : "h-2")} />
       <SidebarMenu>
         {nav.map((n) => (
           <SidebarMenuItem key={n.key}>

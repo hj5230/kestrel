@@ -93,7 +93,11 @@ export function removeSessionUploads(dataDir: string, id: string) {
     return;
   }
   if (info.isSymbolicLink()) {
-    fs.unlinkSync(dir);
+    try {
+      fs.unlinkSync(dir);
+    } catch {
+      fs.rmdirSync(dir);
+    }
     return;
   }
   if (info.isDirectory()) fs.rmSync(dir, { recursive: true, force: true });

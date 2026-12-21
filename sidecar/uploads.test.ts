@@ -114,10 +114,10 @@ describe("upload safety", () => {
     const dir = sessionUploadDir(dataDir, sessionId);
     fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(path.dirname(dir), { recursive: true });
-    fs.symlinkSync(outside, dir);
+    fs.symlinkSync(outside, dir, process.platform === "win32" ? "junction" : "dir");
     await expect(storeUpload({ dataDir, sessionId, fileName: "x.bin", stream: streamOf("hello") })).rejects.toThrow();
     expect(fs.readdirSync(outside)).toEqual(["keep.txt"]);
-    fs.unlinkSync(dir);
+    try { fs.unlinkSync(dir); } catch { fs.rmdirSync(dir); }
     fs.rmSync(outside, { recursive: true, force: true });
   });
 
@@ -132,7 +132,7 @@ describe("upload safety", () => {
     fs.writeFileSync(path.join(outside, "keep.txt"), "keep");
     const link = path.join(uploadRoot(dataDir), "linkedsession");
     fs.mkdirSync(path.dirname(link), { recursive: true });
-    fs.symlinkSync(outside, link);
+    fs.symlinkSync(outside, link, process.platform === "win32" ? "junction" : "dir");
     removeSessionUploads(dataDir, "linkedsession");
     expect(fs.existsSync(link)).toBe(false);
     expect(fs.existsSync(path.join(outside, "keep.txt"))).toBe(true);

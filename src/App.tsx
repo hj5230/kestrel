@@ -13,15 +13,15 @@ import { HomeView } from "@/pages/home"
 import { SchedulePage } from "@/pages/schedule"
 import { UsagePage } from "@/pages/usage"
 import { SettingsPage } from "@/pages/settings"
-import { isDesktopApp, isMobileApp, isPhoneShell } from "@/lib/platform"
+import { isMacDesktop, isMobileApp, isPhoneShell } from "@/lib/platform"
 import { shortcutFor } from "@/lib/shortcuts"
 import { addingMac, backRoute, bootError, deviceRevoked, pairedMac, paletteOpen, route, settings } from "@/lib/application/state"
 
 function useShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // The desktop menu bar owns these keys there; this handles the browser and the phone's hardware keyboard.
-      if (isDesktopApp || e.defaultPrevented) return
+      // The macOS menu bar owns these keys there; this handles Windows/Linux, the browser and the phone's hardware keyboard.
+      if (isMacDesktop || e.defaultPrevented) return
       const action = shortcutFor(e, settings.peek())
       if (!action) return
       e.preventDefault()

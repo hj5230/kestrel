@@ -5,12 +5,12 @@
 // the pairing QR code), so no CA or domain is needed and nobody on the network can impersonate the
 // Mac. Phones authenticate with a per-device token obtained once by redeeming a short-lived,
 // single-use pairing code; tokens are stored hashed and can be revoked individually.
-import { spawnSync } from "node:child_process";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import type { Server, ServerWebSocket } from "bun";
 import type { RemoteStatus } from "../shared/protocol";
 import * as store from "./db";
+import { openExternal } from "./env";
 import { emit } from "./hub";
 import { handleApi, registerHandlers, socketHandlers, type Caller, type SocketData } from "./server";
 import { setSleepDisabled, sleepDisabled } from "./power";
@@ -256,7 +256,7 @@ registerHandlers({
   // A paired phone refreshes where it can reach this Mac (e.g. Tailscale set up after pairing).
   "device.hosts": () => ({ hosts: server ? candidateHosts() : [] }),
   "remote.tailscaleInstall": () => {
-    spawnSync("open", [DOWNLOAD_URL]);
+    openExternal(DOWNLOAD_URL);
     return true;
   },
   "remote.tailscaleOpen": () => {
@@ -265,7 +265,7 @@ registerHandlers({
   },
   "remote.tailscaleConnect": async () => {
     const { authUrl } = await tailscaleConnect();
-    if (authUrl) spawnSync("open", [authUrl]);
+    if (authUrl) openExternal(authUrl);
     return { authUrl, status: remoteStatus() };
   },
   "remote.stayAwake": async ({ on }: { on: boolean }) => {

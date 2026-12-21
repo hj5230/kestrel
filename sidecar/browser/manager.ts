@@ -4,63 +4,16 @@
 //  - "attach": connects to an already-running Chrome via DevToolsActivePort (chrome://inspect/#remote-debugging)
 import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import type { AppSettings } from "../../shared/protocol";
-import { expandHome, which } from "../env";
+import { defaultDataDir } from "../env";
 import { logger } from "../log";
 import { CdpClient } from "./cdp";
+import { findActiveDevToolsUrl, findBrowserBinary, readDevToolsFile } from "./discovery";
+
+export { findActiveDevToolsUrl, findBrowserBinary };
 
 const log = logger("browser");
-
-const MAC_BROWSERS = [
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  "/Applications/Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary",
-  "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
-  "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-  "/Applications/Arc.app/Contents/MacOS/Arc",
-  "/Applications/Chromium.app/Contents/MacOS/Chromium",
-];
-
-const ACTIVE_PORT_DIRS = [
-  path.join(os.homedir(), "Library/Application Support/Google/Chrome"),
-  path.join(os.homedir(), "Library/Application Support/Google/Chrome Canary"),
-  path.join(os.homedir(), "Library/Application Support/BraveSoftware/Brave-Browser"),
-  path.join(os.homedir(), "Library/Application Support/Microsoft Edge"),
-  path.join(os.homedir(), "Library/Application Support/Chromium"),
-  path.join(os.homedir(), ".config/google-chrome"),
-  path.join(os.homedir(), ".config/chromium"),
-];
-
-export function findBrowserBinary(configured?: string): string | null {
-  const custom = configured?.trim();
-  if (custom) {
-    const resolved = expandHome(custom);
-    return fs.existsSync(resolved) ? resolved : null;
-  }
-  for (const candidate of MAC_BROWSERS) if (fs.existsSync(candidate)) return candidate;
-  for (const bin of ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"]) {
-    const found = which(bin);
-    if (found) return found;
-  }
-  return null;
-}
-
-export function findActiveDevToolsUrl(): string | null {
-  for (const dir of ACTIVE_PORT_DIRS) {
-    const file = path.join(dir, "DevToolsActivePort");
-    if (!fs.existsSync(file)) continue;
-    try {
-      const lines = fs.readFileSync(file, "utf8").trim().split(/\r?\n/);
-      const port = Number(lines[0]);
-      const wsPath = lines[1]?.trim();
-      if (Number.isInteger(port) && port > 0 && wsPath?.startsWith("/")) {
-        return `ws://127.0.0.1:${port}${wsPath}`;
-      }
-    } catch {}
-  }
-  return null;
-}
 
 export interface BrowserTab {
   id: string;
@@ -81,7 +34,7 @@ let connectedKey = "";
 let activeTargetId: string | null = null;
 const sessions = new Map<string, string>(); // targetId -> sessionId
 const tabRefs = new Map<string, Map<string, number>>(); // targetId -> (@eN -> backendDOMNodeId)
-let profileRoot = path.join(os.homedir(), "Library/Application Support/site.hj5230.kestrel");
+let profileRoot = defaultDataDir();
 
 export function setBrowserDataDir(dir: string) {
   profileRoot = dir;
@@ -102,19 +55,8 @@ export function shutdownBrowser() {
   resetState();
   c?.close();
   if (proc && !proc.killed) {
-    try { proc.kill("SIGTERM"); } catch {}
+    try { proc.kill(); } catch {}
   }
-}
-
-function readDevToolsFile(profileDir: string): string | null {
-  const file = path.join(profileDir, "DevToolsActivePort");
-  if (!fs.existsSync(file)) return null;
-  try {
-    const [portStr, wsPath] = fs.readFileSync(file, "utf8").trim().split(/\r?\n/);
-    const port = Number(portStr);
-    if (Number.isInteger(port) && port > 0 && wsPath?.startsWith("/")) return `ws://127.0.0.1:${port}${wsPath}`;
-  } catch {}
-  return null;
 }
 
 async function launchManaged(binary: string, headless: boolean, signal?: AbortSignal): Promise<CdpClient> {
@@ -137,7 +79,7 @@ async function launchManaged(binary: string, headless: boolean, signal?: AbortSi
   args.push("about:blank");
 
   log.info("launching browser", { binary, headless, profileDir });
-  const proc = spawn(binary, args, { stdio: ["ignore", "ignore", "pipe"] });
+  const proc = spawn(binary, args, { stdio: ["ignore", "ignore", "pipe"], windowsHide: headless });
   child = proc;
 
   let stderrWs: string | null = null;

@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { expandHome, which } from "./env";
+import { expandHome, HOME, isExecutable, which } from "./env";
 import * as store from "./db";
 import { st } from "./i18n";
 import { logger } from "./log";
@@ -14,32 +14,30 @@ const log = logger("media");
 
 const MAX_BYTES = 3.75 * 1024 * 1024;
 const MAX_SOURCE_BYTES = 64 * 1024 * 1024;
-const FALLBACKS = ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "/usr/bin/ffmpeg"];
+const FALLBACKS = process.platform === "win32"
+  ? [
+      path.join(process.env.LOCALAPPDATA || path.join(HOME, "AppData", "Local"), "Microsoft", "WinGet", "Links", "ffmpeg.exe"),
+      path.join(HOME, "scoop", "shims", "ffmpeg.exe"),
+      "C:\\ProgramData\\chocolatey\\bin\\ffmpeg.exe",
+      "C:\\ffmpeg\\bin\\ffmpeg.exe",
+    ]
+  : ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "/usr/bin/ffmpeg"];
 
-function executable(p: string): boolean {
-  try {
-    fs.accessSync(p, fs.constants.X_OK);
-    return fs.statSync(p).isFile();
-  } catch {
-    return false;
-  }
-}
-
-/** The configured ffmpeg, or the one found on PATH or in Homebrew's usual places. */
+/** The configured ffmpeg, or the one found on PATH or in standard package-manager locations. */
 export function ffmpegPath(): string | null {
   const configured = store.getSettings().ffmpegPath.trim();
-  if (configured) return executable(expandHome(configured)) ? expandHome(configured) : null;
-  return which("ffmpeg") ?? FALLBACKS.find(executable) ?? null;
+  if (configured) return isExecutable(expandHome(configured)) ? expandHome(configured) : null;
+  return which("ffmpeg") ?? FALLBACKS.find(isExecutable) ?? null;
 }
 
 function run(bin: string, args: string[], timeoutMs: number): Promise<{ code: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(bin, args, { stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(bin, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (d) => (stdout += d));
     child.stderr.on("data", (d) => (stderr = (stderr + d).slice(-4000)));
-    const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
+    const timer = setTimeout(() => child.kill(), timeoutMs);
     child.on("error", (e) => {
       clearTimeout(timer);
       reject(e);

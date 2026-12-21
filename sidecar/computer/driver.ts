@@ -2,23 +2,32 @@
 // Lazily connects on first tool call, keeps a single transport lease so window snapshot
 // element indices and zoom coordinate mappings stay valid across turns, and shuts down cleanly.
 import { spawn, spawnSync } from "node:child_process";
-import fs from "node:fs";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { version as VERSION } from "../../package.json";
 import type { AppSettings, ComputerStatus } from "../../shared/protocol";
-import { expandHome, getShellEnv, HOME, which } from "../env";
+import { expandHome, getShellEnv, HOME, isExecutable, which } from "../env";
 import { logger } from "../log";
 
 const log = logger("computer");
 
-const MAC_CANDIDATES = [
-  path.join(HOME, ".local", "bin", "cua-driver"),
-  "/Applications/CuaDriver.app/Contents/MacOS/cua-driver",
-  "/opt/homebrew/bin/cua-driver",
-  "/usr/local/bin/cua-driver",
-];
+const CANDIDATES = process.platform === "win32"
+  ? [
+      path.join(HOME, ".local", "bin", "cua-driver.exe"),
+      path.join(process.env.LOCALAPPDATA || path.join(HOME, "AppData", "Local"), "Programs", "CuaDriver", "cua-driver.exe"),
+      path.join(HOME, ".cargo", "bin", "cua-driver.exe"),
+    ]
+  : [
+      path.join(HOME, ".local", "bin", "cua-driver"),
+      "/Applications/CuaDriver.app/Contents/MacOS/cua-driver",
+      "/opt/homebrew/bin/cua-driver",
+      "/usr/local/bin/cua-driver",
+    ];
+
+const INSTALL_HINT = process.platform === "win32"
+  ? "irm https://cua.ai/driver/install.ps1 | iex"
+  : "brew install --cask cuadriver";
 
 export type { ComputerStatus };
 
@@ -34,15 +43,6 @@ export interface CuaCallResult {
   structured?: Record<string, unknown>;
 }
 
-function isExecutable(p: string): boolean {
-  try {
-    fs.accessSync(p, fs.constants.X_OK);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export function findCuaDriver(configured?: string): string | null {
   const custom = configured?.trim();
   if (custom) {
@@ -51,7 +51,7 @@ export function findCuaDriver(configured?: string): string | null {
   }
   const onPath = which("cua-driver");
   if (onPath && isExecutable(onPath)) return onPath;
-  for (const candidate of MAC_CANDIDATES) {
+  for (const candidate of CANDIDATES) {
     if (isExecutable(candidate)) return candidate;
   }
   return null;
@@ -59,7 +59,7 @@ export function findCuaDriver(configured?: string): string | null {
 
 function parseVersion(bin: string): string | null {
   try {
-    const r = spawnSync(bin, ["--version"], { encoding: "utf8", timeout: 3000, env: getShellEnv() });
+    const r = spawnSync(bin, ["--version"], { encoding: "utf8", timeout: 3000, env: getShellEnv(), windowsHide: true });
     const text = `${r.stdout ?? ""}\n${r.stderr ?? ""}`.trim();
     const m = text.match(/(\d+\.\d+\.\d+(?:-[^\s]+)?)/);
     return m ? m[1] : text.split(/\r?\n/)[0] || null;
@@ -99,7 +99,7 @@ export function computerStatus(configured?: string): ComputerStatus {
   let reason: string | undefined;
 
   try {
-    const r = spawnSync(bin, ["permissions", "status", "--json"], { encoding: "utf8", timeout: 4000, env: getShellEnv() });
+    const r = spawnSync(bin, ["permissions", "status", "--json"], { encoding: "utf8", timeout: 4000, env: getShellEnv(), windowsHide: true });
     const raw = (r.stdout ?? "").trim();
     if (raw.startsWith("{")) {
       const parsed = JSON.parse(raw) as Record<string, unknown>;
@@ -122,11 +122,12 @@ export function computerStatus(configured?: string): ComputerStatus {
 export function grantComputerPermissions(configured?: string): boolean {
   const bin = findCuaDriver(configured);
   if (!bin) {
-    throw new Error("Cua Driver (cua-driver) is not installed. Install with: brew install --cask cuadriver");
+    throw new Error(`Cua Driver (cua-driver) is not installed. Install with: ${INSTALL_HINT}`);
   }
-  log.info("requesting macOS permissions via cua-driver", { bin });
+  log.info("requesting desktop permissions via cua-driver", { bin });
   const child = spawn(bin, ["permissions", "grant"], {
-    detached: true,
+    detached: process.platform !== "win32",
+    windowsHide: true,
     stdio: "ignore",
     env: getShellEnv(),
   });
@@ -208,7 +209,7 @@ export async function callCuaTool(
   const bin = findCuaDriver(settings.computerDriverPath);
   if (!bin) {
     throw new Error(
-      "Cua Driver (cua-driver) was not found. Install it with `brew install --cask cuadriver` or configure its path in Settings → Plugins.",
+      `Cua Driver (cua-driver) was not found. Install it with \`${INSTALL_HINT}\` or configure its path in Settings → Plugins.`,
     );
   }
   const c = await ensureClient(bin);

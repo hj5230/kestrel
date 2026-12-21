@@ -1,5 +1,4 @@
 // The app itself: info, settings, history indexing, media conversion, usage and the default allowlist.
-import { spawnSync } from "node:child_process";
 import type { AppSettings } from "../../shared/protocol";
 import * as store from "../db";
 import { emit } from "../hub";
@@ -8,7 +7,7 @@ import { cancelMemoryWork, memoryConfigKey, prepareMemory } from "../memory-retr
 import { DEFAULT_BASH_WHITELIST } from "../permissions";
 import { historyStatus, rebuildHistory, setHistorySources, syncHistory } from "../history";
 import { convertImage, mediaStatus } from "../media";
-import { expandHome, SHELL, which } from "../env";
+import { expandHome, openExternal, SHELL, which } from "../env";
 import type { Handler } from "./types";
 import { appInfo } from "../app-info";
 import { logger, setVerbosity } from "../log";
@@ -61,8 +60,7 @@ export function watchSettingsFile() {
 export const appHandlers: Record<string, Handler> = {
   "app.info": () => ({ ...appInfo(), ripgrep: !!which("rg") }),
   "app.open": ({ path: p, reveal }: { path: string; reveal?: boolean }) => {
-    const target = expandHome(p);
-    spawnSync("open", reveal ? ["-R", target] : [target]);
+    openExternal(expandHome(p), { reveal });
     return true;
   },
   "settings.get": () => store.getSettings(),
@@ -70,7 +68,7 @@ export const appHandlers: Record<string, Handler> = {
     const blocked = Object.keys(patch).filter((k) => EXECUTABLE_SETTINGS.has(k as keyof AppSettings));
     if (caller.remote && blocked.length) {
       log.warn("remote change to a program path rejected", { keys: blocked, deviceId: caller.deviceId });
-      throw new Error("Program paths can only be changed on the Mac");
+      throw new Error("Program paths can only be changed on the desktop");
     }
     const prev = store.getSettings();
     const next = store.saveSettings(patch);
@@ -95,7 +93,7 @@ export const appHandlers: Record<string, Handler> = {
   },
   "computer.status": () => computerStatus(store.getSettings().computerDriverPath),
   "computer.grantPermissions": (_params, caller) => {
-    if (caller.remote) throw new Error("macOS permissions can only be granted on the Mac");
+    if (caller.remote) throw new Error("Desktop permissions can only be granted locally");
     return grantComputerPermissions(store.getSettings().computerDriverPath);
   },
   "media.image": ({ data, name }: { data: string; name?: string }) => convertImage(data, name),

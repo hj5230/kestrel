@@ -24,6 +24,7 @@ export interface ReleaseManifest {
   date: string;
   notes: string;
   mac: ChunkedFile;
+  win?: ChunkedFile;
   ios?: ChunkedFile & { build: number };
   /** The GitHub release page with the same files, for people downloading by hand. */
   page: string;

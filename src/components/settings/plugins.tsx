@@ -6,6 +6,7 @@ import type { AppSettings, ComputerStatus } from "@shared/protocol"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Panel, Row, Section } from "@/components/settings/layout"
 import { t } from "@/lib/i18n"
+import { isWindows } from "@/lib/platform"
 import { cn } from "@/lib/utils"
 import { save, BlurInput } from "./fields"
 import { MemoryModels } from "./memory-models"
@@ -92,7 +93,7 @@ export function FfmpegRow({ s }: { s: AppSettings }) {
       info={t("settings.ffmpegDesc")}
       desc={note && <span className={cn("block font-mono text-[11px] break-all", !status?.path && "text-warning")}>{note}</span>}
     >
-      <BlurInput className="w-64 font-mono text-xs" placeholder="/opt/homebrew/bin/ffmpeg" spellcheck={false} value={s.ffmpegPath} onCommit={(v) => save({ ffmpegPath: v.trim() })} />
+      <BlurInput className="w-64 font-mono text-xs" placeholder={isWindows ? "C:\\ffmpeg\\bin\\ffmpeg.exe" : "/opt/homebrew/bin/ffmpeg"} spellcheck={false} value={s.ffmpegPath} onCommit={(v) => save({ ffmpegPath: v.trim() })} />
     </Row>
   )
 }
@@ -111,7 +112,7 @@ function BrowserRow({ s }: { s: AppSettings }) {
     >
       <BlurInput
         className="w-64 font-mono text-xs"
-        placeholder="/Applications/Google Chrome.app/…"
+        placeholder={isWindows ? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" : "/Applications/Google Chrome.app/…"}
         spellcheck={false}
         value={s.browserPath}
         onCommit={(v) => save({ browserPath: v.trim() })}
@@ -142,7 +143,7 @@ function ComputerDriverRow({ s }: { s: AppSettings }) {
     >
       <BlurInput
         className="w-64 font-mono text-xs"
-        placeholder="/Applications/CuaDriver.app/Contents/MacOS/cua-driver"
+        placeholder={isWindows ? "C:\\Users\\…\\.local\\bin\\cua-driver.exe" : "/Applications/CuaDriver.app/Contents/MacOS/cua-driver"}
         spellcheck={false}
         value={s.computerDriverPath}
         onCommit={(v) => save({ computerDriverPath: v.trim() })}

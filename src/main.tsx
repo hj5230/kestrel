@@ -1,7 +1,7 @@
 import { render } from "preact"
 import App from "./App"
 import { Events, invoke } from "./lib/application"
-import { devicePreview, isDesktopApp, isMobileApp } from "./lib/platform"
+import { devicePreview, isMacDesktop, isMobileApp } from "./lib/platform"
 import { trackVisualViewport } from "./lib/viewport"
 import { routeExternalLinks } from "./lib/links"
 import { restoreAppearance } from "./lib/appearance"
@@ -25,5 +25,5 @@ trackScrollbarWidth()
 routeExternalLinks()
 initFeedback()
 void invoke(Events["app.boot"])
-if (isDesktopApp) void import("./lib/app-menu").then((m) => m.installAppMenu()).catch((e) => logger("menu").warn("menu could not be installed", { error: e }))
+if (isMacDesktop) void import("./lib/app-menu").then((m) => m.installAppMenu()).catch((e) => logger("menu").warn("menu could not be installed", { error: e }))
 render(<App />, document.getElementById("root")!)

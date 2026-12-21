@@ -68,7 +68,7 @@ export function globPrefix(word: string): string {
   const m = /[*?[]/.exec(word);
   if (!m) return word;
   const head = word.slice(0, m.index);
-  return head.endsWith("/") ? head : path.dirname(head + "x");
+  return head.endsWith("/") || head.endsWith("\\") ? head : path.dirname(head + "x");
 }
 
 export interface BashEnv {
@@ -103,7 +103,7 @@ export function judgeSimple(sc: SimpleCommand, env: BashEnv): Verdict {
   if (!stripped) return worse(v, UNKNOWN);
   const { words, dynamic, glob } = stripped;
   const name = words[0];
-  if (dynamic[0] || glob[0] || name.includes("/")) return worse(v, UNKNOWN);
+  if (dynamic[0] || glob[0] || name.includes("/") || name.includes("\\")) return worse(v, UNKNOWN);
 
   // Arguments that are paths: credentials stay off limits; deleting or moving a critical folder is a human call.
   const args = words.slice(1);

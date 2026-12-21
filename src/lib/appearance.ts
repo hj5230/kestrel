@@ -42,6 +42,11 @@ export function applyAppearance(s: Look | null) {
   const dark = look.theme === "dark" || (look.theme === "system" && !!media?.matches)
   paint(look, dark)
   void setZoom(look.uiScale).catch(() => {})
+  if (isDesktopApp) {
+    void import("@tauri-apps/api/window")
+      .then((m) => m.getCurrentWindow().setTheme(look.theme === "system" ? null : dark ? "dark" : "light"))
+      .catch(() => {})
+  }
   try {
     localStorage.setItem(KEY, JSON.stringify({ ...look, dark }))
   } catch {}

@@ -18,7 +18,7 @@ import { settingsTab, type SettingsTab } from "@/components/settings/tabs"
 import { appActions } from "@/lib/app-actions"
 import { t, type MessageKey } from "@/lib/i18n"
 import { appInfo, settings } from "@/lib/application/state"
-import { isDesktopApp, isMobileApp, isPhoneShell } from "@/lib/platform"
+import { isDesktopApp, isMacDesktop, isMobileApp, isPhoneShell } from "@/lib/platform"
 import { cn } from "@/lib/utils"
 import type { AppSettings } from "@shared/protocol"
 import { About } from "../components/settings/about"
@@ -68,7 +68,7 @@ export function SettingsPage({ tab }: { tab?: string }) {
   return (
     <div data-settings className="absolute inset-0 z-40 flex bg-background">
       <aside className="hidden w-(--sidebar-width) shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
-        <div data-tauri-drag-region={isDesktopApp || undefined} className={cn("shrink-0", isDesktopApp ? "h-9" : "h-2")} />
+        <div data-tauri-drag-region={isDesktopApp || undefined} className={cn("shrink-0", isMacDesktop ? "h-9" : "h-2")} />
         <div className="p-2">
           <button type="button" onClick={appActions.closeSettings} className={cn(sidebarRow, "text-muted-foreground hover:bg-sidebar-hover")}>
             <ChevronLeftIcon />
