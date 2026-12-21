@@ -2,19 +2,19 @@
 import { RevealedText } from "./revealed-text"
 import { Markdown } from "./markdown"
 import type { ComponentChildren } from "preact"
-import { useLayoutEffect, useRef, useState } from "preact/hooks"
+import { useContext, useLayoutEffect, useRef, useState } from "preact/hooks"
 import { BrainIcon, ChevronDownIcon, ChevronRightIcon, CopyIcon, FileIcon, GitBranchIcon, PencilIcon, CheckIcon } from "lucide-react"
 import type { ImageBlock, StoredMessage, UserMsg } from "@shared/protocol"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { openImagePreview, openSessionFilePreview } from "@/lib/file-preview"
 import { clockTime } from "@/lib/format"
 import { isTouch } from "@/lib/platform"
 import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
 import { stepChevron, stepGuide, stepRow } from "./step-row"
 import { Fold } from "./fold"
-import { useImageSrc } from "./use-image-src"
+import { ImageSessionContext, useImageSrc } from "./use-image-src"
 export { AssistantMeta, type TurnStats, type ReplyMeta } from "./reply-meta"
 export { MergeNote, CompactionDivider } from "./dividers"
 
@@ -25,7 +25,7 @@ export function CopyButton({ text }: { text: string }) {
       <TooltipTrigger asChild>
         <Button
           variant="ghost"
-          size="icon-xs"
+          size="icon-sm"
           aria-label={t("common.copy")}
           onClick={() => {
             navigator.clipboard.writeText(text)
@@ -62,10 +62,14 @@ function userImages(m: UserMsg) {
   return m.content.flatMap((c, index) => (c.type === "image" ? [{ block: c, index }] : []))
 }
 
-function UserImage({ seq, block, index, onOpen }: { seq: number; block: ImageBlock; index: number; onOpen: (src: string) => void }) {
+function UserImage({ seq, block, index }: { seq: number; block: ImageBlock; index: number }) {
   const src = useImageSrc(block, { seq, index })
   return (
-    <button type="button" onClick={() => src && onOpen(src)} className="size-20 shrink-0 overflow-hidden rounded-xl border bg-muted/40 transition-opacity hover:opacity-90">
+    <button
+      type="button"
+      onClick={(e) => src && openImagePreview(src, undefined, e.currentTarget)}
+      className="size-20 shrink-0 overflow-hidden rounded-xl border bg-muted/40 transition-opacity hover:opacity-90"
+    >
       {src && <img src={src} className="size-full object-cover" />}
     </button>
   )
@@ -134,7 +138,7 @@ export function UserMessage({
   const text = userText(m)
   const images = userImages(m)
   const isCommand = !!(m as any).display
-  const [preview, setPreview] = useState<string | null>(null)
+  const sessionId = useContext(ImageSessionContext)
   // A finger has no hover: on touch screens the actions stay folded away until the bubble is tapped.
   const [shown, setShown] = useState(false)
   return (
@@ -142,18 +146,24 @@ export function UserMessage({
       {(images.length > 0 || (m.files && m.files.length > 0)) && (
         <div className="flex max-w-[85%] flex-wrap justify-end gap-2">
           {images.map(({ block, index }) => (
-            <UserImage key={`img-${index}`} seq={stored.seq} block={block} index={index} onOpen={setPreview} />
+            <UserImage key={`img-${index}`} seq={stored.seq} block={block} index={index} />
           ))}
           {m.files?.map((f, i) => {
             const ext = fileExt(f.name)
             return (
-              <div key={`file-${i}`} title={f.name} className="flex size-20 shrink-0 flex-col justify-between overflow-hidden rounded-xl border bg-muted/40 p-2 text-left">
+              <button
+                key={`file-${i}`}
+                type="button"
+                title={f.name}
+                onClick={(e) => openSessionFilePreview({ sessionId, seq: stored.seq, index: i, attachment: f }, e.currentTarget)}
+                className="flex size-20 shrink-0 flex-col justify-between overflow-hidden rounded-xl border bg-muted/40 p-2 text-left transition-opacity hover:opacity-90"
+              >
                 <div className="flex items-center justify-between gap-1">
                   <FileIcon className="size-4 shrink-0 text-muted-foreground" />
                   {ext && <span className="rounded bg-muted px-1 py-0.5 font-mono text-[9px] leading-none font-medium text-muted-foreground">{ext}</span>}
                 </div>
                 <span className="line-clamp-2 break-all text-[11px] leading-tight text-foreground/90">{f.name}</span>
-              </div>
+              </button>
             )
           })}
         </div>
@@ -174,18 +184,18 @@ export function UserMessage({
       <div
         data-msg-actions
         className={cn(
-          "-mr-1.5 flex items-center gap-0.5 text-muted-foreground opacity-0 transition-opacity group-hover/user:opacity-100 pointer-coarse:opacity-100",
-          "pointer-coarse:-mr-[9px]", !shown && "pointer-coarse:hidden",
+          "flex items-center gap-0.5 pr-2 text-muted-foreground opacity-0 transition-opacity group-hover/user:opacity-100 pointer-coarse:pr-[2px] pointer-coarse:opacity-100",
+          !shown && "pointer-coarse:hidden",
           // Hover-only with a mouse: drawn in the gap under the bubble, so the space after a prompt matches the space before it.
           "focus-within:opacity-100 pointer-fine:absolute pointer-fine:top-full pointer-fine:right-0 pointer-fine:z-10 pointer-fine:mt-0.5",
         )}
       >
-        <span className="mr-1 text-[11px]">{clockTime(m.timestamp)}</span>
+        <span className="mr-1 text-xs tabular-nums">{clockTime(m.timestamp)}</span>
         <CopyButton text={text} />
         {canEdit && (
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon-xs" aria-label={t("msg.editResend")} onClick={() => onEdit(stored.seq, text)}>
+              <Button variant="ghost" size="icon-sm" aria-label={t("msg.editResend")} onClick={() => onEdit(stored.seq, text)}>
                 <PencilIcon />
               </Button>
             </TooltipTrigger>
@@ -194,21 +204,13 @@ export function UserMessage({
         )}
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon-xs" aria-label={t("msg.fork")} onClick={() => onFork(stored.seq)}>
+            <Button variant="ghost" size="icon-sm" aria-label={t("msg.fork")} onClick={() => onFork(stored.seq)}>
               <GitBranchIcon />
             </Button>
           </TooltipTrigger>
           <TooltipContent>{t("msg.fork")}</TooltipContent>
         </Tooltip>
       </div>
-      <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)}>
-        <DialogContent className="sm:max-w-4xl">
-          <DialogHeader>
-            <DialogTitle>{t("common.image")}</DialogTitle>
-          </DialogHeader>
-          {preview && <img src={preview} className="max-h-[75vh] w-full rounded-lg object-contain" />}
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }

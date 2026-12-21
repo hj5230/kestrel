@@ -13,6 +13,9 @@
     color: transparent;
     animation: shimmer 2.2s linear infinite;
 }
+@media (prefers-reduced-motion: reduce) {
+  .text-shimmer { animation: none; background: none; color: var(--muted-foreground); }
+}
 
 /* Home greeting: each letter fades up out of a slight blur. */
 .greet-char { animation: greet-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; display: inline-block; white-space: pre; }
@@ -25,21 +28,6 @@
   .greet-char { animation: none; }
 }
 
-/* Status label roll-up ticker when a running step/phase changes text. */
-@keyframes flip-up-in {
-  from { opacity: 0; transform: translateY(75%); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@keyframes flip-up-out {
-  from { opacity: 1; transform: translateY(0); }
-  to { opacity: 0; transform: translateY(-75%); }
-}
-.flip-up-in { animation: flip-up-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.flip-up-out { animation: flip-up-out 200ms cubic-bezier(0.4, 0, 0.2, 1) both; }
-@media (prefers-reduced-motion: reduce) {
-  .flip-up-in, .flip-up-out { animation: none; }
-}
-
 /* Folding panel: the single row track animates between 0fr and 1fr, so the height follows the content without
    measuring it. The child must be allowed to shrink below its content, hence min-height 0. */
 .fold {
@@ -50,4 +38,51 @@
 .fold[data-closed] { grid-template-rows: 0fr; opacity: 0; }
 .fold > * { min-height: 0; overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .fold { transition: none; } }
+
+/* Unified media & file lightbox: zoom from/to clicked origin with an external top-right circular close button. */
+@keyframes preview-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes preview-backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes preview-stage-in {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--preview-tx, 0px), var(--preview-ty, 0px), 0) scale(var(--preview-s, 0.88));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes preview-stage-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(var(--preview-tx, 0px), var(--preview-ty, 0px), 0) scale(var(--preview-s, 0.88));
+  }
+}
+@keyframes preview-close-in {
+  from { opacity: 0; transform: scale(0.55); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes preview-close-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.65); }
+}
+.preview-backdrop[data-preview-state="open"] { animation: preview-backdrop-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.preview-backdrop[data-preview-state="closing"] { animation: preview-backdrop-out 190ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+.preview-stage[data-preview-state="open"] { animation: preview-stage-in 290ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.preview-stage[data-preview-state="closing"] { animation: preview-stage-out 190ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+.preview-close-wrap[data-preview-state="open"] { animation: preview-close-in 230ms 45ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.preview-close-wrap[data-preview-state="closing"] { animation: preview-close-out 150ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .preview-backdrop, .preview-stage, .preview-close-wrap { animation: none !important; }
+}
 

@@ -98,27 +98,70 @@
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
-    max-width: min(100%, 420px);
+    width: min(100%, 384px);
+    max-width: 100%;
+    transition: width 360ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.markdown[data-resizing="true"] .md-figure,
+.markdown[data-resizing="true"] .md-img-btn {
+    transition: none;
 }
 .markdown .md-figure[data-broken="true"] { display: none; }
 .markdown .md-img-btn {
+    position: relative;
     display: block;
-    width: 100%;
+    width: min(100%, 384px);
+    height: 240px;
+    max-width: 100%;
     padding: 0;
     border: 1px solid var(--border);
     border-radius: calc(var(--radius) * 1.25);
     overflow: hidden;
-    background: color-mix(in oklch, var(--muted) 45%, transparent);
+    background: color-mix(in oklch, var(--muted) 55%, transparent);
     cursor: zoom-in;
-    transition: opacity 150ms ease;
+    transition:
+        width 360ms cubic-bezier(0.16, 1, 0.3, 1),
+        height 360ms cubic-bezier(0.16, 1, 0.3, 1),
+        opacity 150ms ease;
+}
+.markdown .md-img-btn::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        105deg,
+        transparent 20%,
+        color-mix(in oklch, var(--foreground) 9%, transparent) 50%,
+        transparent 80%
+    );
+    background-size: 220% 100%;
+    animation: md-img-skeleton 1.45s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    pointer-events: none;
+    transition: opacity 320ms ease;
+}
+.markdown .md-img-btn[data-state="loaded"]::before {
+    opacity: 0;
+    animation: none;
+}
+@keyframes md-img-skeleton {
+    0% { background-position: 180% 0; }
+    100% { background-position: -60% 0; }
 }
 .markdown .md-img-btn:hover { opacity: 0.92; }
 .markdown .md-figure img {
     display: block;
     width: 100%;
-    max-height: 280px;
+    height: 100%;
     object-fit: cover;
     border-radius: 0;
+    opacity: 0;
+    transition: opacity 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.markdown .md-img-btn[data-instant="true"] img {
+    transition: none;
+}
+.markdown .md-img-btn[data-state="loaded"] img {
+    opacity: 1;
 }
 .markdown .md-figure figcaption {
     font-size: 0.78em;
@@ -131,6 +174,7 @@
 }
 .markdown .md-gallery {
     display: flex;
+    align-items: flex-start;
     gap: 0.625rem;
     margin: 0.85em 0;
     overflow-x: auto;
@@ -140,13 +184,23 @@
 .markdown .md-gallery:not(:has(.md-figure:not([data-broken="true"]))) { display: none; }
 .markdown .md-gallery .md-figure {
     margin: 0;
-    flex: 0 0 216px;
-    max-width: 216px;
+    flex: 0 0 auto;
+    width: 248px;
     scroll-snap-align: start;
 }
-.markdown .md-gallery .md-figure img {
-    aspect-ratio: 4 / 3;
-    max-height: none;
+.markdown .md-gallery .md-img-btn {
+    width: 248px;
+    height: 155px;
+}
+@media (prefers-reduced-motion: reduce) {
+    .markdown .md-figure,
+    .markdown .md-img-btn,
+    .markdown .md-figure img {
+        transition: none;
+    }
+    .markdown .md-img-btn::before {
+        animation: none;
+    }
 }
 /* In a user bubble (already muted) inline code needs its own tint to stand out. */
 .markdown-bubble :not(pre) > code { background: color-mix(in oklch, var(--foreground) 9%, transparent); }

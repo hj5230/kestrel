@@ -40,7 +40,7 @@ export function AssistantMeta({ meta, hover, onFork }: { meta: ReplyMeta; hover?
   const text = ownText || meta.copyText || ""
   return (
     <div data-msg-actions className={cn(
-        "mt-1 -ml-1.5 flex items-center gap-0.5 text-muted-foreground pointer-coarse:-ml-[9px]",
+        "mt-1 flex items-center gap-0.5 pl-2 text-muted-foreground pointer-coarse:pl-[2px]",
         // With a mouse the row appears on hover, so it sits in the gap below the reply instead of adding height.
         hover && "pointer-fine:absolute pointer-fine:top-full pointer-fine:left-0 pointer-fine:z-10 pointer-fine:mt-0.5",
         hover && !open && "opacity-0 transition-opacity group-hover/assistant:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100",
@@ -49,7 +49,7 @@ export function AssistantMeta({ meta, hover, onFork }: { meta: ReplyMeta; hover?
       {onFork && (
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon-xs" aria-label={t("msg.fork")} onClick={() => onFork(meta.seq)}>
+            <Button variant="ghost" size="icon-sm" aria-label={t("msg.fork")} onClick={() => onFork(meta.seq)}>
               <GitBranchIcon />
             </Button>
           </TooltipTrigger>
@@ -62,14 +62,14 @@ export function AssistantMeta({ meta, hover, onFork }: { meta: ReplyMeta; hover?
         popoverClassName="w-80 p-0"
         sheetClassName="p-0 pb-[max(0.5rem,var(--inset-bottom))]"
         trigger={
-          <Button variant="ghost" size="icon-xs" aria-label={t("meta.details")} title={t("meta.details")}>
+          <Button variant="ghost" size="icon-sm" aria-label={t("meta.details")} title={t("meta.details")}>
             <InfoIcon />
           </Button>
         }
       >
         <ReplyDetails meta={meta} />
       </Panel>
-      <span className="ml-1 text-[11px] tabular-nums">{clockTime(meta.msg.timestamp)}</span>
+      <span className="ml-1 text-xs tabular-nums">{clockTime(meta.msg.timestamp)}</span>
     </div>
   )
 }

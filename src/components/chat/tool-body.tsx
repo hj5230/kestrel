@@ -5,6 +5,7 @@ import type { BashDetails, EditDetails, ImageBlock, SubagentDetails, Todo, ToolC
 import { Spinner } from "@/components/ui/spinner"
 import { Button } from "@/components/ui/button"
 import { DiffView, simpleDiff } from "./diff-view"
+import { openImagePreview } from "@/lib/file-preview"
 import { formatDuration } from "@/lib/format"
 import { highlight, languageFromPath } from "@/lib/markdown"
 import { cn } from "@/lib/utils"
@@ -53,7 +54,16 @@ export function stripLineNumbers(t: string) {
 
 function ToolImage({ block, toolCallId, index }: { block: ImageBlock; toolCallId: string; index: number }) {
   const src = useImageSrc(block, { toolCallId, index })
-  return src ? <img src={src} className="max-h-96 rounded-md p-2" /> : <div className="m-2 h-40 rounded-md bg-muted/40" />
+  if (!src) return <div className="m-2 h-40 rounded-md bg-muted/40" />
+  return (
+    <button
+      type="button"
+      onClick={(e) => openImagePreview(src, undefined, e.currentTarget)}
+      className="m-2 block cursor-zoom-in overflow-hidden rounded-md transition-opacity hover:opacity-90"
+    >
+      <img src={src} className="max-h-96 rounded-md" />
+    </button>
+  )
 }
 
 export function Body({ call, result, partial, state }: { call: ToolCallBlock; result?: ToolResultMsg; partial?: any; state: ToolState }) {

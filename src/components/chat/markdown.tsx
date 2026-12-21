@@ -1,14 +1,12 @@
-// Sanitized Markdown with a lightweight reveal on newly streamed text only.
+// Sanitized Markdown with a lightweight reveal on newly streamed text and smooth fixed-area image loading.
 import { memo } from "preact/compat"
-import { useEffect, useState } from "preact/hooks"
-import { ExternalLinkIcon } from "lucide-react"
-import { toast } from "sonner"
-import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks"
 import { useTextReveal } from "@/hooks/use-text-reveal"
 import { usePacedText } from "@/hooks/use-paced-text"
-import { openLink } from "@/lib/links"
+import { openImagePreview } from "@/lib/file-preview"
 import { renderMarkdown } from "@/lib/markdown"
+import { reconcileMarkdownHtml } from "@/lib/markdown-dom"
+import { observeMarkdownImages, preloadAllowedImages, syncMarkdownImages } from "@/lib/markdown-image"
 import { t } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
@@ -36,23 +34,28 @@ export const Markdown = memo(function Markdown({
 }) {
   // A streamed reply is revealed at a steady pace (lib/pacing.ts); the tail animation softens each step.
   const shown = usePacedText(pace, text, !!streaming)
-  const ref = useTextReveal(shown.active, pace)
-  const [preview, setPreview] = useState<{ src: string; alt: string } | null>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const html = renderMarkdown(shown.text, { breaks, partial: shown.active, allowedImages })
 
-  // Image error events don't bubble; capture them on the container so broken external images vanish cleanly.
   useEffect(() => {
-    const el = ref.current
+    preloadAllowedImages(allowedImages)
+  }, [allowedImages])
+
+  // Reconcile HTML before useTextReveal runs so live .md-figure nodes stay mounted and sized across streaming frames.
+  useLayoutEffect(() => {
+    const el = rootRef.current
     if (!el) return
-    const onError = (e: Event) => {
-      const target = e.target as HTMLElement | null
-      if (target?.tagName !== "IMG") return
-      const figure = target.closest(".md-figure") as HTMLElement | null
-      if (figure) figure.dataset.broken = "true"
-      else target.style.display = "none"
-    }
-    el.addEventListener("error", onError, true)
-    return () => el.removeEventListener("error", onError, true)
-  }, [ref])
+    reconcileMarkdownHtml(el, html)
+    syncMarkdownImages(el, shown.active || !!streaming)
+  }, [html, shown.active, streaming])
+
+  useTextReveal(shown.active, pace, rootRef)
+
+  useEffect(() => {
+    const el = rootRef.current
+    if (!el) return
+    return observeMarkdownImages(el)
+  }, [])
 
   const onClick = (e: MouseEvent) => {
     const target = e.target as HTMLElement | null
@@ -64,36 +67,15 @@ export const Markdown = memo(function Markdown({
     const imgBtn = target?.closest("[data-img-src]") as HTMLElement | null
     if (imgBtn?.dataset.imgSrc) {
       e.preventDefault()
-      setPreview({ src: imgBtn.dataset.imgSrc, alt: imgBtn.dataset.imgAlt ?? "" })
+      openImagePreview(imgBtn.dataset.imgSrc, imgBtn.dataset.imgAlt ?? "", imgBtn)
     }
   }
 
   return (
-    <>
-      <div
-        ref={ref}
-        className={cn("markdown text-[0.875rem] pointer-coarse:text-base", className)}
-        onClick={onClick as any}
-        dangerouslySetInnerHTML={{ __html: renderMarkdown(shown.text, { breaks, partial: shown.active, allowedImages }) }}
-      />
-      <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)}>
-        <DialogContent className="sm:max-w-4xl">
-          <DialogHeader>
-            <DialogTitle className="truncate pr-6">{preview?.alt || t("common.image")}</DialogTitle>
-          </DialogHeader>
-          {preview && (
-            <div className="grid gap-3">
-              <img src={preview.src} alt={preview.alt} referrerPolicy="no-referrer" className="max-h-[72vh] w-full rounded-lg object-contain" />
-              <div className="flex justify-end">
-                <Button variant="outline" size="sm" onClick={() => openLink(preview.src).catch(() => toast.error(t("link.openFailed")))}>
-                  <ExternalLinkIcon />
-                  {t("sources.openOriginal")}
-                </Button>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-    </>
+    <div
+      ref={rootRef}
+      className={cn("markdown text-[0.875rem] pointer-coarse:text-base", className)}
+      onClick={onClick as any}
+    />
   )
 })

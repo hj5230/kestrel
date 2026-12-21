@@ -72,7 +72,7 @@ const extension: MarkedExtension = {
       const escUrl = escapeHtml(normalized)
       const escAlt = escapeHtml(alt)
       const caption = alt ? `<figcaption>${escAlt}</figcaption>` : ""
-      return `<figure class="md-figure"><button type="button" class="md-img-btn" data-img-src="${escUrl}" data-img-alt="${escAlt}"><img src="${escUrl}" alt="${escAlt}" loading="lazy" referrerpolicy="no-referrer" /></button>${caption}</figure>`
+      return `<figure class="md-figure"><button type="button" class="md-img-btn" data-img-src="${escUrl}" data-img-alt="${escAlt}"><img src="${escUrl}" alt="${escAlt}" decoding="async" referrerpolicy="no-referrer" /></button>${caption}</figure>`
     },
   },
 }
@@ -112,7 +112,7 @@ export function renderMarkdown(
     activeAllowedImages = undefined
   }
   const clean = DOMPurify.sanitize(raw, {
-    ADD_ATTR: ["target", "data-copy", "data-open-link", "data-img-src", "data-img-alt", "referrerpolicy", "loading"],
+    ADD_ATTR: ["target", "data-copy", "data-open-link", "data-img-src", "data-img-alt", "referrerpolicy", "loading", "decoding"],
   })
   const html = wrapTables(groupFigures(clean))
   // Text still being revealed changes every frame; caching it would only push finished replies out.
@@ -132,13 +132,21 @@ export function highlight(code: string, language?: string): string {
 }
 
 export function languageFromPath(p: string): string | undefined {
-  const ext = p.split(".").pop()?.toLowerCase() ?? ""
+  const base = (p.split(/[\\/]/).pop() ?? p).toLowerCase()
+  if (base === "dockerfile" || base.startsWith("dockerfile.")) return "dockerfile"
+  if (base === "makefile" || base === "gnumakefile") return "makefile"
+  const dot = base.lastIndexOf(".")
+  const ext = dot > 0 ? base.slice(dot + 1) : ""
   const map: Record<string, string> = {
-    ts: "typescript", tsx: "typescript", js: "javascript", jsx: "javascript", mjs: "javascript", cjs: "javascript",
-    py: "python", rs: "rust", go: "go", java: "java", kt: "kotlin", swift: "swift", rb: "ruby", php: "php",
-    c: "c", h: "c", cpp: "cpp", hpp: "cpp", cs: "csharp", css: "css", scss: "scss", html: "xml", xml: "xml", vue: "xml",
-    json: "json", md: "markdown", yml: "yaml", yaml: "yaml", toml: "ini", ini: "ini", sh: "bash", zsh: "bash", bash: "bash",
-    sql: "sql", lua: "lua", r: "r", diff: "diff",
+    ts: "typescript", tsx: "typescript", mts: "typescript", cts: "typescript",
+    js: "javascript", jsx: "javascript", mjs: "javascript", cjs: "javascript",
+    py: "python", rs: "rust", go: "go", java: "java", kt: "kotlin", kts: "kotlin", swift: "swift", rb: "ruby", php: "php",
+    c: "c", h: "c", cpp: "cpp", cc: "cpp", cxx: "cpp", hpp: "cpp", cs: "csharp",
+    css: "css", scss: "scss", less: "less", html: "xml", htm: "xml", xml: "xml", svg: "xml", vue: "xml", svelte: "xml",
+    json: "json", jsonl: "json", jsonc: "json", md: "markdown", markdown: "markdown", mdx: "markdown",
+    yml: "yaml", yaml: "yaml", toml: "ini", ini: "ini", cfg: "ini", conf: "ini", env: "ini", properties: "ini",
+    sh: "bash", zsh: "bash", bash: "bash", ps1: "powershell", bat: "dos", cmd: "dos",
+    sql: "sql", lua: "lua", r: "r", diff: "diff", patch: "diff", graphql: "graphql", gql: "graphql",
   }
   return map[ext]
 }

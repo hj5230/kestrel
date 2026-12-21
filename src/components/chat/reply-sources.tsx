@@ -1,15 +1,12 @@
 // Compact "Sources" bar under replies that used web search/fetch, opening a list of sources and images.
 import { useState } from "preact/hooks"
-import { ArrowUpRightIcon, ExternalLinkIcon, GlobeIcon } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { ArrowUpRightIcon, GlobeIcon } from "lucide-react"
 import { Panel } from "./pickers"
 import { stepRow } from "./step-row"
 import type { WebImage, WebSource } from "./web-media"
-import { openLink } from "@/lib/links"
+import { boxFromElement, openImagePreview } from "@/lib/file-preview"
 import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
-import { toast } from "sonner"
 
 const hostOf = (url: string) => {
   try {
@@ -21,7 +18,6 @@ const hostOf = (url: string) => {
 
 export function ReplySources({ sources, images }: { sources: WebSource[]; images: WebImage[] }) {
   const [open, setOpen] = useState(false)
-  const [preview, setPreview] = useState<WebImage | null>(null)
   const [broken, setBroken] = useState<Record<string, boolean>>({})
   if (!sources.length && !images.length) return null
   const domains = [...new Set(sources.map((s) => hostOf(s.url)))].slice(0, 3)
@@ -60,7 +56,11 @@ export function ReplySources({ sources, images }: { sources: WebSource[]; images
                   <button
                     key={img.url}
                     type="button"
-                    onClick={() => { setOpen(false); setPreview(img) }}
+                    onClick={(e) => {
+                      const box = boxFromElement(e.currentTarget)
+                      setOpen(false)
+                      openImagePreview(img.url, img.description, box)
+                    }}
                     className="h-20 w-28 shrink-0 overflow-hidden rounded-lg border bg-muted/40 transition-opacity hover:opacity-90"
                   >
                     <img
@@ -102,24 +102,6 @@ export function ReplySources({ sources, images }: { sources: WebSource[]; images
           )}
         </div>
       </Panel>
-      <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)}>
-        <DialogContent className="sm:max-w-4xl">
-          <DialogHeader>
-            <DialogTitle className="truncate pr-6">{preview?.description || t("common.image")}</DialogTitle>
-          </DialogHeader>
-          {preview && (
-            <div className="grid gap-3">
-              <img src={preview.url} alt={preview.description ?? ""} referrerPolicy="no-referrer" className="max-h-[72vh] w-full rounded-lg object-contain" />
-              <div className="flex justify-end">
-                <Button variant="outline" size="sm" onClick={() => openLink(preview.url).catch(() => toast.error(t("link.openFailed")))}>
-                  <ExternalLinkIcon />
-                  {t("sources.openOriginal")}
-                </Button>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }

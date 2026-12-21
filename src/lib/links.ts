@@ -6,13 +6,22 @@
 // by accident while reading or selecting text. Links elsewhere (settings, tool output) open on a single click.
 import { toast } from "sonner"
 import { Events, invoke } from "./application"
+import { openLocalPathPreview } from "./file-preview"
 import { t } from "./i18n"
 import { logger } from "./log"
-import { isDesktopApp, isTauri } from "./platform"
+import { isDesktopApp, isMobileApp, isTauri } from "./platform"
 
 const log = logger("links")
 const EXTERNAL = /^(https?:|mailto:)/i
-const LOCAL = /^(\/|~\/|file:\/\/)/i
+const LOCAL = /^(\/|~\/|file:\/\/|[a-z]:[\\/])/i
+
+function decodeLocalHref(href: string): string {
+  const withoutScheme = href.replace(/^file:\/\//i, "")
+  const withoutAnchor = withoutScheme.replace(/#L?\d+(?:-L?\d+)?$/i, "").replace(/#.*$/, "")
+  const decoded = decodeURI(withoutAnchor)
+  // file:///C:/foo -> /C:/foo on Windows URLs
+  return /^\/[A-Za-z]:[\\/]/.test(decoded) ? decoded.slice(1) : decoded
+}
 
 export const isExternalLink = (href: string) => EXTERNAL.test(href)
 
@@ -49,9 +58,20 @@ export function routeExternalLinks() {
       if (a.closest(".markdown") && e.detail !== 2) return
       openLink(href).catch(() => toast.error(t("link.openFailed")))
     } else if (LOCAL.test(href) && a.closest(".markdown")) {
-      // A path the agent wrote: open it on the Mac; the phone can't reach the Mac's files.
+      // Local file paths preview inline on desktop/dev; directories open in Finder/Explorer.
       e.preventDefault()
-      if (isDesktopApp) invoke(Events["app.open"], { path: decodeURI(href.replace(/^file:\/\//i, "")) }).catch(() => toast.error(t("link.openFailed")))
+      if (isMobileApp) return
+      const localPath = decodeLocalHref(href)
+      openLocalPathPreview(localPath, a)
+        .then((mode) => {
+          if (mode === "directory" && isDesktopApp) {
+            return invoke(Events["app.open"], { path: localPath })
+          }
+        })
+        .catch(() => {
+          if (isDesktopApp) invoke(Events["app.open"], { path: localPath }).catch(() => toast.error(t("link.openFailed")))
+          else toast.error(t("link.openFailed"))
+        })
     }
   })
   // The second press of a double click on a reply's link would select a word; the link opens instead.

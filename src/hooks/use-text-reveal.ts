@@ -7,6 +7,7 @@
 // outside the component (the row is re-created when the streamed message is stored). Opacity never rises along
 // the text, so Markdown that changes shape mid-stream ("**" becoming bold shifts the offsets) cannot leave older
 // text fainter than newer.
+import type { RefObject } from "preact"
 import { useLayoutEffect, useRef } from "preact/hooks"
 
 const FADE_MS = 900
@@ -98,8 +99,9 @@ function paint(root: HTMLElement, state: Reveal, now: number): boolean {
   return true
 }
 
-export function useTextReveal(active: boolean, id?: string) {
-  const ref = useRef<HTMLDivElement>(null)
+export function useTextReveal(active: boolean, id?: string, externalRef?: RefObject<HTMLDivElement | null>) {
+  const ownRef = useRef<HTMLDivElement>(null)
+  const ref = externalRef ?? ownRef
   const own = useRef<Reveal>({ length: 0, steps: [] })
   useLayoutEffect(() => {
     const root = ref.current

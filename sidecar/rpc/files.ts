@@ -5,6 +5,7 @@ import path from "node:path";
 import * as store from "../db";
 import { collapseHome, expandHome, which } from "../env";
 import { describeLocalFiles, importLocalFile } from "../uploads";
+import { inspectLocalFile } from "../file-preview";
 import type { Handler } from "./types";
 import { appInfo } from "../app-info";
 
@@ -80,6 +81,7 @@ export const fileHandlers: Record<string, Handler> = {
     if (!Array.isArray(paths) || !paths.length) return [];
     return describeLocalFiles(paths);
   },
+  "files.preview": ({ path: p }: { path: string }) => inspectLocalFile(expandHome(p)),
   /** Copies a file the desktop user picked into the session. A phone uploads bytes instead; it must not name Mac paths. */
   "files.import": ({ sessionId, path: filePath }: { sessionId: string; path: string }) => importLocalFile(appInfo().dataDir, sessionId, filePath),
   "fs.recentDirs": () => {

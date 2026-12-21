@@ -5,6 +5,7 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { AppSidebar } from "@/components/app-sidebar"
 import { CommandPalette } from "@/components/command-palette"
 import { LinkMenu } from "@/components/link-menu"
+import { MediaPreview } from "@/components/media-preview"
 import { BootScreen } from "@/components/boot-screen"
 import { PairScreen } from "@/components/pair-screen"
 import { ErrorBoundary } from "@/components/error-boundary"
@@ -65,6 +66,7 @@ export default function App() {
       <ErrorBoundary compact resetKey={paletteOpen.value}>
         <CommandPalette />
         <LinkMenu />
+        <MediaPreview />
       </ErrorBoundary>
       {/* Sonner's top offset ignores the notch and Dynamic Island; start below the safe area on the phone. */}
       <Toaster

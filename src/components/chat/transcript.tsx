@@ -18,8 +18,8 @@ import { buildItems, isDisplayRow, toRows, type Runtime, type Row } from "./tran
 import { useRowWindow } from "./use-row-window"
 import { ImageSessionContext } from "./use-image-src"
 
-/** The gap between turns: wide enough for the hover actions drawn under a prompt or a reply (26px). */
-const TURN = "mt-7"
+/** The gap between turns: wide enough for the hover actions drawn under a prompt or a reply (30px). */
+const TURN = "mt-8"
 const rowMeta = (r: Row) => ("meta" in r ? r.meta : undefined)
 const endsTurn = (r: Row) => r.k === "user" || r.k === "compaction" || r.k === "meta" || !!rowMeta(r)
 

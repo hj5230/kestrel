@@ -30,6 +30,18 @@ export interface FileAttachment {
   size: number;
 }
 
+export interface FilePreview {
+  kind: "text" | "image" | "binary" | "directory";
+  name: string;
+  path?: string;
+  mimeType: string;
+  size: number;
+  mtimeMs?: number;
+  text?: string;
+  truncated?: boolean;
+  data?: string;
+}
+
 export interface ToolCallBlock {
   type: "toolCall";
   id: string;

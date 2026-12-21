@@ -16,7 +16,7 @@ interface SelectionPopup {
   above: boolean
 }
 
-const PILL_HALF_W = 86
+const PILL_HALF_W = 62
 
 function nodeElement(node: Node | null): Element | null {
   return node instanceof Element ? node : node?.parentElement ?? null
@@ -57,7 +57,7 @@ function readDesktopPopup(container: HTMLElement): SelectionPopup | null {
 }
 
 const BTN =
-  "flex min-w-[84px] items-center justify-center gap-1.5 py-1.5 text-xs font-medium text-popover-foreground transition-colors hover:bg-accent active:bg-accent"
+  "flex items-center justify-center gap-1 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-foreground/8 hover:text-foreground active:bg-foreground/12"
 
 function useNativeSelectionMenu(containerRef: RefObject<HTMLElement | null>, onQuote: (text: string) => void) {
   const quoteTitle = t("msg.quote")
@@ -206,15 +206,15 @@ export function SelectionToolbar({
         transform: `translate(-50%, ${popup.above ? "-100%" : "0%"})`,
       }}
       onMouseDown={(e) => e.preventDefault()}
-      className="fixed z-40 grid grid-cols-[1fr_auto_1fr] items-center overflow-hidden rounded-full border bg-popover/95 text-popover-foreground shadow-lg backdrop-blur-md animate-in fade-in-0 zoom-in-95 duration-120"
+      className="fixed z-40 inline-flex items-center overflow-hidden rounded-full bg-[oklch(0.92_0_0/0.58)] text-muted-foreground shadow-[0_4px_16px_rgb(0_0_0/0.12)] backdrop-blur-xl backdrop-saturate-150 animate-in fade-in-0 zoom-in-95 duration-120 dark:bg-[oklch(0.32_0_0/0.48)] dark:shadow-[0_6px_20px_rgb(0_0_0/0.4)]"
     >
-      <button type="button" onClick={quote} className={`${BTN} pr-3 pl-3.5`}>
-        <QuoteIcon className="size-3.5 text-muted-foreground" />
+      <button type="button" onClick={quote} className={`${BTN} pr-2 pl-2.5`}>
+        <QuoteIcon className="size-3.5 shrink-0" />
         <span>{t("msg.quote")}</span>
       </button>
-      <span aria-hidden="true" className="h-4 w-px bg-border" />
-      <button type="button" onClick={copy} className={`${BTN} pr-3.5 pl-3`}>
-        <CopyIcon className="size-3.5 text-muted-foreground" />
+      <span aria-hidden="true" className="h-3.5 w-px bg-foreground/10" />
+      <button type="button" onClick={copy} className={`${BTN} pr-2.5 pl-2`}>
+        <CopyIcon className="size-3.5 shrink-0" />
         <span>{t("common.copy")}</span>
       </button>
     </div>

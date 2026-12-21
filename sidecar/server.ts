@@ -52,7 +52,8 @@ export function registerHandlers(extra: Record<string, Handler>) {
 // files.describe turns an arbitrary path into a file's name and size, so it stays on the desktop:
 // a paired phone uploads through /upload instead, and must not be able to probe the Mac's files.
 // Updating the Mac's app is the Mac's decision too.
-const localOnly = (method: string) => method.startsWith("remote.") || method === "files.describe" || method === "files.import" || method === "update.check";
+const localOnly = (method: string) =>
+  method.startsWith("remote.") || method === "files.describe" || method === "files.import" || method === "files.preview" || method === "update.check";
 
 async function dispatch(body: any, caller: Caller, headers: Record<string, string>): Promise<Response> {
   const method = String(body?.method ?? "");
