@@ -56,9 +56,10 @@ function visit(file: string, node: Node) {
   }
 }
 
-for await (const file of files.scan()) {
+for await (const rawFile of files.scan()) {
+  const file = rawFile.replace(/\\/g, "/");
   if (file.endsWith(".test.ts") || file.endsWith(".test.tsx") || file.endsWith(".d.ts")) continue;
-  visit(file, parse(await Bun.file(file).text(), {
+  visit(file, parse(await Bun.file(rawFile).text(), {
     sourceType: "module", createImportExpressions: true, plugins: file.endsWith(".tsx") ? ["typescript", "jsx"] : ["typescript"],
   }));
 }

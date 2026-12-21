@@ -44,7 +44,7 @@ const problems: string[] = [];
 for (const file of files.sort()) {
   const rel = file.split(path.sep).join("/");
   if (EXEMPT.some((e) => e.pattern.test(rel))) continue;
-  const lines = fs.readFileSync(file, "utf8").split("\n");
+  const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
   const count = lines.at(-1) === "" ? lines.length - 1 : lines.length;
   if (count > MAX_FILE) problems.push(`${rel}: ${count} lines (max ${MAX_FILE})`);
   if (rel.endsWith(".tsx")) {
