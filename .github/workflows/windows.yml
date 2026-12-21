@@ -48,8 +48,11 @@ jobs:
       - name: Run test suite on Windows
         run: npm test
 
+      - name: Run Rust unit tests on Windows
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
       - name: Build Tauri Windows app & NSIS installer
-        run: npx tauri build
+        run: bun run tauri build
 
       - name: Smoke-test compiled Windows sidecar & package artifacts
         shell: pwsh
