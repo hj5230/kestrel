@@ -18,6 +18,9 @@ import { ImageSessionContext, useImageSrc } from "./use-image-src"
 export { AssistantMeta, type TurnStats, type ReplyMeta } from "./reply-meta"
 export { MergeNote, CompactionDivider } from "./dividers"
 
+/** Optical glyph match to AddMenu's PlusIcon (Plus spans 14/24 of viewBox; Copy/Info/Pencil span 20/24). */
+export const msgActionIcon = "size-[12.5px] pointer-coarse:size-[13px]"
+
 export function CopyButton({ text }: { text: string }) {
   const [done, setDone] = useState(false)
   return (
@@ -33,7 +36,7 @@ export function CopyButton({ text }: { text: string }) {
             setTimeout(() => setDone(false), 1200)
           }}
         >
-          {done ? <CheckIcon /> : <CopyIcon />}
+          {done ? <CheckIcon className={msgActionIcon} /> : <CopyIcon className={msgActionIcon} />}
         </Button>
       </TooltipTrigger>
       <TooltipContent>{t("common.copy")}</TooltipContent>
@@ -196,7 +199,7 @@ export function UserMessage({
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="ghost" size="icon-sm" aria-label={t("msg.editResend")} onClick={() => onEdit(stored.seq, text)}>
-                <PencilIcon />
+                <PencilIcon className={msgActionIcon} />
               </Button>
             </TooltipTrigger>
             <TooltipContent>{t("msg.editResend")}</TooltipContent>
@@ -205,7 +208,7 @@ export function UserMessage({
         <Tooltip>
           <TooltipTrigger asChild>
             <Button variant="ghost" size="icon-sm" aria-label={t("msg.fork")} onClick={() => onFork(stored.seq)}>
-              <GitBranchIcon />
+              <GitBranchIcon className={msgActionIcon} />
             </Button>
           </TooltipTrigger>
           <TooltipContent>{t("msg.fork")}</TooltipContent>

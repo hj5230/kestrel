@@ -10,7 +10,7 @@ import { formatCost, formatTokens, clockTime } from "@/lib/format"
 import { findModel, providerName } from "@/lib/application/state"
 import { cn } from "@/lib/utils"
 import { locale, t, type MessageKey } from "@/lib/i18n"
-import { CopyButton } from "./messages"
+import { CopyButton, msgActionIcon } from "./messages"
 
 /** Totals for everything the agent did between the user's message and this reply. */
 export interface TurnStats {
@@ -50,7 +50,7 @@ export function AssistantMeta({ meta, hover, onFork }: { meta: ReplyMeta; hover?
         <Tooltip>
           <TooltipTrigger asChild>
             <Button variant="ghost" size="icon-sm" aria-label={t("msg.fork")} onClick={() => onFork(meta.seq)}>
-              <GitBranchIcon />
+              <GitBranchIcon className={msgActionIcon} />
             </Button>
           </TooltipTrigger>
           <TooltipContent>{t("msg.fork")}</TooltipContent>
@@ -63,7 +63,7 @@ export function AssistantMeta({ meta, hover, onFork }: { meta: ReplyMeta; hover?
         sheetClassName="p-0 pb-[max(0.5rem,var(--inset-bottom))]"
         trigger={
           <Button variant="ghost" size="icon-sm" aria-label={t("meta.details")} title={t("meta.details")}>
-            <InfoIcon />
+            <InfoIcon className={msgActionIcon} />
           </Button>
         }
       >

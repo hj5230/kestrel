@@ -5,7 +5,6 @@ import { cn } from "@/lib/utils"
 
 const FLIP_IN_MS = 440
 const FLIP_OUT_MS = 360
-const WIDTH_MS = 420
 const EASE_IN = "cubic-bezier(0.16, 1, 0.3, 1)"
 const EASE_OUT = "cubic-bezier(0.32, 0, 0.2, 1)"
 
@@ -26,6 +25,7 @@ export function FlipLabel({ text, className }: { text: string; className?: strin
   const outerRef = useRef<HTMLSpanElement>(null)
   const outRef = useRef<HTMLSpanElement>(null)
   const inRef = useRef<HTMLSpanElement>(null)
+  const inTextRef = useRef<HTMLSpanElement>(null)
   const animsRef = useRef<Animation[]>([])
   const [state, setState] = useState<FlipState>({ curr: text, prev: null, rev: 0, snap: null })
 
@@ -63,6 +63,7 @@ export function FlipLabel({ text, className }: { text: string; className?: strin
     if (state.rev === 0 || !state.snap) return
     const outerEl = outerRef.current
     const inEl = inRef.current
+    const inTextEl = inTextRef.current
     const outEl = outRef.current
     const reduced =
       !outerEl ||
@@ -75,14 +76,21 @@ export function FlipLabel({ text, className }: { text: string; className?: strin
       return
     }
 
+    // Measure outerEl's exact post-flex target width while inTextEl is whitespace-nowrap (no mid-flight
+    // text-overflow: ellipsis eating the trailing glyph and popping open when width finishes).
     const { fromWidth, fromTransform, fromOpacity } = state.snap
-    const toWidth = inEl.getBoundingClientRect().width
+    const toWidth = outerEl.getBoundingClientRect().width
+    if (inTextEl && inTextEl.scrollWidth > Math.ceil(toWidth) + 1) {
+      inTextEl.style.width = `${toWidth}px`
+      inTextEl.style.overflow = "hidden"
+      inTextEl.style.textOverflow = "ellipsis"
+    }
     const active: Animation[] = []
 
     if (fromWidth > 0 && toWidth > 0 && Math.abs(fromWidth - toWidth) > 0.5) {
       active.push(
         outerEl.animate([{ width: `${fromWidth}px` }, { width: `${toWidth}px` }], {
-          duration: WIDTH_MS,
+          duration: FLIP_IN_MS,
           easing: EASE_IN,
         }),
       )
@@ -109,15 +117,21 @@ export function FlipLabel({ text, className }: { text: string; className?: strin
       { duration: FLIP_IN_MS, easing: EASE_IN },
     )
     inAnim.onfinish = () => {
+      if (inTextEl) {
+        inTextEl.style.width = ""
+        inTextEl.style.overflow = ""
+        inTextEl.style.textOverflow = ""
+      }
       setState((s) => (s.rev === rev && s.prev !== null ? { ...s, prev: null, snap: null } : s))
     }
     active.push(inAnim)
     animsRef.current = active
   }, [state.rev])
 
+  const transitioning = state.prev !== null
   return (
-    <span ref={outerRef} className="relative inline-block max-w-full min-w-0 overflow-hidden">
-      {state.prev !== null && (
+    <span ref={outerRef} className="relative block min-w-0 overflow-hidden">
+      {transitioning && (
         <span
           ref={outRef}
           key={`out-${state.rev}`}
@@ -127,8 +141,10 @@ export function FlipLabel({ text, className }: { text: string; className?: strin
           <span className={cn("block", className)}>{state.prev}</span>
         </span>
       )}
-      <span ref={inRef} key={`in-${state.rev}`} className="block w-fit max-w-full truncate">
-        <span className={cn("block truncate", className)}>{state.curr}</span>
+      <span ref={inRef} key={`in-${state.rev}`} className="block min-w-0">
+        <span ref={inTextRef} className={cn("block", transitioning ? "whitespace-nowrap" : "truncate", className)}>
+          {state.curr}
+        </span>
       </span>
     </span>
   )

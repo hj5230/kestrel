@@ -1,6 +1,6 @@
 // One group of the list: its label, which folds the group, and its sessions with their forks under them.
 import type { ComponentChildren } from "preact"
-import { ChevronRightIcon } from "lucide-react"
+import { ChevronDownIcon } from "lucide-react"
 import type { SessionInfo } from "@shared/protocol"
 import { SidebarGroup, SidebarGroupContent, SidebarMenu } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
@@ -55,13 +55,13 @@ export function SessionGroupView({
       <div className="group/label flex items-center gap-0.5 pr-px pointer-coarse:-mr-px pointer-coarse:pr-0">
         <button
           type="button"
-          className="flex min-h-7 min-w-0 flex-1 items-center gap-1 rounded-md px-2.5 py-1 text-left text-xs font-medium text-muted-foreground outline-none hover:bg-sidebar-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:min-h-11"
+          className="flex min-h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md px-2.5 py-1 text-left text-xs font-medium text-muted-foreground outline-none transition-colors hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:min-h-10"
           aria-expanded={open}
           title={group.title !== group.label ? group.title : undefined}
           onClick={onToggle}
         >
-          <ChevronRightIcon className={cn("size-3 shrink-0 transition-transform duration-150", open && "rotate-90")} />
           <span className="truncate">{group.label}</span>
+          <ChevronDownIcon className={cn("size-3 shrink-0 opacity-70 transition-transform duration-150", !open && "-rotate-90")} />
         </button>
         {labelEnd}
       </div>
