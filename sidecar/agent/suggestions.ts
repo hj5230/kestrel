@@ -1,6 +1,7 @@
-// Predicts the user's next 3 likely prompts after an assistant turn finishes, running inside a standard
-// child SessionRunner (`profile: "predictor"`) with its own system prompt and `submit_suggestions` tool.
-import type { ChatMessage } from "../../shared/protocol";
+// Predicts the user's next 3 likely prompts immediately once an assistant turn finishes, running inside a
+// standard child SessionRunner (`profile: "predictor"`) with its own system prompt and `submit_suggestions` tool,
+// and persisting the result directly on the session record until session history changes.
+import type { ChatMessage, ThinkingLevel } from "../../shared/protocol";
 import * as store from "../db";
 import { emit } from "../hub";
 import { logger } from "../log";
@@ -16,7 +17,12 @@ const log = logger("predictor");
 
 store.onSettingsChanged(() => {
   if (!store.isDbOpen() || store.getSettings().suggestionsBeta) return;
-  for (const r of runners.values()) clearSuggestions(r);
+  for (const r of runners.values()) {
+    if (r.suggestionAbort) {
+      r.suggestionAbort.abort();
+      r.suggestionAbort = null;
+    }
+  }
 });
 
 function extractText(m: ChatMessage): string {
@@ -58,32 +64,35 @@ function fallbackLinesFromText(raw: string): string[] {
   return normalizeSuggestions(lines);
 }
 
-export function clearSuggestions(runner: SessionRunner, broadcast = true) {
-  if (runner.suggestionTimer) {
-    clearTimeout(runner.suggestionTimer);
-    runner.suggestionTimer = null;
-  }
+export function clearSuggestions(runner: SessionRunner, opts: { persist?: boolean; broadcast?: boolean } = {}) {
+  const { persist = true, broadcast = true } = opts;
   if (runner.suggestionAbort) {
     runner.suggestionAbort.abort();
     runner.suggestionAbort = null;
   }
-  if (runner.suggestions.length > 0) {
-    runner.suggestions = [];
-    if (broadcast) emit({ type: "suggestions_updated", sessionId: runner.id, suggestions: [] });
+  const had = runner.suggestions.length > 0;
+  runner.suggestions = [];
+  if (persist && store.isDbOpen()) {
+    try {
+      const cur = store.getSession(runner.id);
+      if (cur && (had || (cur.suggestions?.length ?? 0) > 0)) {
+        store.updateSession(runner.id, { suggestions: [] }, false);
+        if (broadcast) emit({ type: "suggestions_updated", sessionId: runner.id, suggestions: [] });
+        return;
+      }
+    } catch {}
   }
+  if (had && broadcast) emit({ type: "suggestions_updated", sessionId: runner.id, suggestions: [] });
 }
 
-export function scheduleSuggestions(runner: SessionRunner, delayMs = 25) {
-  clearSuggestions(runner, false);
+/** Invoked immediately once at the end of a completed main-session turn. */
+export function triggerSuggestions(runner: SessionRunner) {
+  clearSuggestions(runner, { persist: false, broadcast: false });
   if (process.env.NODE_ENV === "test" && !(runner as any).enableAutoSuggestionsInTest) return;
   const settings = store.getSettings();
   if (!settings.suggestionsBeta || settings.suggestionModel === "off") return;
   if (runner.agent.streamFn !== runner.defaultStreamFn && !(runner as any).customPredictorStreamFn) return;
-  runner.suggestionTimer = setTimeout(() => {
-    runner.suggestionTimer = null;
-    void generateSuggestions(runner);
-  }, delayMs);
-  runner.suggestionTimer.unref?.();
+  void generateSuggestions(runner);
 }
 
 export async function generateSuggestions(runner: SessionRunner): Promise<string[]> {
@@ -107,10 +116,12 @@ export async function generateSuggestions(runner: SessionRunner): Promise<string
 
   let modelRef: { providerId: string; modelId: string };
   let efforts: string[] | null | undefined;
+  let effortDefault: string | null | undefined;
   try {
     const picked = sideModel(settings.suggestionModel, parent);
     modelRef = { providerId: picked.providerId, modelId: picked.modelId };
     efforts = picked.config.efforts;
+    effortDefault = picked.config.effortDefault;
   } catch {
     const def = defaultModel();
     if (!def.providerId || !def.modelId || !isModelUsable(def.providerId, def.modelId)) return [];
@@ -118,9 +129,19 @@ export async function generateSuggestions(runner: SessionRunner): Promise<string
   }
   if (!isModelUsable(modelRef.providerId, modelRef.modelId)) return [];
 
+  // Prefer fast low/minimal effort when explicitly supported; never force "none" which some reasoning APIs reject with tools.
+  const sameModel = modelRef.providerId === parent.providerId && modelRef.modelId === parent.modelId;
+  const fastEffort: ThinkingLevel = efforts?.includes("minimal")
+    ? "minimal"
+    : efforts?.includes("low")
+      ? "low"
+      : sameModel
+        ? parent.thinking
+        : ((effortDefault as ThinkingLevel | undefined) ?? settings.defaultThinking);
+
   const ac = new AbortController();
   runner.suggestionAbort = ac;
-  const lowEffort = efforts?.includes("none") ? "none" : (efforts?.[0] as any) ?? "off";
+  const t0 = Date.now();
 
   let childId: string | null = null;
   try {
@@ -131,13 +152,12 @@ export async function generateSuggestions(runner: SessionRunner): Promise<string
       cwd: parent.cwd,
       providerId: modelRef.providerId,
       modelId: modelRef.modelId,
-      thinking: lowEffort,
+      thinking: fastEffort,
       permissionMode: "bypass",
     });
     childId = childInfo.id;
     const child = new SessionRunner(childInfo, runner);
     child.routineContext = { callerTag: "predictor", allowJournalWrite: false, unattended: true, profile: "predictor" };
-    // Inherit custom streamFn in unit tests when parent uses an injected mock streamFn.
     if ((runner as any).customPredictorStreamFn) child.agent.streamFn = (runner as any).customPredictorStreamFn;
     runners.set(childInfo.id, child);
 
@@ -164,13 +184,15 @@ export async function generateSuggestions(runner: SessionRunner): Promise<string
       if (last?.role === "assistant") suggestions = fallbackLinesFromText(extractText(last));
     }
 
-    if (suggestions.length && !ac.signal.aborted && !runner.busy && runner.queued.length === 0) {
+    if (suggestions.length && !ac.signal.aborted && store.isDbOpen() && !runner.busy && runner.queued.length === 0) {
       runner.suggestions = suggestions;
+      store.updateSession(runner.id, { suggestions }, false);
       emit({ type: "suggestions_updated", sessionId: runner.id, suggestions });
+      log.info("prediction finished", { sessionId: runner.id, model: modelRef.modelId, count: suggestions.length, ms: Date.now() - t0 });
     }
     return suggestions;
   } catch (e) {
-    if (!ac.signal.aborted && store.isDbOpen()) log.debug("prediction skipped", { sessionId: runner.id, error: e });
+    if (!ac.signal.aborted && store.isDbOpen()) log.warn("prediction failed", { sessionId: runner.id, model: modelRef.modelId, error: e });
     return [];
   } finally {
     if (childId) {

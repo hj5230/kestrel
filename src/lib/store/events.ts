@@ -152,7 +152,13 @@ export function applyServerEvent(e: SequencedServerEvent) {
       patchDetail(e.sessionId, (d) => ({ ...d, phase: e.phase }))
       break
     case "suggestions_updated":
-      patchDetail(e.sessionId, (d) => ({ ...d, suggestions: e.suggestions }))
+      sessions.value = sessions.value.map((s) => (s.id === e.sessionId ? { ...s, suggestions: e.suggestions } : s))
+      patchDetail(e.sessionId, (d) => ({
+        ...d,
+        session: { ...d.session, suggestions: e.suggestions },
+        suggestions: e.suggestions,
+      }))
+      persistDetail(e.sessionId)
       break
     case "mcp_status":
       mcpServers.value = e.servers

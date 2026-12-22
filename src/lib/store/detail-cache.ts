@@ -14,6 +14,7 @@ export interface CachedDetail {
   session: SessionInfo
   messages: StoredMessage[]
   compactions: CompactionInfo[]
+  suggestions?: string[]
   hasOlder: boolean
   savedAt: number
 }

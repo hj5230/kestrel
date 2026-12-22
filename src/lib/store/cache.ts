@@ -104,6 +104,7 @@ export function buildDetailFromCache(d: NonNullable<CachedMacSnapshot["activeDet
     phase: null,
     runningTools: {},
     queued: [],
+    suggestions: d.session.suggestions ?? [],
     compacting: false,
   }
 }

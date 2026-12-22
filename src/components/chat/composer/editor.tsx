@@ -2,8 +2,8 @@
 // DOM, selection, undo and composition. External replacements are explicit, not a controlled-DOM rerender.
 import { useLayoutEffect, useRef } from "preact/hooks"
 import type { RefObject } from "preact"
-import { Annotation, EditorSelection, EditorState, Prec, RangeSetBuilder, StateEffect, StateField, Transaction } from "@codemirror/state"
-import { Decoration, type DecorationSet, drawSelection, EditorView, keymap } from "@codemirror/view"
+import { Annotation, Compartment, EditorSelection, EditorState, Prec, RangeSetBuilder, StateEffect, StateField, Transaction } from "@codemirror/state"
+import { Decoration, type DecorationSet, drawSelection, EditorView, keymap, placeholder as hint } from "@codemirror/view"
 import { defaultKeymap, history, historyKeymap, isolateHistory } from "@codemirror/commands"
 import { deleteMarkupBackward } from "@codemirror/lang-markdown"
 import { indentUnit } from "@codemirror/language"
@@ -99,7 +99,8 @@ export function Editor(props: Props) {
   const host = useRef<HTMLDivElement>(null)
   const latest = useRef(props)
   latest.current = props
-  const label = props.placeholder ?? t("composer.placeholder")
+  const placeholderConfig = useRef(new Compartment())
+  const label = props.placeholder || t("composer.placeholder")
   useLayoutEffect(() => {
     let view!: EditorView
     let wasEmpty = latest.current.initialText.length === 0
@@ -124,6 +125,7 @@ export function Editor(props: Props) {
       state: EditorState.create({ doc: latest.current.initialText, extensions: [
         markdown(), codeColors, livePreview, acceptRevealField, history(), drawSelection(), EditorView.lineWrapping,
         indentUnit.of("  "),
+        placeholderConfig.current.of(latest.current.placeholder ? hint(latest.current.placeholder) : []),
         EditorView.contentAttributes.of({ "aria-label": label, "data-slot": "composer-input", spellcheck: "false", autocapitalize: "sentences" }),
         EditorView.exceptionSink.of((error) => logger("composer").error("editor extension failed", { error })),
         Prec.highest(EditorView.domEventHandlers({
@@ -164,5 +166,10 @@ export function Editor(props: Props) {
       view.destroy()
     }
   }, [])
+  useLayoutEffect(() => {
+    props.editor.current?.dispatch({
+      effects: placeholderConfig.current.reconfigure(props.placeholder ? hint(props.placeholder) : []),
+    })
+  }, [props.placeholder])
   return <div ref={host} className="composer-editor min-w-0 flex-1" />
 }

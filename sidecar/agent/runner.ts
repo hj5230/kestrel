@@ -29,7 +29,7 @@ export function peekRunner(id: string): SessionRunner | undefined {
 export function dropRunner(id: string) {
   const r = runners.get(id);
   if (r) {
-    clearSuggestions(r, false);
+    clearSuggestions(r, { persist: false, broadcast: false });
     r.abort();
     runners.delete(id);
   }
@@ -43,6 +43,7 @@ export function sessionDetail(id: string, opts?: { remote?: boolean; query?: Det
   // Read the event sequence first: anything emitted while the snapshot is built is replayed on top of it, never lost.
   const eventSeq = currentSeq();
   const { messages, window } = selectMessages(id, opts?.query);
+  const persistedSuggestions = r ? r.suggestions : (info.suggestions ?? []);
   return {
     session: info,
     messages: opts?.remote ? messages.map(slimMessage) : messages,
@@ -53,7 +54,7 @@ export function sessionDetail(id: string, opts?: { remote?: boolean; query?: Det
     phase: r?.phase ?? null,
     runningTools: r?.runningTools ?? {},
     queued: r?.queued.snapshot() ?? [],
-    suggestions: store.getSettings().suggestionsBeta ? (r?.suggestions ?? []) : [],
+    suggestions: store.getSettings().suggestionsBeta ? persistedSuggestions : [],
     compacting: r?.compacting ?? false,
     eventSeq,
     ...(window ? { window } : {}),

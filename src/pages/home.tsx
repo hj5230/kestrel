@@ -100,6 +100,7 @@ export function HomeView() {
               draftKey={draftKeyForHost("home")}
               vision={findModel(model.providerId, model.modelId)?.vision ?? true}
               onSubmit={start}
+              placeholder={t("home.placeholder")}
               folder={{ value: cwd, onChange: setCwd }}
               toolbarStart={<PermissionPicker value={perm} onChange={setPerm} />}
               toolbarEnd={

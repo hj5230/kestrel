@@ -164,7 +164,7 @@ export const zhCN: Record<MessageKey, string> = {
   "home.noModels": "还没有可用的模型",
   "home.noModelsDesc": "添加 Anthropic、OpenAI、Gemini、DeepSeek、OpenRouter、Ollama 或任意 OpenAI 兼容的服务后即可开始。",
   "home.addProvider": "添加模型供应商",
-  "home.placeholder": "描述你的任务…",
+  "home.placeholder": "Ask Anything",
 
   "notify.approval": "需要你确认",
   "notify.question": "Kestrel 有问题想问你",
@@ -242,6 +242,7 @@ export const zhCN: Record<MessageKey, string> = {
   "composer.kind.file": "文件",
   "composer.imageTooLarge": "图片过大，无法发送（最大 64 MB）",
   "composer.placeholder": "回复…  / 命令，@ 文件",
+  "composer.fillCue": "填入",
   "composer.add": "添加",
   "composer.addImage": "添加图片",
   "composer.addFile": "添加文件",

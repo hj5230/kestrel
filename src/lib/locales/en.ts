@@ -162,7 +162,7 @@ export const en = {
   "home.noModels": "No models available yet",
   "home.noModelsDesc": "Add Anthropic, OpenAI, Gemini, DeepSeek, OpenRouter, Ollama or any OpenAI-compatible service to get started.",
   "home.addProvider": "Add a model provider",
-  "home.placeholder": "Describe a task…",
+  "home.placeholder": "Ask Anything",
 
   "notify.approval": "Approval needed",
   "notify.question": "Kestrel has a question",
@@ -240,6 +240,7 @@ export const en = {
   "composer.kind.file": "File",
   "composer.imageTooLarge": "This image is too large to send (max 64 MB)",
   "composer.placeholder": "Reply…  / commands, @ files",
+  "composer.fillCue": "Fill",
   "composer.add": "Add",
   "composer.addImage": "Add images",
   "composer.addFile": "Add file",

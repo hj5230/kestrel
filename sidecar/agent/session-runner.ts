@@ -41,7 +41,6 @@ export class SessionRunner {
   readonly queued: MessageQueue;
   suggestions: string[] = [];
   suggestionAbort: AbortController | null = null;
-  suggestionTimer: ReturnType<typeof setTimeout> | null = null;
   streaming: AssistantMsg | null = null;
   phase: RunPhase | null = null;
   runningTools: SessionDetail["runningTools"] = {};
@@ -61,6 +60,7 @@ export class SessionRunner {
     this.id = info.id;
     this.parent = parent;
     this.rootId = parent ? parent.rootId : info.id;
+    this.suggestions = info.suggestions ?? [];
     this.loadCompaction();
     const messages = store.loadMessages(info.id).map((s) => s.message as AgentMessage);
     this.recallState = hydrateRecallWindowState(messages as ChatMessage[], this.compaction?.cutSeq ?? 0);
@@ -213,7 +213,7 @@ export class SessionRunner {
 
   abort() {
     log.info("stop requested", { sessionId: this.id, queued: this.queued.length, tools: Object.keys(this.runningTools).length });
-    clearSuggestions(this);
+    clearSuggestions(this, { persist: false, broadcast: false });
     this.stopRequested = true;
     for (const a of approvals.values()) if (a.owner === this) a.resolve({ decision: "deny", reason: "aborted" });
     for (const q of pendingQuestions.values()) if (q.owner === this) q.resolve(null);
@@ -256,6 +256,7 @@ export class SessionRunner {
   /** Adds a message that is not a turn (a merge note): stored, in the model's context, no run started. */
   appendNote(msg: ChatMessage) {
     if (this.busy) throw new Error(st("sessionBusy"));
+    clearSuggestions(this);
     const stored = store.appendMessage(this.id, msg);
     this.agent.state.messages = [...this.agent.state.messages, msg as AgentMessage];
     emit({ type: "message_appended", sessionId: this.id, stored });
@@ -264,7 +265,6 @@ export class SessionRunner {
 
   async manualCompact(instructions?: string) {
     if (this.busy) throw new Error(st("sessionBusyCompact"));
-    clearSuggestions(this);
     setup.prepare(this);
     await context.compact(this, { auto: false, instructions, full: true });
   }
@@ -272,6 +272,7 @@ export class SessionRunner {
   reloadFromDb() {
     if (this.busy) return;
     this.agent.state.messages = store.loadMessages(this.id).map((s) => s.message as AgentMessage);
+    this.suggestions = store.getSession(this.id)?.suggestions ?? [];
     this.loadCompaction();
   }
 

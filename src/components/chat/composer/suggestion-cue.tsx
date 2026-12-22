@@ -1,11 +1,13 @@
 // Gray predicted next-prompt cue inside an empty composer:
 // - Initial appearance reuses the body LLM streaming reveal (`useTextReveal`).
-// - Up/Down cycling reuses the interruptible WAAPI vertical roll (`FlipLabel` physics).
-// - Tab accept inserts into CodeMirror with staggered left-to-right reveal decorations.
+// - Up/Down cycling (and vertical thumb flick on mobile) reuses the interruptible WAAPI vertical roll (`FlipLabel`).
+// - Tab / mobile Fill inserts into CodeMirror with staggered left-to-right reveal decorations.
 import type { RefObject } from "preact"
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks"
+import { ChevronsUpDownIcon } from "lucide-react"
 import type { EditorView } from "@codemirror/view"
 import { useTextReveal } from "@/hooks/use-text-reveal"
+import { t } from "@/lib/i18n"
 import { isTouch } from "@/lib/platform"
 import { acceptSuggestionText } from "./editor"
 
@@ -24,6 +26,7 @@ export interface SuggestionCueOptions {
   disabled?: boolean
   expanded?: boolean
   editor: RefObject<EditorView | null>
+  stageRef?: RefObject<HTMLDivElement | null>
   onAccept: (value: string) => void
 }
 
@@ -86,6 +89,40 @@ export function useSuggestionCue(opts: SuggestionCueOptions): SuggestionCueState
   }
 
   const dismiss = () => setSel({ key: batchKey, index: safeIndex, dir: active.dir, dismissed: true })
+
+  // Mobile: vertical thumb flick on the empty input stage rolls predictions like an iOS picker drum
+  // without opening the keyboard, while normal taps pass straight through to focus the editor.
+  const cycleRef = useRef(cycle)
+  cycleRef.current = cycle
+  useEffect(() => {
+    const el = opts.stageRef?.current
+    if (!isTouch || !visible || total <= 1 || !el) return
+    let startX = 0
+    let startY = 0
+    let triggered = false
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return
+      startX = e.touches[0].clientX
+      startY = e.touches[0].clientY
+      triggered = false
+    }
+    const onMove = (e: TouchEvent) => {
+      if (triggered || e.touches.length !== 1) return
+      const dx = e.touches[0].clientX - startX
+      const dy = e.touches[0].clientY - startY
+      if (Math.abs(dy) > 16 && Math.abs(dy) > Math.abs(dx) * 1.3) {
+        triggered = true
+        e.preventDefault()
+        cycleRef.current(dy < 0 ? 1 : -1)
+      }
+    }
+    el.addEventListener("touchstart", onStart, { passive: true })
+    el.addEventListener("touchmove", onMove, { passive: false })
+    return () => {
+      el.removeEventListener("touchstart", onStart)
+      el.removeEventListener("touchmove", onMove)
+    }
+  }, [visible, total, opts.stageRef])
 
   return { visible, batchKey, current, index: safeIndex, total, dir: active.dir, accept, cycle, dismiss }
 }
@@ -208,40 +245,41 @@ function CueStage({ state }: { state: SuggestionCueState }) {
         </span>
       </div>
       <div className="composer-cue-meta">
-        {total > 1 &&
-          (isTouch ? (
+        {isTouch ? (
+          <>
+            {total > 1 && (
+              <button
+                type="button"
+                tabIndex={-1}
+                className="composer-cue-touch-cycle pointer-events-auto"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  cycle(1)
+                }}
+              >
+                <span>{index + 1}/{total}</span>
+                <ChevronsUpDownIcon className="size-3 opacity-70" />
+              </button>
+            )}
             <button
               type="button"
               tabIndex={-1}
-              className="composer-cue-chip pointer-events-auto"
-              onMouseDown={(e) => e.preventDefault()}
+              className="composer-cue-touch-fill pointer-events-auto"
+              onPointerDown={(e) => e.preventDefault()}
               onClick={(e) => {
                 e.stopPropagation()
-                cycle(1)
+                accept()
               }}
             >
-              {index + 1}/{total}
+              {t("composer.fillCue")}
             </button>
-          ) : (
-            <span className="composer-cue-count">
-              ↑↓ {index + 1}/{total}
-            </span>
-          ))}
-        {isTouch ? (
-          <button
-            type="button"
-            tabIndex={-1}
-            className="composer-cue-chip pointer-events-auto"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={(e) => {
-              e.stopPropagation()
-              accept()
-            }}
-          >
-            Tab
-          </button>
+          </>
         ) : (
-          <kbd className="composer-cue-kbd">Tab</kbd>
+          <>
+            {total > 1 && <span className="composer-cue-count">↑↓ {index + 1}/{total}</span>}
+            <kbd className="composer-cue-kbd">Tab</kbd>
+          </>
         )}
       </div>
     </div>

@@ -8,7 +8,7 @@ import type { SessionRunner } from "./session-runner";
 import * as setup from "./setup";
 import * as context from "./context";
 import { appendStopMarker } from "./stop-marker";
-import { clearSuggestions, scheduleSuggestions } from "./suggestions";
+import { clearSuggestions, triggerSuggestions } from "./suggestions";
 import { logger } from "../log";
 
 const log = logger("agent");
@@ -20,7 +20,7 @@ function syncStoppedTranscript(runner: SessionRunner, startSeq: number) {
   runner.emitSession();
 }
 
-async function run(runner: SessionRunner, fn: () => Promise<void>): Promise<{ started: boolean; abortedUnacked: boolean }> {
+async function run(runner: SessionRunner, fn: () => Promise<void>): Promise<{ started: boolean; ok: boolean; abortedUnacked: boolean }> {
   if (!runner.parent) clearSuggestions(runner);
   runner.stopRequested = false;
   let started = false;
@@ -30,7 +30,7 @@ async function run(runner: SessionRunner, fn: () => Promise<void>): Promise<{ st
     await shellEnvReady();
     if (runner.stopRequested) {
       syncStoppedTranscript(runner, startSeq);
-      return { started: false, abortedUnacked: runner.queued.hasUnackedSending };
+      return { started: false, ok: false, abortedUnacked: runner.queued.hasUnackedSending };
     }
     setup.prepare(runner);
     started = true;
@@ -84,7 +84,7 @@ async function run(runner: SessionRunner, fn: () => Promise<void>): Promise<{ st
       runner.overflowRetried = false;
       runner.streaming = null;
       runner.runningTools = {};
-      return { started, abortedUnacked: false };
+      return { started, ok: false, abortedUnacked: false };
     }
     if (runner.stopRequested) {
       syncStoppedTranscript(runner, startSeq);
@@ -100,10 +100,9 @@ async function run(runner: SessionRunner, fn: () => Promise<void>): Promise<{ st
     if (s?.kind === "main") {
       recordTurnMemorySummary(runner.id, startSeq);
       emit({ type: "run_finished", sessionId: runner.id, title: s.title || st("sessionFallback"), ok });
-      if (ok && !runner.stopRequested && runner.queued.length === 0) scheduleSuggestions(runner);
     }
   }
-  return { started, abortedUnacked: runner.stopRequested && runner.queued.hasUnackedSending };
+  return { started, ok, abortedUnacked: runner.stopRequested && runner.queued.hasUnackedSending };
 }
 
 function recordTurnMemorySummary(sessionId: string, startSeq: number) {
@@ -136,7 +135,7 @@ function recordTurnMemorySummary(sessionId: string, startSeq: number) {
 }
 
 export function start(runner: SessionRunner, fn: () => Promise<void>): Promise<void> {
-  let outcome: { started: boolean; abortedUnacked: boolean } = { started: false, abortedUnacked: false };
+  let outcome: { started: boolean; ok: boolean; abortedUnacked: boolean } = { started: false, ok: false, abortedUnacked: false };
   const p = run(runner, fn)
     .then((res) => { outcome = res; })
     .finally(() => {
@@ -162,6 +161,9 @@ export function start(runner: SessionRunner, fn: () => Promise<void>): Promise<v
       }
       // Startup failed or a claimed entry was aborted before delivery: pause any remaining entries safely.
       runner.queued.pause();
+      if (outcome.started && outcome.ok && !runner.parent && !runner.stopRequested && runner.queued.length === 0 && store.isDbOpen()) {
+        triggerSuggestions(runner);
+      }
     });
   runner.runPromise = p;
   return p;

@@ -32,7 +32,7 @@ export function cachedToDetailState(cached: CachedDetail): DetailState {
     phase: null,
     runningTools: {},
     queued: [],
-    suggestions: [],
+    suggestions: cached.suggestions ?? cached.session.suggestions ?? [],
     compacting: false,
   }
 }
@@ -195,6 +195,13 @@ export function persistDetail(id: string) {
     const fp = pairedMac.peek()?.fingerprint
     const d = details.get(id)?.peek()
     if (!fp || !d) return
-    void writeDetail(fp, id, { session: d.session, messages: stored(d.messages), compactions: d.compactions, hasOlder: !!d.hasOlder, savedAt: Date.now() })
+    void writeDetail(fp, id, {
+      session: d.session,
+      messages: stored(d.messages),
+      compactions: d.compactions,
+      suggestions: d.suggestions ?? [],
+      hasOlder: !!d.hasOlder,
+      savedAt: Date.now(),
+    })
   }, PERSIST_MS))
 }

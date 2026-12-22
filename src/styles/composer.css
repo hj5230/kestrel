@@ -10,7 +10,7 @@
 .composer-editor .cm-line { padding: 0 2px 0 16px; }
 .composer-editor .cm-cursor, .composer-editor .cm-dropCursor { border-left-color: var(--foreground); }
 .composer-editor .cm-selectionBackground, .composer-editor .cm-editor.cm-focused .cm-selectionBackground { background: color-mix(in oklch, var(--primary) 25%, transparent); }
-.composer-editor .cm-placeholder { display: none; }
+.composer-editor .cm-placeholder { color: var(--muted-foreground); opacity: 0.65; pointer-events: none; }
 @keyframes cm-accept-reveal {
     from { opacity: 0.1; }
     to { opacity: 1; }
@@ -69,8 +69,7 @@
 .composer-cue-count {
     font-variant-numeric: tabular-nums;
 }
-.composer-cue-kbd,
-.composer-cue-chip {
+.composer-cue-kbd {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -85,9 +84,40 @@
     font-variant-numeric: tabular-nums;
     color: color-mix(in oklch, var(--muted-foreground) 78%, transparent);
 }
-.composer-cue-chip {
-    height: 22px;
-    padding: 0 7px;
+.composer-cue-touch-cycle,
+.composer-cue-touch-fill {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    height: 24px;
+    border-radius: 9999px;
+    font-family: var(--font-sans);
+    font-size: 11.5px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    transition: transform 120ms ease-out, opacity 120ms ease-out;
+}
+.composer-cue-touch-cycle::after,
+.composer-cue-touch-fill::after {
+    content: "";
+    position: absolute;
+    inset: -8px -4px;
+}
+.composer-cue-touch-cycle {
+    padding: 0 5px;
+    color: color-mix(in oklch, var(--muted-foreground) 72%, transparent);
+}
+.composer-cue-touch-fill {
+    padding: 0 9px;
+    background: color-mix(in oklch, var(--muted) 88%, transparent);
+    color: color-mix(in oklch, var(--foreground) 76%, transparent);
+}
+.composer-cue-touch-cycle:active,
+.composer-cue-touch-fill:active {
+    transform: scale(0.94);
+    opacity: 0.72;
 }
 .composer-editor .cm-md-marker { color: var(--muted-foreground); font-weight: 400; font-style: normal; }
 .composer-editor .cm-md-strong { font-weight: 700; }

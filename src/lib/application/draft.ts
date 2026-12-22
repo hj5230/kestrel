@@ -44,7 +44,7 @@ export async function sendDraft({ sessionId, text, images, files, seq, mode }: D
     tempSeq = nextOptimisticSeq--
     const now = Date.now()
     const optimistic = buildOptimisticPrompt(tempSeq, { text, images, files })
-    const runningSession: SessionInfo = { ...cur.session, status: "running", updatedAt: now, lastUserAt: now }
+    const runningSession: SessionInfo = { ...cur.session, status: "running", updatedAt: now, lastUserAt: now, suggestions: [] }
     upsertSession(runningSession)
     patchDetail(sessionId, (d) => ({
       ...d,

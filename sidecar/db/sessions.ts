@@ -18,6 +18,7 @@ export const rowToSession = (r: any): SessionInfo => ({
   updatedAt: r.updated_at,
   lastUserAt: Math.max(r.created_at, r.last_user_at ?? 0),
   unread: !!r.unread,
+  suggestions: json(r.suggestions, []),
   status: r.status,
   todos: json(r.todos, []),
   usage: {
@@ -59,8 +60,8 @@ export function getSession(id: string): SessionInfo | null {
 
 export function insertSession(s: SessionInfo) {
   db.run(
-    `INSERT INTO sessions (id, title, cwd, provider_id, model_id, thinking, permission_mode, pinned, archived, kind, parent_id, status, todos, created_at, updated_at, fork_of, fork_seq)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO sessions (id, title, cwd, provider_id, model_id, thinking, permission_mode, pinned, archived, kind, parent_id, status, todos, suggestions, created_at, updated_at, fork_of, fork_seq)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       s.id,
       s.title,
@@ -75,6 +76,7 @@ export function insertSession(s: SessionInfo) {
       s.parentId,
       s.status,
       JSON.stringify(s.todos),
+      JSON.stringify(s.suggestions ?? []),
       s.createdAt,
       s.updatedAt,
       s.forkOf,
@@ -103,8 +105,8 @@ export function updateSession(id: string, patch: Partial<SessionInfo>, touch = f
   const sets: string[] = [];
   const vals: any[] = [];
   for (const [k, v] of Object.entries(patch)) {
-    if (k === "todos") {
-      sets.push("todos = ?");
+    if (k === "todos" || k === "suggestions") {
+      sets.push(`${k} = ?`);
       vals.push(JSON.stringify(v));
     } else if (SESSION_COLUMNS[k]) {
       sets.push(`${SESSION_COLUMNS[k]} = ?`);

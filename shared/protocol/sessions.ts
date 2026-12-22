@@ -42,6 +42,8 @@ export interface SessionInfo {
   lastUserAt?: number;
   /** True when a run finished and has not yet been viewed on any connected client. */
   unread?: boolean;
+  /** Predicted next user prompts persisted for the latest completed turn (regenerated only when history updates). */
+  suggestions?: string[];
   status: SessionStatus;
   todos: Todo[];
   usage: SessionUsage;

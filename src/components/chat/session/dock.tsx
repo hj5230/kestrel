@@ -42,6 +42,8 @@ export function ChatDock({
 }) {
   const s = d.session
   const running = s.status === "running" || s.status === "waiting"
+  const emptySession = d.messages.length === 0 && s.messageCount === 0
+  const savedSuggestions = d.suggestions?.length ? d.suggestions : s.suggestions
   const restoreRef = useRef<((msg: CancelledQueuedMessage) => void) | null>(null)
   const composer = (initial: Editing | null) => (
     <Composer
@@ -50,7 +52,8 @@ export function ChatDock({
       draftKey={initial ? undefined : draftKeyForHost(s.id)}
       vision={vision}
       history={history}
-      suggestions={initial || running || d.queued.length > 0 || settings.value?.suggestionsBeta === false ? undefined : d.suggestions}
+      placeholder={!initial && emptySession ? t("home.placeholder") : undefined}
+      suggestions={initial || emptySession || running || d.queued.length > 0 || settings.value?.suggestionsBeta === false ? undefined : savedSuggestions}
       autoFocus
       initial={initial}
       quoteRef={initial ? quoteRef : editing ? undefined : quoteRef}

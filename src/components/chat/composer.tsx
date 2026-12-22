@@ -87,7 +87,7 @@ export function Composer(props: ComposerProps) {
 
   const cue = useSuggestionCue({
     suggestions: props.suggestions, docEmpty, text, hasAttachments, menuOpen: menu.open,
-    running, disabled, expanded, editor,
+    running, disabled, expanded, editor, stageRef,
     onAccept: (value) => { setText(value); persist(value); setHistoryIndex(-1); setCaret(value.length); setDocEmpty(false) },
   })
 

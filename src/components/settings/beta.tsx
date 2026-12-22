@@ -10,7 +10,7 @@ import { Panel, Row, Section } from "@/components/settings/layout"
 import { t, type MessageKey } from "@/lib/i18n"
 import { isMobileApp } from "@/lib/platform"
 import { cn } from "@/lib/utils"
-import { save } from "./fields"
+import { ModelRow, save } from "./fields"
 
 function BetaRow({
   label,
@@ -100,10 +100,21 @@ export function BetaSection({ s }: { s: AppSettings }) {
   return (
     <Section title={t("settings.beta")} desc={t("settings.betaDesc")}>
       <Panel>
-        <BetaRow label="settings.suggestionsBeta" info="settings.suggestionsBetaDesc" checked={s.suggestionsBeta} onChange={(v) => save({ suggestionsBeta: v })} />
         <BetaRow label="settings.visualBeta" info="settings.visualBetaDesc" checked={s.visualBeta} onChange={(v) => save({ visualBeta: v })} />
         <BetaRow label="settings.subagentsBeta" info="settings.subagentsBetaDesc" checked={s.subagentsBeta} onChange={(v) => save({ subagentsBeta: v })} />
         <BetaRow label="settings.memoryJournalBeta" info="settings.memoryJournalBetaDesc" checked={s.memoryJournalBeta} onChange={(v) => save({ memoryJournalBeta: v })} />
+      </Panel>
+      <Panel>
+        <BetaRow label="settings.suggestionsBeta" info="settings.suggestionsBetaDesc" checked={s.suggestionsBeta} onChange={(v) => save({ suggestionsBeta: v })} />
+        {s.suggestionsBeta && (
+          <ModelRow
+            label={t("settings.suggestionModel")}
+            info={t("settings.suggestionModelDesc")}
+            value={s.suggestionModel}
+            none={t("settings.titleSame")}
+            onChange={(v) => save({ suggestionModel: v })}
+          />
+        )}
       </Panel>
       <Panel>
         <BetaRow label="settings.browserBeta" info="settings.browserBetaDesc" checked={s.browserBeta} onChange={(v) => save({ browserBeta: v })} />

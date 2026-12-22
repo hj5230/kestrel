@@ -2,7 +2,6 @@
 import { Events, invoke } from "@/lib/application"
 import { PREFERRED_EFFORTS } from "@shared/effort"
 import type { AppSettings } from "@shared/protocol"
-import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -130,22 +129,6 @@ export function General({ s }: { s: AppSettings }) {
             </Select>
           </Row>
           <ModelRow label={t("settings.titleModel")} info={t("settings.titleModelDesc")} value={s.titleModel} none={t("settings.titleSame")} onChange={(v) => save({ titleModel: v })} />
-          {s.suggestionsBeta && (
-            <ModelRow
-              label={
-                <span className="inline-flex items-center gap-1.5">
-                  {t("settings.suggestionModel")}
-                  <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
-                    Beta
-                  </Badge>
-                </span>
-              }
-              info={t("settings.suggestionModelDesc")}
-              value={s.suggestionModel}
-              none={t("settings.titleSame")}
-              onChange={(v) => save({ suggestionModel: v })}
-            />
-          )}
           <Row label={t("settings.richWebMedia")} info={t("settings.richWebMediaDesc")}>
             <Switch checked={s.richWebMedia} onCheckedChange={(v) => save({ richWebMedia: v })} />
           </Row>
